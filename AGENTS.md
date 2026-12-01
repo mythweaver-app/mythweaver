@@ -4,6 +4,7 @@ This is a web application written using the Phoenix web framework.
 
 - Use `mix precommit` alias when you are done with all changes and fix any pending issues
 - Use the already included and available `:req` (`Req`) library for HTTP requests, **avoid** `:httpoison`, `:tesla`, and `:httpc`. Req is included by default and is the preferred HTTP client for Phoenix apps
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): subject`, e.g. `feat(generation): refine by find-and-replace edits`. Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `style`, `build`, `ci`, `chore`; scope is the area touched (a context or screen) and may be omitted. Mark a breaking change with `!` after the type/scope and a `BREAKING CHANGE:` footer. This applies to JJ change descriptions too
 
 ## Guardrails
 
