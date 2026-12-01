@@ -67,6 +67,10 @@ defmodule Mythweaver.AI.Model do
     # Claude); text models ignore it.
     field :continue_prefill, :boolean, default: false
 
+    # Refine asks for find/replace edits (`Generation.RefineEdits`) instead of the whole message; off
+    # for models that garble them.
+    field :refine_edits, :boolean, default: true
+
     # An inline tag pair (`<think>`/`</think>`) split out of the reply for backends that put thinking
     # in the text instead of a separate field. Parsing only; never sent. Applies to every provider.
     field :reasoning_prefix, :string
@@ -153,6 +157,7 @@ defmodule Mythweaver.AI.Model do
         :supports_tools,
         :supports_thinking,
         :continue_prefill,
+        :refine_edits,
         :reasoning_prefix,
         :reasoning_suffix,
         :prompt_cost_per_mtok,

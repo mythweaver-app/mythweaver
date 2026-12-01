@@ -2892,3 +2892,14 @@ msgstr ""
 msgctxt "status: the tokenizer comes from this base model repository"
 msgid "(base model of %{model_repo})"
 msgstr ""
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "Refine asks the model for find-and-replace edits and applies them to the message, instead of having it write the whole message again. Turn it off for a model that garbles the edits; it then rewrites the message in full."
+msgstr ""
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: AI model refines a message by find-and-replace edits"
+msgid "Refine with edits"
+msgstr ""

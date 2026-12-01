@@ -96,7 +96,14 @@ defmodule Mythweaver.Prompts.Standard do
     ~S"""
     {% if anchors.refine %}This turn is an edit, not a new reply. Rewrite {{ anchors.character.name }}'s last message, shown below, applying the user's editing instructions and keeping everything they do not ask to change: the same voice, tense, point of view, formatting and length unless the instructions say otherwise. Ignore any earlier instruction to write the next reply, and do not continue the scene past the point where the message ends.
 
-    Your entire response replaces the message as-is. Start directly with its first word. Do not acknowledge the request, explain or list your changes, label the text, or wrap it in brackets, quotation marks or tags.
+    {% if anchors.refine.edits %}When the instructions change only some passages, answer with edits alone, one block per change, in the order the passages appear in the message:
+    <edit>
+    <find>the exact passage to change, copied from the message</find>
+    <replace>its new text</replace>
+    </edit>
+    Copy each find passage word for word, just long enough to appear only once in the message. An empty replace deletes the passage. To add text, find the sentence next to where it goes and replace it with that sentence plus the new text. Write nothing outside the edit blocks.
+
+    When the instructions change most of the message, write the whole new message instead, with no edit blocks. It replaces the message as-is: start directly with its first word, and do not acknowledge the request, explain your changes, label the text, or wrap it in brackets, quotation marks or tags.{% else %}Your entire response replaces the message as-is. Start directly with its first word. Do not acknowledge the request, explain or list your changes, label the text, or wrap it in brackets, quotation marks or tags.{% endif %}
 
     Editing instructions:
     <instructions>

@@ -47,6 +47,26 @@ Refining rewrites the latest reply following instructions you give it.
 
 The rewrite is added as a new swipe. Refining needs the chat's prompt to contain the Refine block; if it doesn't, you are told to add it. See [Blocks](../prompts/blocks.md).
 
+When the model's **Refine with edits** setting is on (see [Models](../ai/models.md)), the model sends only the passages it changes, and each change appears in the swipe as it arrives; for a change to most of the message it writes the whole message again instead. An edit whose passage can't be found in the message is skipped, and the swipe says how many were skipped. When none of them apply, the refine is discarded and the original swipe stays.
+
+### The edit format
+
+With **Refine with edits** on, the model answers with one block per change, in the order the passages appear in the message:
+
+```text
+<edit>
+<find>She lets the curtain fall</find>
+<replace>She let the curtain fall</replace>
+</edit>
+```
+
+| Part | What it holds |
+| --- | --- |
+| `<find>` | A passage copied word for word from the message, long enough to appear only once in it. Differences in spacing and in straight or curly quotes are tolerated. |
+| `<replace>` | The passage's new text. Leave it empty to delete the passage. To add text, find the sentence next to where it goes and replace it with that sentence plus the new text. |
+
+Anything outside the blocks is ignored. A reply with no `<edit>` block at all is taken as the whole new message. If you write your own Refine block instead of using the stock one, ask for this format when `anchors.refine.edits` is true; see [Templates](../prompts/templates.md).
+
 ### To rewrite with notes on passages
 
 You can also mark up passages of the latest reply and have it rewritten around your notes.

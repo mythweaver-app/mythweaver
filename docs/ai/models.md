@@ -125,6 +125,7 @@ Leave both empty to skip estimates. Costs appear at `/analytics`; see [Jobs and 
 | **Reasoning prefix** | The tag that opens inline thinking, such as `<think>`. A reply that starts with it is reasoning up to the suffix. Leave both tags empty for a model without inline thinking. |
 | **Reasoning suffix** | The tag that closes inline thinking, such as `</think>`. A block that never closes is all reasoning. |
 | **Continue by assistant prefill** | **Continue** sends the unfinished message as a trailing assistant turn for the model to extend word for word, instead of instructing it to carry on. Chat mode only, and the backend must support it (llama.cpp and Claude do). |
+| **Refine with edits** | On by default. **Refine** asks the model for find-and-replace edits and applies them to the message, instead of having it write the whole message again. Turn it off for a model that garbles the edits; it then rewrites the message in full. |
 | **Extra request body** | A JSON object merged into every request body, for backend-specific keys this form has no field for. The connection's extra body overrides it, then the link's. |
 
 ### Time limits

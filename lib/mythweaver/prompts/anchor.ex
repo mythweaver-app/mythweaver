@@ -58,7 +58,7 @@ defmodule Mythweaver.Prompts.Anchor do
           guide: String.t() | nil,
           guide_attachments: [Attachment.t()],
           reply: Message.t() | nil,
-          refine: %{instructions: String.t(), text: String.t() | nil} | nil,
+          refine: %{instructions: String.t(), text: String.t() | nil, edits: boolean()} | nil,
           templates: State.t() | nil,
           variables: %{chat: map(), global: map()} | nil,
           injections: [Injection.t()],
@@ -338,6 +338,16 @@ defmodule Mythweaver.Prompts.Anchor do
                    "prompts",
                    "tooltip: what a template anchor path holds",
                    "The current text of the message being rewritten."
+                 )
+             },
+             %{
+               path: "anchors.refine.edits",
+               type: "bool | nil",
+               description:
+                 dpgettext_noop(
+                   "prompts",
+                   "tooltip: what a template anchor path holds",
+                   "True when the responding model's Refine with edits setting is on, so the Refine block asks for find-and-replace edits instead of the whole message."
                  )
              }
            ] ++
@@ -773,7 +783,9 @@ defmodule Mythweaver.Prompts.Anchor do
   end
 
   defp refine_data(nil), do: nil
-  defp refine_data(%{instructions: instructions, text: text}), do: %{"instructions" => instructions, "text" => text}
+
+  defp refine_data(%{instructions: instructions, text: text} = refine),
+    do: %{"instructions" => instructions, "text" => text, "edits" => Map.get(refine, :edits, false)}
 
   @doc """
   `anchors.character` for `character` as the subject (descriptions not yet rendered): what a

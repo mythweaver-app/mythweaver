@@ -129,6 +129,7 @@ defmodule Mythweaver.Bundle.Codec do
       :supports_tools,
       :supports_thinking,
       :continue_prefill,
+      :refine_edits,
       :reasoning_prefix,
       :reasoning_suffix,
       :prompt_cost_per_mtok,

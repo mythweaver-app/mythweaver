@@ -33,6 +33,7 @@ defmodule Mythweaver.Generation.Server do
   alias Mythweaver.Format
   alias Mythweaver.Generation.Overlap
   alias Mythweaver.Generation.OwnName
+  alias Mythweaver.Generation.RefineEdits
   alias Mythweaver.Generation.StopStrings
   alias Mythweaver.Injections
   alias Mythweaver.Jobs
@@ -118,7 +119,9 @@ defmodule Mythweaver.Generation.Server do
       caption_timer: nil,
       captions_settled?: false,
       # `OwnName.pattern/2`, set when the reply starts; nil keeps the responder's `Name:` prefixes.
-      own_name: nil
+      own_name: nil,
+      # A refine's source text while its model refines by edits (`RefineEdits`); nil otherwise.
+      refine_source: nil
     }
 
     {:ok, state, {:continue, :start}}
@@ -240,7 +243,7 @@ defmodule Mythweaver.Generation.Server do
       |> Map.put(:variable_writes, writes)
 
     {message, body} = target_body(state)
-    state = state |> with_protected(built) |> seed_continuation()
+    state = state |> with_protected(built) |> seed_continuation() |> seed_refine()
 
     tag = job_tag(state.mode)
     script? = state.script_triggered? not in [nil, false]
@@ -280,7 +283,15 @@ defmodule Mythweaver.Generation.Server do
     snapshot_attrs = PromptSnapshot.build_attrs(state.prompt, built, lore, state.model)
 
     {message, body} = target_body(state)
-    state = %{(state |> with_protected(built) |> seed_continuation()) | message: message, body: body}
+
+    state = %{
+      (state
+       |> with_protected(built)
+       |> seed_continuation()
+       |> seed_refine())
+      | message: message,
+        body: body
+    }
 
     {:ok, snapshot} =
       Messages.create_prompt_snapshot(
@@ -363,7 +374,8 @@ defmodule Mythweaver.Generation.Server do
     # `completion.text` and `completion.reasoning` are the adapter's fully assembled strings and are
     # authoritative for both columns, so a dropped delta cannot leave a truncated body behind. Scripts
     # may rewrite the stored content; the snapshot keeps what the model actually sent.
-    content = full_content(%{state | content: completion.text}, true)
+    state = %{state | content: completion.text}
+    content = full_content(state, true)
 
     %{text: content} =
       Scripts.run(state.scope, :ai_generation, state.chat, %{
@@ -377,13 +389,7 @@ defmodule Mythweaver.Generation.Server do
     if empty?(state, content) do
       # Nothing to keep: the reply is discarded, its injections stay armed, and the batch it began
       # (extra swipes) is dropped as after a failure.
-      discard(
-        state,
-        localized(state, fn ->
-          gettext_comment("Shown when a reply was discarded because the model sent back nothing.")
-          dgettext("chat", "%{character_name} replied with no text.", character_name: state.character.name)
-        end)
-      )
+      discard(state, empty_reply_message(state))
 
       {:stop, :normal, %{state | body: %{state.body | generating: false}}}
     else
@@ -485,6 +491,7 @@ defmodule Mythweaver.Generation.Server do
         Map.merge(
           %{
             content: content,
+            error: edit_note(state),
             reasoning: full_reasoning(%{state | reasoning: completion.reasoning}),
             reasoning_redacted: redacted_reasoning(%{state | reasoning: completion.reasoning}),
             reasoning_share_redacted: share_redacted_reasoning(%{state | reasoning: completion.reasoning}),
@@ -525,9 +532,65 @@ defmodule Mythweaver.Generation.Server do
     {:stop, {:shutdown, {:replied, state.message.id}}, %{state | body: body, content: body.content, snapshot: snapshot}}
   end
 
-  # A generation that produced no text: a blank reply, or a continue that added nothing to its source.
+  # A generation that produced no text: a blank reply, a continue that added nothing to its source, or
+  # a refine by edits none of which applied.
+  defp empty?(%{refine_source: source} = state, content) when is_binary(source),
+    do: match?(%{applied: 0}, edit_counts(state)) or Messages.blank?(content)
+
   defp empty?(%{prefix: nil}, content), do: Messages.blank?(content)
   defp empty?(%{prefix: prefix}, content), do: String.trim(content || "") == String.trim(prefix)
+
+  defp empty_reply_message(state) do
+    localized(state, fn ->
+      if match?(%{applied: 0}, edit_counts(state)) do
+        gettext_comment(
+          "Shown when a refine was discarded because none of the model's find-and-replace edits matched the message."
+        )
+
+        dgettext("chat", "None of the edits to %{character_name}'s message could be applied.",
+          character_name: state.character.name
+        )
+      else
+        gettext_comment("Shown when a reply was discarded because the model sent back nothing.")
+        dgettext("chat", "%{character_name} replied with no text.", character_name: state.character.name)
+      end
+    end)
+  end
+
+  # The finished refine's edit counts while its model refines by edits and the reply is edits; nil
+  # for a rewrite or any other generation.
+  defp edit_counts(%{refine_source: source, content: content}) when is_binary(source) do
+    case RefineEdits.resolve(source, content || "", true) do
+      {:edits, _text, counts} -> counts
+      _rewrite -> nil
+    end
+  end
+
+  defp edit_counts(_state), do: nil
+
+  # The note a refined swipe shows when some of its edits did not apply.
+  defp edit_note(state) do
+    case edit_counts(state) do
+      %{failed: failed, applied: applied} when failed > 0 ->
+        localized(state, fn ->
+          gettext_comment(
+            "Shown under a refined reply when some of the model's find-and-replace edits matched nothing in the message; the others were applied."
+          )
+
+          dngettext(
+            "chat",
+            "%{failed_count} of %{edit_count} edit could not be applied.",
+            "%{failed_count} of %{edit_count} edits could not be applied.",
+            applied + failed,
+            failed_count: Format.number(failed),
+            edit_count: Format.number(applied + failed)
+          )
+        end)
+
+      _counts ->
+        nil
+    end
+  end
 
   # Leaves nothing behind (`Messages.discard_generation/3`): the swipe goes, and the message too when
   # no other swipe has text. `error`, unless the user stopped it, reaches the chat's tabs as a notice,
@@ -686,8 +749,8 @@ defmodule Mythweaver.Generation.Server do
   defp continued({:continue, message}), do: message
   defp continued(_mode), do: nil
 
-  defp refined(%{mode: {:refine, message}, refine: instructions}),
-    do: %{instructions: instructions, text: Message.active_content(message)}
+  defp refined(%{mode: {:refine, message}, refine: instructions, model: model}),
+    do: %{instructions: instructions, text: Message.active_content(message), edits: model.refine_edits}
 
   defp refined(_state), do: nil
 
@@ -712,12 +775,26 @@ defmodule Mythweaver.Generation.Server do
 
   defp seed_continuation(state), do: state
 
+  defp seed_refine(%{mode: {:refine, message}, model: %{refine_edits: true}} = state),
+    do: %{state | refine_source: Message.active_content(message) || ""}
+
+  defp seed_refine(state), do: state
+
   # Prefill and text continue the token stream itself, so a raw join is right. A nudged chat reply is a
   # separate utterance and gets SillyTavern's default `continue_postfix` space. The responder's own
   # `Name:` prefixes come out of the generated part only, never the continued message's text, and so
   # does a restart of the continued text's ending (`Overlap`). `done?` is false mid-stream, when a
   # possible restart is held back.
   defp full_content(state, done? \\ false)
+
+  # A refine by edits shows its source with every complete edit applied, or the rewrite it turned into.
+  defp full_content(%{refine_source: source} = state, done?) when is_binary(source) do
+    case RefineEdits.resolve(source, state.content || "", done?) do
+      :pending -> ""
+      {:rewrite, text} -> OwnName.strip(text, state.own_name)
+      {:edits, text, _counts} -> text
+    end
+  end
 
   defp full_content(%{prefix: nil, content: content, own_name: own_name}, _done?),
     do: content && OwnName.strip(content, own_name)

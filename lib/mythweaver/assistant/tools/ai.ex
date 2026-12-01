@@ -21,7 +21,8 @@ defmodule Mythweaver.Assistant.Tools.AI do
   @connection_keys ~w(name adapter thinking_dialect sampler_dialect base_url enabled priority extra_headers extra_body
                       request_timeout_ms max_concurrency prompt_progress)
   @model_keys ~w(name api_model_id completion_mode context_window supports_images supports_files supports_audio
-                 supports_video supports_tools supports_thinking continue_prefill reasoning_prefix reasoning_suffix
+                 supports_video supports_tools supports_thinking continue_prefill refine_edits reasoning_prefix
+                 reasoning_suffix
                  tokenizer prompt_cost_per_mtok completion_cost_per_mtok notes extra_body caption_model_id
                  caption_prompt_id caption_max_tokens inline_image_limit inline_audio_limit inline_video_limit
                  inline_document_limit image_detail chat_first_token_seconds chat_stall_seconds chat_deadline_seconds
@@ -555,6 +556,10 @@ defmodule Mythweaver.Assistant.Tools.AI do
       "supports_thinking" => bool("The response carries separate reasoning content."),
       "continue_prefill" =>
         bool("Chat mode only: continue a message as a trailing assistant turn instead of a nudge instruction."),
+      "refine_edits" =>
+        bool(
+          "Refine asks the model for find-and-replace edits instead of the whole message; turn off for a model that garbles them."
+        ),
       "reasoning_prefix" =>
         string(
           "Inline tags that open and close this model's reasoning in the raw reply text, e.g. <think> and </think>; set both or neither."

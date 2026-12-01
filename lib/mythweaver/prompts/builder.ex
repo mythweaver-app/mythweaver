@@ -744,8 +744,9 @@ defmodule Mythweaver.Prompts.Builder do
       other kind its `Mythweaver.Attachments.file_line/2` unless the model receives it natively. A
       chat model also gets every one that `Mythweaver.Prompts.Transcript.native?/2` as a part on the
       prompt's last user turn
-    * `:refine`: a refine's `%{instructions:, text:}` (default `nil`): the user's editing
-      instructions and the text being rewritten, exposed as `anchors.refine`; plain text
+    * `:refine`: a refine's `%{instructions:, text:, edits:}` (default `nil`): the user's editing
+      instructions, the text being rewritten and whether its model refines by edits, exposed as
+      `anchors.refine`; plain text
     * `:reply`: the message a regenerate, continue or refine writes (default `nil`). Its ready
       attachments, never its text, close every chat-history segment
       (`Mythweaver.Prompts.Transcript.reply_media/2`). The caller leaves it out of `:messages`; a

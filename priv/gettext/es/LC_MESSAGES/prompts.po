@@ -1575,3 +1575,9 @@ msgstr "Si el respondedor es el jugador: true cuando la IA habla por el jugador,
 msgctxt "tooltip: template editor hover text for the user variable"
 msgid "SillyTavern's {{user}}: anchors.player.name."
 msgstr "El {{user}} de SillyTavern: anchors.player.name."
+
+#: lib/mythweaver/prompts/anchor.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: what a template anchor path holds"
+msgid "True when the responding model's Refine with edits setting is on, so the Refine block asks for find-and-replace edits instead of the whole message."
+msgstr ""

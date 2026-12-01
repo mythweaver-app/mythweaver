@@ -4240,3 +4240,17 @@ msgstr "Vorherige gesendete Nachricht (Alt+↑)"
 msgctxt "tooltip: message is embedded for vector lore matching"
 msgid "Embedded for vector lore"
 msgstr "Für Vektor-Lore eingebettet"
+
+#. Shown under a refined reply when some of the model's find-and-replace edits matched nothing in the message; the others were applied.
+#: lib/mythweaver/generation/server.ex
+#, elixir-autogen, elixir-format
+msgid "%{failed_count} of %{edit_count} edit could not be applied."
+msgid_plural "%{failed_count} of %{edit_count} edits could not be applied."
+msgstr[0] ""
+msgstr[1] ""
+
+#. Shown when a refine was discarded because none of the model's find-and-replace edits matched the message.
+#: lib/mythweaver/generation/server.ex
+#, elixir-autogen, elixir-format
+msgid "None of the edits to %{character_name}'s message could be applied."
+msgstr ""

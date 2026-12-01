@@ -702,6 +702,16 @@ defmodule MythweaverWeb.AIModelLive do
           type: :checkbox
         },
         %Field{
+          key: :refine_edits,
+          label:
+            dpgettext(
+              "ai",
+              "field label: AI model refines a message by find-and-replace edits",
+              "Refine with edits"
+            ),
+          type: :checkbox
+        },
+        %Field{
           key: :image_detail,
           label: dpgettext("ai", "field label: image detail hint an AI model sends", "Image detail"),
           type: :select,
@@ -1791,6 +1801,25 @@ defmodule MythweaverWeb.AIModelLive do
                     {dgettext(
                       "ai",
                       "Continue sends the unfinished message as a trailing assistant turn for the model to extend word for word, instead of instructing it to carry on. Chat models only, and the backend must continue a final assistant message (llama.cpp and Claude do)."
+                    )}
+                  </:hint>
+                </.input>
+                <.input
+                  field={@form[:refine_edits]}
+                  type="checkbox"
+                  label={
+                    dpgettext(
+                      "ai",
+                      "field label: AI model refines a message by find-and-replace edits",
+                      "Refine with edits"
+                    )
+                  }
+                  id="ai-model-form-refine_edits"
+                >
+                  <:hint>
+                    {dgettext(
+                      "ai",
+                      "Refine asks the model for find-and-replace edits and applies them to the message, instead of having it write the whole message again. Turn it off for a model that garbles the edits; it then rewrites the message in full."
                     )}
                   </:hint>
                 </.input>

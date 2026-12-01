@@ -1321,6 +1321,99 @@ defmodule Mythweaver.GenerationTest do
 
       assert Generation.refine(scope, chat, earlier, "Shorter.") == {:error, :not_last}
     end
+
+    # Refines "ORIGINAL-REPLY stays here." into a model that streams `output`; returns the message and
+    # its source body once the refine has finished.
+    defp refine_into(scope, chat, bot, output) do
+      test = self()
+
+      Req.Test.stub(Mythweaver.AI, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        send(test, {:body, Jason.decode!(raw)})
+        conn = Plug.Conn.send_chunked(conn, 200)
+
+        Enum.reduce(content_frames(output), conn, fn frame, conn ->
+          {:ok, conn} = Plug.Conn.chunk(conn, frame)
+          conn
+        end)
+      end)
+
+      {:ok, original} = Messages.send_message(scope, chat, bot.id, "ORIGINAL-REPLY stays here.")
+      source = active_body(scope, original.id)
+      :ok = Messages.subscribe(chat)
+
+      assert :ok = Generation.refine(scope, chat, original, "Change it.")
+      assert_receive {:generation_finished, _message_id}
+      {original, source}
+    end
+
+    @stays_edit "<edit><find>stays</find><replace>moves</replace></edit>"
+
+    test "applies the model's edits to the message's text", %{scope: scope, chat: chat, bot: bot} do
+      linked_model!(scope)
+      refine_prompt!(scope)
+
+      {original, _source} = refine_into(scope, chat, bot, @stays_edit)
+
+      assert %{origin: :refine, content: "ORIGINAL-REPLY moves here.", error: nil} = active_body(scope, original.id)
+    end
+
+    test "keeps the edits that applied and notes the ones that did not", %{scope: scope, chat: chat, bot: bot} do
+      linked_model!(scope)
+      refine_prompt!(scope)
+
+      output = @stays_edit <> "<edit><find>nowhere</find><replace>x</replace></edit>"
+      {original, _source} = refine_into(scope, chat, bot, output)
+
+      assert %{content: "ORIGINAL-REPLY moves here.", error: "1 of 2 edits could not be applied."} =
+               active_body(scope, original.id)
+    end
+
+    test "discards a refine none of whose edits applied", %{scope: scope, chat: chat, bot: bot} do
+      linked_model!(scope)
+      refine_prompt!(scope)
+
+      {original, source} = refine_into(scope, chat, bot, "<edit><find>nowhere</find><replace>x</replace></edit>")
+
+      assert_receive {:generation_discarded, _chat_id, notice}
+      assert notice =~ "None of the edits"
+      assert active_body(scope, original.id).id == source.id
+    end
+
+    test "a model with Refine with edits off keeps the reply as the whole new text", %{
+      scope: scope,
+      chat: chat,
+      bot: bot
+    } do
+      {:ok, _} = AI.update_model(scope, linked_model!(scope), %{refine_edits: false})
+      refine_prompt!(scope)
+
+      {original, _source} = refine_into(scope, chat, bot, @stays_edit)
+
+      assert active_body(scope, original.id).content == @stays_edit
+    end
+
+    test "anchors.refine.edits follows the model's Refine with edits", %{scope: scope, chat: chat, bot: bot} do
+      model = linked_model!(scope)
+      prompt = refine_prompt!(scope)
+
+      {:ok, block} =
+        Prompts.create_block(scope, %{
+          name: "Edits-#{System.unique_integer([:positive])}",
+          content: "{% if anchors.refine.edits %}EDITS{% endif %}"
+        })
+
+      {:ok, _} = Prompts.add_block(scope, prompt, block)
+
+      refine_into(scope, chat, bot, @stays_edit)
+      assert_receive {:body, %{"messages" => wire}}
+      assert Enum.any?(wire, &(&1["content"] =~ "EDITS"))
+
+      {:ok, _} = AI.update_model(scope, model, %{refine_edits: false})
+      refine_into(scope, chat, bot, @stays_edit)
+      assert_receive {:body, %{"messages" => wire}}
+      refute Enum.any?(wire, &(&1["content"] =~ "EDITS"))
+    end
   end
 
   describe "model_for/2" do

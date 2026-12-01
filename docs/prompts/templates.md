@@ -74,6 +74,7 @@ blank.
 | `anchors.refine` | `map \| nil` | A refine's request; `nil` unless this generation rewrites the last message |
 | `anchors.refine.instructions` | `string \| nil` | The user's editing instructions, verbatim (never rendered as a template), then one line per attachment sent with them (an image's description; a clip's or document's text unless the model receives it natively) |
 | `anchors.refine.text` | `string \| nil` | The current text of the message being rewritten |
+| `anchors.refine.edits` | `bool \| nil` | `true` when the responding model's **Refine with edits** setting is on, so the Refine block asks for find-and-replace edits instead of the whole message |
 | `anchors.lore` | `map` | Rendered lore by slot; a slot with nothing activated is absent |
 | `anchors.lore.<slot>` | `string \| nil` | Rendered lore that activated into that slot, joined with newlines. Slots: `before_character`, `after_character`, `before_examples`, `after_examples`, `before_author_note`, `after_author_note` |
 | `anchors.memory_counts` | `map` | Entries in the chat's memory book by kind; always present, all `0` when the chat has no book |
