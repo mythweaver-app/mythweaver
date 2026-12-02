@@ -71,6 +71,7 @@ defmodule Mythweaver.Prompts.Anchor do
           attach_video: boolean(),
           caption_template: String.t() | nil,
           context_limit: ContextLimit.t() | nil,
+          tools: [map()],
           character_tokens: %{optional(Ecto.UUID.t()) => %{optional(String.t()) => Ecto.UUID.t()}}
         }
 

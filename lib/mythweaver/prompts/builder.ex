@@ -412,7 +412,12 @@ defmodule Mythweaver.Prompts.Builder do
            Transcript.turns(
              messages,
              Map.get(context, :character),
-             media ++ [speaker_roles: mode, player_id: player_id]
+             media ++
+               [
+                 speaker_roles: mode,
+                 player_id: player_id,
+                 tool_calls: Map.get(context, :tools, []) != []
+               ]
            )}
         end),
       reply: Transcript.reply_media(Map.get(context, :reply), media)
@@ -440,7 +445,8 @@ defmodule Mythweaver.Prompts.Builder do
           for(%{source: source, content: content} <- segments, source in [:template, :forced_lore], do: content) ++
             for(_mode <- modes, item <- depth_items, do: item.content) ++
             reply_texts ++
-            tail_texts(model, context)
+            tail_texts(model, context) ++
+            tools_texts(context)
 
         copies =
           case model.completion_mode do
@@ -451,7 +457,7 @@ defmodule Mythweaver.Prompts.Builder do
         entries =
           Enum.zip_with(copies, fn sent ->
             %{
-              content: Enum.map_join(sent, "\n", & &1.content),
+              content: Enum.map_join(sent, "\n", &sent_text/1),
               images: Enum.flat_map(sent, &Map.get(&1, :images, [])),
               files: Enum.flat_map(sent, &Map.get(&1, :files, []))
             }
@@ -774,6 +780,9 @@ defmodule Mythweaver.Prompts.Builder do
       `images.caption_template` setting; `nil` is the built-in `[Image: …]` line)
     * `:context_limit`: a `Mythweaver.Prompts.ContextLimit` (default `nil`); when set, chat history
       is trimmed oldest-first to fit (only replies pass one)
+    * `:tools`: the functions this reply offers, as wire maps (`Mythweaver.Generation.Tool.wire/1`;
+      default `[]`); when non-empty, history replays past tool calls
+      (`Mythweaver.Prompts.Transcript.turns/3`'s `tool_calls`)
 
   `commit: false` on the lore resolve is deliberate: building a prompt for inspection must not persist
   sticky/cooldown state. A caller that is really generating passes its own already-committed result in
@@ -866,6 +875,7 @@ defmodule Mythweaver.Prompts.Builder do
       attach_video: Keyword.get(opts, :attach_video, false),
       caption_template: caption_template,
       context_limit: Keyword.get(opts, :context_limit),
+      tools: Keyword.get(opts, :tools, []),
       character_tokens: character_tokens,
       templates:
         Templates.State.new(
@@ -1370,18 +1380,48 @@ defmodule Mythweaver.Prompts.Builder do
 
   # One message per role *run*, not per block: every OpenAI-compatible endpoint tolerates repeats, but a
   # single system message is what providers expect and what SillyTavern's `squash_system_messages` emits.
+  # A replayed turn's tool calls go before it: an assistant message with the calls, then one `tool`
+  # message per result. Their roles are unique tuples so the role-run squash never merges them.
   defp messages(segments, tail) do
     segments
     |> Enum.flat_map(fn
-      %{turns: turns} when is_list(turns) -> turns
+      %{turns: turns} when is_list(turns) -> Enum.flat_map(turns, &expand_tool_calls/1)
       segment -> [%{role: segment.role, content: segment.content}]
     end)
     |> Kernel.++(tail)
     |> Enum.chunk_by(& &1.role)
-    |> Enum.map(fn [%{role: role} | _] = run ->
-      %Request.Message{role: role, content: run_content(run)}
+    |> Enum.map(fn
+      [%{role: {:tool_calls, _}, calls: calls}] ->
+        %Request.Message{
+          role: :assistant,
+          content: "",
+          tool_calls: Enum.map(calls, &Map.take(&1, [:id, :name, :arguments]))
+        }
+
+      [%{role: {:tool, _}, id: id, content: content}] ->
+        %Request.Message{role: :tool, tool_call_id: id, content: content}
+
+      [%{role: role} | _] = run ->
+        %Request.Message{role: role, content: run_content(run)}
     end)
   end
+
+  defp expand_tool_calls(%{tool_calls: calls} = turn) do
+    [%{role: {:tool_calls, make_ref()}, calls: calls}] ++
+      for(c <- calls, do: %{role: {:tool, make_ref()}, id: c.id, content: c.result}) ++
+      [Map.delete(turn, :tool_calls)]
+  end
+
+  defp expand_tool_calls(turn), do: [turn]
+
+  # What a history turn costs: its text plus each replayed call's name, arguments and result.
+  defp sent_text(%{tool_calls: calls, content: content}),
+    do: Enum.map_join(calls, "\n", &(&1.name <> &1.arguments <> &1.result)) <> "\n" <> content
+
+  defp sent_text(%{content: content}), do: content
+
+  defp tools_texts(%{tools: [_ | _] = tools}), do: [Jason.encode!(tools)]
+  defp tools_texts(_context), do: []
 
   # A run with no images stays one string. With images it becomes content parts: each item's text, then
   # its images and files, adjacent text joined with "\n" exactly as the string form, blank text dropped.

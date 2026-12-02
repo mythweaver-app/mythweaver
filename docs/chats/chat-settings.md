@@ -41,6 +41,7 @@ A reply uses the character's model in this chat if it has one, else the chat's *
 | **Allow self responses** | Lets a character answer its own message on an auto mode turn. |
 | **Maximum replies per turn** | Caps how many characters answer one message. Blank is **Unlimited**. |
 | **Auto mode delay (seconds)** | How long auto mode waits between turns, from 1 to 999. |
+| **Tool calling** | Whether replies in this chat may call tools: **Use my setting** (your **Let characters use tools** setting), **On** or **Off**. See [Tool calling](tool-calling.md). |
 
 These are explained in [Group chats and turn-taking](group-chats.md#reply-strategies).
 

@@ -2215,3 +2215,9 @@ msgstr "Geklont von %{source_name}"
 msgctxt "status: title of a search hit's chat that has no name"
 msgid "Untitled chat"
 msgstr "Unbenannter Chat"
+
+#: lib/mythweaver_web/enum_labels.ex
+#, elixir-autogen, elixir-format
+msgctxt "option: script trigger"
+msgid "Model tool"
+msgstr ""

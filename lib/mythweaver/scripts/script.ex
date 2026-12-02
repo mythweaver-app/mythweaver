@@ -16,9 +16,12 @@ defmodule Mythweaver.Scripts.Script do
   alias Mythweaver.Scripts.Sandbox
 
   @max_body_bytes 64 * 1024
+  @reserved_tool_names ~w(roll_dice get_variable set_variable search_lore)
+  @tool_name_re ~r/\A[A-Za-z0-9_-]{1,64}\z/
 
   @type t :: %__MODULE__{}
-  @type trigger :: :ai_generation | :user_message | :lore_activated | :image_described | :command | :quick_reply
+  @type trigger ::
+          :ai_generation | :user_message | :lore_activated | :image_described | :command | :quick_reply | :tool
 
   schema "scripts" do
     field :name, :string
@@ -26,7 +29,7 @@ defmodule Mythweaver.Scripts.Script do
     field :priority, :integer, default: 0
 
     field :trigger, Ecto.Enum,
-      values: [:ai_generation, :user_message, :lore_activated, :image_described, :command, :quick_reply],
+      values: [:ai_generation, :user_message, :lore_activated, :image_described, :command, :quick_reply, :tool],
       default: :ai_generation
 
     field :body, :string, default: ""
@@ -78,7 +81,8 @@ defmodule Mythweaver.Scripts.Script do
       {dpgettext("scripts", "option: event that runs a script", "Lore book activated"), :lore_activated},
       {dpgettext("scripts", "option: event that runs a script", "Image described"), :image_described},
       {dpgettext("scripts", "option: event that runs a script", "Command palette"), :command},
-      {dpgettext("scripts", "option: event that runs a script", "Quick reply"), :quick_reply}
+      {dpgettext("scripts", "option: event that runs a script", "Quick reply"), :quick_reply},
+      {dpgettext("scripts", "option: event that runs a script", "Model tool"), :tool}
     ]
   end
 
@@ -105,7 +109,8 @@ defmodule Mythweaver.Scripts.Script do
     |> validate_length(:body, max: @max_body_bytes, count: :bytes)
     |> unique_constraint(:name, name: :scripts_user_id_name_index)
     |> validate_syntax()
-    |> validate_command_header()
+    |> validate_header()
+    |> validate_tool()
     |> reset_status()
   end
 
@@ -142,17 +147,79 @@ defmodule Mythweaver.Scripts.Script do
     end
   end
 
-  defp validate_command_header(changeset) do
-    with :command <- get_field(changeset, :trigger),
+  defp validate_header(changeset) do
+    parse =
+      case get_field(changeset, :trigger) do
+        :command -> &Command.parse/1
+        :tool -> &Command.parse_tool/1
+        _ -> nil
+      end
+
+    with true <- parse != nil,
          false <- Keyword.has_key?(changeset.errors, :body),
          body when is_binary(body) <- get_field(changeset, :body),
          false <- String.trim(body) == "",
-         {:error, errors} <- Command.parse(body) do
+         {:error, errors} <- parse.(body) do
       add_error(changeset, :body, Enum.join(errors, "; "))
     else
       _ -> changeset
     end
   end
+
+  @doc "The names of the built-in chat tools (`Mythweaver.Generation.Tools`), which a `:tool` script may not take."
+  def reserved_tool_names, do: @reserved_tool_names
+
+  @doc "Whether `name` is a valid tool name a `:tool` script may take."
+  def tool_name?(name) when is_binary(name), do: Regex.match?(@tool_name_re, name) and name not in @reserved_tool_names
+  def tool_name?(_name), do: false
+
+  # A tool is offered by its name, and the model decides when to call it from its description.
+  defp validate_tool(changeset) do
+    if get_field(changeset, :trigger) == :tool do
+      changeset
+      |> validate_tool_name()
+      |> validate_tool_description()
+    else
+      changeset
+    end
+  end
+
+  defp validate_tool_name(changeset) do
+    name = get_field(changeset, :name)
+
+    cond do
+      not is_binary(name) ->
+        changeset
+
+      not Regex.match?(@tool_name_re, name) ->
+        add_error(
+          changeset,
+          :name,
+          dgettext_noop("errors", "a tool's name may use only letters, digits, _ and -, up to 64 characters")
+        )
+
+      name in @reserved_tool_names ->
+        add_error(changeset, :name, dgettext_noop("errors", "is the name of a built-in tool"))
+
+      true ->
+        changeset
+    end
+  end
+
+  defp validate_tool_description(changeset) do
+    with {:ok, header} <- Command.parse_tool(get_field(changeset, :body) || ""),
+         true <- blank?(header.description) and blank?(get_field(changeset, :description)) do
+      add_error(
+        changeset,
+        :description,
+        dgettext_noop("errors", "a tool needs a description: the model reads it to decide when to call the tool")
+      )
+    else
+      _ -> changeset
+    end
+  end
+
+  defp blank?(text), do: text in [nil, ""] or String.trim(text) == ""
 
   # A site row may hide its protected content from users; a personal row is only ever its owner's.
   defp validate_site_visibility(changeset) do

@@ -1806,6 +1806,10 @@ defmodule MythweaverWeb.MainChatLive do
     end
   end
 
+  # A reply's tool calls changed (`Messages.save_tool_calls/3`): rare, so shown at once, unframed.
+  def handle_info({:body_tool_calls, %{message_id: id, body_id: body_id, tool_calls: calls}}, socket),
+    do: {:noreply, patch_streaming_body(socket, id, body_id, &%{&1 | tool_calls: calls})}
+
   # A reply that produced no text left no swipe to show its error on.
   def handle_info({:generation_discarded, chat_id, error}, socket) do
     if current_chat?(socket, chat_id),
@@ -2126,11 +2130,11 @@ defmodule MythweaverWeb.MainChatLive do
      |> put_flash(:error, dgettext("chat", "The quick reply script crashed."))}
   end
 
-  # Patches the cached message from the payload instead of re-reading the row per token: the DB only
-  # catches up on the Server's debounce. One `get_message/1` per stream (or when a new swipe body
-  # appears) seeds the cache, since `stream_insert/3` needs the full preloaded struct. A message
-  # that is gone (its chat was deleted mid-reply) only leaves the cache.
-  defp show_body_delta(socket, %{message_id: id, body_id: body_id} = delta) do
+  # Patches the cached message's body `body_id` with `fun` instead of re-reading the row per token:
+  # the DB only catches up on the Server's debounce. One `get_message/1` per stream (or when a new
+  # swipe body appears) seeds the cache, since `stream_insert/3` needs the full preloaded struct. A
+  # message that is gone (its chat was deleted mid-reply) only leaves the cache.
+  defp patch_streaming_body(socket, id, body_id, fun) do
     cache = socket.assigns.streaming_messages
 
     message =
@@ -2146,9 +2150,22 @@ defmodule MythweaverWeb.MainChatLive do
 
     cond do
       message == nil -> assign(socket, streaming_messages: Map.delete(cache, id))
-      current_chat?(socket, message.chat_id) -> apply_body_delta(socket, message, delta)
+      current_chat?(socket, message.chat_id) -> apply_body_patch(socket, message, body_id, fun)
       true -> socket
     end
+  end
+
+  # Both reasoning texts ride the cached body; the row builder picks which one this viewer sees.
+  defp show_body_delta(socket, %{message_id: id, body_id: body_id} = delta) do
+    patch_streaming_body(socket, id, body_id, fn body ->
+      %{
+        body
+        | content: delta.content,
+          reasoning: delta.reasoning,
+          reasoning_redacted: delta.reasoning_redacted,
+          reasoning_share_redacted: delta.reasoning_share_redacted
+      }
+    end)
   end
 
   defp open_body_delta_frame(socket) do
@@ -2156,22 +2173,8 @@ defmodule MythweaverWeb.MainChatLive do
     assign(socket, body_delta_frame?: true)
   end
 
-  # Both reasoning texts ride the cached body; the row builder picks which one this viewer sees.
-  defp apply_body_delta(socket, %Message{id: id, bodies: bodies} = message, %{body_id: body_id} = delta) do
-    bodies =
-      Enum.map(bodies, fn
-        %{id: ^body_id} = body ->
-          %{
-            body
-            | content: delta.content,
-              reasoning: delta.reasoning,
-              reasoning_redacted: delta.reasoning_redacted,
-              reasoning_share_redacted: delta.reasoning_share_redacted
-          }
-
-        body ->
-          body
-      end)
+  defp apply_body_patch(socket, %Message{id: id, bodies: bodies} = message, body_id, fun) do
+    bodies = Enum.map(bodies, fn body -> if body.id == body_id, do: fun.(body), else: body end)
 
     message = %{message | bodies: bodies}
 

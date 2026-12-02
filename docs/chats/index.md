@@ -12,6 +12,7 @@ The pages in this section cover:
 - [The composer](composer.md): writing and sending messages, attachments and guides.
 - [Group chats and turn-taking](group-chats.md): who replies, in what order, and auto mode.
 - [Chat settings](chat-settings.md): the settings dialog and injections.
+- [Tool calling](tool-calling.md): letting characters roll dice, use variables, search lore and run your scripts while they reply.
 - [Sharing and the catalog](sharing.md): inviting people into a chat, sharing your content, and the catalog.
 
 ## To create a chat

@@ -649,11 +649,6 @@ msgstr "Wähle ein Modell zum Verknüpfen"
 msgid "Qwen/Qwen3-8B or a huggingface.co link"
 msgstr "Qwen/Qwen3-8B oder ein huggingface.co-Link"
 
-#: lib/mythweaver_web/live/ai_model_live.ex
-#, elixir-autogen, elixir-format
-msgid "Records that the model can call tools (functions). Informational for now: replies do not use tools yet."
-msgstr "Hält fest, dass das Modell Tools (Funktionen) aufrufen kann. Vorerst nur zur Information: Antworten verwenden noch keine Tools."
-
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
 msgid "Report prompt progress (llama.cpp and TabbyAPI only)"
@@ -2903,4 +2898,9 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgctxt "field label: AI model refines a message by find-and-replace edits"
 msgid "Refine with edits"
+msgstr ""
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "The model can call tools (functions). A chat-mode model with it may use tools in replies when tool calling is on, in Settings or the chat's own settings."
 msgstr ""

@@ -727,6 +727,35 @@ defmodule MythweaverWeb.Chat.Messages do
         overflow-wrap: anywhere;
       }
 
+      .chat-message-tool-calls {
+        margin: 0 0 var(--size-1);
+        padding-left: var(--size-2);
+        border-left: 2px solid var(--border);
+        color: var(--muted-foreground);
+        font-size: 0.85rem;
+      }
+
+      .chat-message-tool-calls-summary {
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .chat-message-tool-calls-list {
+        margin: var(--size-1) 0 0;
+        padding-left: var(--size-3);
+      }
+
+      .chat-message-tool-calls-list pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-family: var(--font-monospace-code);
+        font-size: var(--font-size-00);
+      }
+
+      .chat-message-tool-calls-list [data-status="failed"] code {
+        color: var(--destructive);
+      }
+
       .chat-message-error {
         margin: var(--size-1) 0 0;
         font-size: 0.8rem;
@@ -2180,6 +2209,40 @@ defmodule MythweaverWeb.Chat.Messages do
                   </div>
                 </details>
 
+                <%!-- Expanded while the calls run before any reply text; `.ReasoningToggle` keeps a
+                   user's toggle over streamed patches. --%>
+                <details
+                  :if={row.tool_calls != []}
+                  id={"tool-calls-#{message.id}"}
+                  class="chat-message-tool-calls"
+                  open={row.generating? and row.content in [nil, ""]}
+                  phx-hook=".ReasoningToggle"
+                >
+                  <summary class="chat-message-tool-calls-summary">
+                    {dpngettext(
+                      "chat",
+                      "heading: tools a character's reply used",
+                      "Used %{tool_count} tool",
+                      "Used %{tool_count} tools",
+                      length(row.tool_calls),
+                      tool_count: Format.number(length(row.tool_calls))
+                    )}
+                  </summary>
+                  <ol class="chat-message-tool-calls-list">
+                    <li
+                      :for={{call, i} <- Enum.with_index(row.tool_calls)}
+                      id={"tool-call-#{message.id}-#{i}"}
+                      data-status={call.status}
+                    >
+                      <code>{call.name}</code>
+                      <span :if={call.status != :succeeded}>
+                        {tool_call_status(call.status, row.generating?)}
+                      </span>
+                      <pre>{Jason.encode!(%{arguments: call.arguments, result: call.result}, pretty: true)}</pre>
+                    </li>
+                  </ol>
+                </details>
+
                 <div
                   :if={not editing?(message, @editing_id) and not splitting?(message, @split)}
                   id={"message-body-#{message.id}"}
@@ -3566,6 +3629,7 @@ defmodule MythweaverWeb.Chat.Messages do
       embedding: embedding(embedding_status, body),
       content: content,
       reasoning: body && shown_reasoning(body, view_hidden?),
+      tool_calls: (body && body.tool_calls) || [],
       reasoning_open?: generating? and content in [nil, ""],
       error: body && body.error,
       # `bodies_query/0` preloads only the snapshot's id; a body built in memory has it unloaded.
@@ -3587,6 +3651,14 @@ defmodule MythweaverWeb.Chat.Messages do
   defp shown_reasoning(%{reasoning_redacted: redacted}, false) when is_binary(redacted), do: redacted
   defp shown_reasoning(%{reasoning_share_redacted: redacted}, true) when is_binary(redacted), do: redacted
   defp shown_reasoning(body, _view_hidden?), do: body.reasoning
+
+  # A call left `:running` after its reply ended was cut off (a hard kill).
+  defp tool_call_status(:running, true), do: dpgettext("chat", "status: a tool call still running", "Running…")
+
+  defp tool_call_status(:running, false),
+    do: dpgettext("chat", "status: a tool call cut off before it finished", "Interrupted")
+
+  defp tool_call_status(:failed, _generating?), do: dpgettext("chat", "status: a tool call that failed", "Failed")
 
   defp sprite(%{expression_sprite: %Sprite{attachment: %Attachment{status: :ready} = attachment}}), do: attachment
   defp sprite(_body), do: nil

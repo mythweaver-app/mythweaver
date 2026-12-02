@@ -13,7 +13,8 @@ defmodule Mythweaver.Scripts.Command do
   `boolean`, the entities `character`, `participant`, `message`, `lore_book`, `lore_entry`,
   `prompt`, `prompt_block`, `model`, `chat`, `script`, or quoted choices `"a"|"b"`.
 
-  `cast_args/3` turns the palette's text (entity ids for entities) into `event.args`.
+  `cast_args/3` turns the palette's text (entity ids for entities) into `event.args`. A `:tool`
+  script declares its parameters the same way (`parse_tool/1`, `json_schema/1`, `check_tool_args/2`).
   """
 
   use Gettext, backend: Mythweaver.Gettext
@@ -66,6 +67,8 @@ defmodule Mythweaver.Scripts.Command do
   @doc "The parameter types that need a chat; a command using one is offered only in a chat."
   @spec chat_bound_types() :: [atom()]
   def chat_bound_types, do: [:participant, :message]
+
+  @tool_types [:string, :integer, :number, :boolean, :choice]
 
   @doc "Parses `body`'s header; every error is returned, each prefixed with its 1-based line."
   @spec parse(String.t()) :: {:ok, %{description: String.t() | nil, params: [param()]}} | {:error, [String.t()]}
@@ -196,6 +199,82 @@ defmodule Mythweaver.Scripts.Command do
          )}
     end
   end
+
+  @doc """
+  Parses a `:tool` script's header (`parse/1`): its parameters may only be `string`, `integer`,
+  `number`, `boolean` or choices, the types a model's JSON arguments carry.
+  """
+  @spec parse_tool(String.t()) :: {:ok, %{description: String.t() | nil, params: [param()]}} | {:error, [String.t()]}
+  def parse_tool(body) when is_binary(body) do
+    with {:ok, header} <- parse(body) do
+      case Enum.reject(header.params, &(&1.type in @tool_types)) do
+        [] ->
+          {:ok, header}
+
+        bad ->
+          {:error,
+           Enum.map(
+             bad,
+             &dgettext(
+               "errors",
+               ~S(tool parameter "%{parameter_name}" must be string, integer, number, boolean or "a"|"b" choices),
+               parameter_name: &1.name
+             )
+           )}
+      end
+    end
+  end
+
+  @doc "The JSON Schema object a model reads for a tool's parameters (`parse_tool/1`)."
+  @spec json_schema([param()]) :: map()
+  def json_schema(params) do
+    %{
+      "type" => "object",
+      "properties" => Map.new(params, &{&1.name, property(&1)}),
+      "required" => for(p <- params, not p.optional?, do: p.name)
+    }
+  end
+
+  defp property(%{type: :choice, choices: choices, label: label}),
+    do: %{"type" => "string", "enum" => choices, "description" => label}
+
+  defp property(%{type: type, label: label}), do: %{"type" => Atom.to_string(type), "description" => label}
+
+  @doc """
+  Checks a model's decoded arguments against a tool's parameters (`parse_tool/1`). Undeclared keys
+  are dropped; an integral float passes as an integer. Errors are English: the model reads them.
+  """
+  @spec check_tool_args([param()], map()) :: {:ok, map()} | {:error, String.t()}
+  def check_tool_args(params, args) when is_map(args) do
+    Enum.reduce_while(params, {:ok, %{}}, fn param, {:ok, acc} ->
+      case check_tool_arg(param, Map.get(args, param.name)) do
+        :skip -> {:cont, {:ok, acc}}
+        {:ok, value} -> {:cont, {:ok, Map.put(acc, param.name, value)}}
+        {:error, message} -> {:halt, {:error, message}}
+      end
+    end)
+  end
+
+  defp check_tool_arg(%{optional?: true}, nil), do: :skip
+  defp check_tool_arg(%{name: name}, nil), do: {:error, "missing argument: #{name}"}
+  defp check_tool_arg(%{type: :string}, value) when is_binary(value), do: {:ok, value}
+  defp check_tool_arg(%{type: :integer}, value) when is_integer(value), do: {:ok, value}
+
+  defp check_tool_arg(%{type: :integer}, value) when is_float(value) and trunc(value) == value, do: {:ok, trunc(value)}
+
+  defp check_tool_arg(%{type: :number}, value) when is_number(value), do: {:ok, value}
+  defp check_tool_arg(%{type: :boolean}, value) when is_boolean(value), do: {:ok, value}
+
+  defp check_tool_arg(%{type: :choice, choices: choices} = param, value) do
+    if value in choices, do: {:ok, value}, else: {:error, "#{param.name} must be one of: #{Enum.join(choices, ", ")}"}
+  end
+
+  defp check_tool_arg(%{name: name, type: type}, _value), do: {:error, "#{name} must be #{expected(type)}"}
+
+  defp expected(:string), do: "a string"
+  defp expected(:integer), do: "an integer"
+  defp expected(:number), do: "a number"
+  defp expected(:boolean), do: "true or false"
 
   @doc """
   Casts the palette's raw values (param name → text, or an entity id) into `event.args`. A blank

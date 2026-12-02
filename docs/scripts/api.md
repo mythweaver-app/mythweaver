@@ -196,6 +196,28 @@ return event.args.who.name .. " is up"
 return {"message", event.text .. " *waves*"}
 ```
 
+### tool
+
+**Model tool.** Runs when a character's reply calls this script as a tool. The model sees the script's name, its `---` description and its `---@param` lines (string, integer, number, boolean or choices). Only the chat owner's own and enabled site scripts are offered. See [Tool scripts](index.md#tool-scripts).
+
+| Field | Type | What it holds |
+| --- | --- | --- |
+| `args` | table | The arguments the model sent, checked against the `---@param` lines. |
+| `character_id` | string | The character who spoke. |
+| `message_id` | string | The message the reply is written into. |
+
+| Return | Effect |
+| --- | --- |
+| A table | The result the model reads. A list is wrapped as `{result = list}`. |
+| A string, number or boolean | The model reads it as `{result = value}`. |
+| `nil` or nothing | An empty result. |
+
+`mw.generation.*` and `mw.memory.*` are refused here.
+
+```lua
+return { total = mw.roll("1d6") + (event.args.bonus or 0) }
+```
+
 ### inline
 
 **Inline, in a sent message.** Runs once for each `{! … !}` block when a message containing them is sent from the composer. See [Inline scripts](index.md#inline-scripts).

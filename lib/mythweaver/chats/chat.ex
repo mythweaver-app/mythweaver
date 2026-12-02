@@ -62,6 +62,7 @@ defmodule Mythweaver.Chats.Chat do
 
   @reply_strategies [:manual, :natural, :list, :pooled]
   @group_cards [:swap, :join, :join_all]
+  @tool_calling [:default, :on, :off]
   @guest_permission_defaults %{
     "edit_own" => true,
     "delete_own" => true,
@@ -79,6 +80,9 @@ defmodule Mythweaver.Chats.Chat do
     field :max_turns, :integer
     field :auto_mode_delay, :integer, default: 5
     field :group_cards, Ecto.Enum, values: @group_cards, default: :swap
+    # Whether replies may call tools (`Mythweaver.Generation.Tools`); `:default` follows the
+    # `generation.tool_calling` setting.
+    field :tool_calling, Ecto.Enum, values: @tool_calling, default: :default
     field :last_activity_at, :utc_datetime_usec
     field :last_read_at, :utc_datetime_usec
     field :last_opened_at, :utc_datetime_usec
@@ -99,6 +103,7 @@ defmodule Mythweaver.Chats.Chat do
 
   def reply_strategies, do: @reply_strategies
   def group_cards_modes, do: @group_cards
+  def tool_calling_modes, do: @tool_calling
 
   @doc false
   def create_changeset(chat, attrs) do
@@ -136,7 +141,8 @@ defmodule Mythweaver.Chats.Chat do
       :guest_permissions,
       :guests_bring_characters,
       :free_switching,
-      :turn_mode
+      :turn_mode,
+      :tool_calling
     ])
     |> validate_turn_settings()
     |> validate_guest_permissions()

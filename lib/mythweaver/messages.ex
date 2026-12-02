@@ -112,6 +112,26 @@ defmodule Mythweaver.Messages do
   end
 
   @doc """
+  Replaces `body`'s tool calls (`Mythweaver.Messages.ToolCall`) and announces them on
+  `topic(chat_id)` as `{:body_tool_calls, %{message_id:, body_id:, tool_calls:}}`; returns the
+  updated body.
+
+  Plain `broadcast/3` for the same reason as `broadcast_body_delta/7`: the generation runs in a
+  GenServer, so the originating tab must receive it too.
+  """
+  def save_tool_calls(chat_id, %MessageBody{} = body, calls) do
+    body = body |> MessageBody.tool_calls_changeset(calls) |> Repo.update!()
+
+    Phoenix.PubSub.broadcast(
+      @pubsub,
+      topic(chat_id),
+      {:body_tool_calls, %{message_id: body.message_id, body_id: body.id, tool_calls: body.tool_calls}}
+    )
+
+    body
+  end
+
+  @doc """
   Announces that a body's generation ended (success or failure) on `topic(chat_id)`, and queues the
   chat's background embedding pass (`Mythweaver.Lore.Embeddings.sync_chat_later/1`).
   """
@@ -1567,7 +1587,8 @@ defmodule Mythweaver.Messages do
         content: source.content,
         reasoning: source.reasoning,
         reasoning_redacted: source.reasoning_redacted,
-        reasoning_share_redacted: source.reasoning_share_redacted
+        reasoning_share_redacted: source.reasoning_share_redacted,
+        tool_calls: source.tool_calls
       })
     )
   end

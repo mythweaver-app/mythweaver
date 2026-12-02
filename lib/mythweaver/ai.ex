@@ -1270,13 +1270,14 @@ defmodule Mythweaver.AI do
 
   # One definition of the request contract, shared by both wire paths, so the struct cannot drift.
   #
-  # Six optional `input` keys let a caller adjust one request without editing the model: `:sampler`,
+  # Seven optional `input` keys let a caller adjust one request without editing the model: `:sampler`,
   # `SamplerParams` field overrides merged over `model.sampler` (nil values ignored); `:thinking`, the
   # reasoning effort the request's prompt asks for, capped by the model's own level
   # (`SamplerParams.cap_thinking/2`); `:extra_body`, deep-merged after every other layer; `:stop`,
   # strings that end the reply without being sent (`Request.stop` adds the sampler's sent
   # `stop_sequences`, so both are enforced locally); `:session_id`, copied to `Request.session_id`
-  # untouched; and `:tools`, the functions offered (`Request.tools`).
+  # untouched; `:tools`, the functions offered (`Request.tools`); and `:tool_choice`
+  # (`Request.tool_choice`).
   defp build_request(%Model{} = model, %ProviderModel{} = link, input) do
     sampler = model.sampler |> override_sampler(input[:sampler]) |> request_thinking(model, input[:thinking])
 
@@ -1291,7 +1292,8 @@ defmodule Mythweaver.AI do
       reasoning_tags: Model.reasoning_tags(model),
       stop: Enum.uniq(((sampler && sampler.stop_sequences) || []) ++ (input[:stop] || [])),
       session_id: input[:session_id],
-      tools: input[:tools] || []
+      tools: input[:tools] || [],
+      tool_choice: input[:tool_choice]
     }
   end
 

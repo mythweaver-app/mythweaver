@@ -31,7 +31,7 @@ defmodule MythweaverWeb.Chat.ChatSettings do
 
   @tabs [
     {"basics", [:name, :ai_model_id, :prompt_id, :group_cards]},
-    {"replies", [:reply_strategy, :allow_self_responses, :max_turns, :auto_mode_delay]},
+    {"replies", [:reply_strategy, :allow_self_responses, :max_turns, :auto_mode_delay, :tool_calling]},
     {"participants", [:participant_ids, :player_character_id]},
     {"lore", [:lore_book_ids]},
     {"members", []}
@@ -388,6 +388,23 @@ defmodule MythweaverWeb.Chat.ChatSettings do
                 )
               }
               id="chat-settings-form-auto_mode_delay"
+            />
+            <.input
+              field={@form[:tool_calling]}
+              type="select"
+              id="chat-settings-form-tool_calling"
+              label={
+                dpgettext(
+                  "chat",
+                  "field label: whether replies in this chat may call tools",
+                  "Tool calling"
+                )
+              }
+              options={[
+                {dpgettext("chat", "option: chat tool calling", "Use my setting"), "default"},
+                {dpgettext("chat", "option: chat tool calling", "On"), "on"},
+                {dpgettext("chat", "option: chat tool calling", "Off"), "off"}
+              ]}
             />
           </.tab_panel>
           <.tab_panel

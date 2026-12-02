@@ -16,6 +16,7 @@ defmodule Mythweaver.AI.Request do
 
   `tools` are the functions a chat request offers the model, wire-ready OpenAI maps
   (`%{"type" => "function", "function" => %{"name", "description", "parameters"}}`); `[]` offers none.
+  `tool_choice` is sent as is when tools are offered; `"none"` forbids calls.
   """
 
   alias Mythweaver.AI.Request.Message
@@ -31,6 +32,7 @@ defmodule Mythweaver.AI.Request do
     :sampler_dialect,
     :reasoning_tags,
     :session_id,
+    :tool_choice,
     extra_body: %{},
     stop: [],
     tools: []
@@ -47,6 +49,7 @@ defmodule Mythweaver.AI.Request do
           reasoning_tags: {String.t(), String.t()} | nil,
           stop: [String.t()],
           session_id: String.t() | nil,
-          tools: [map()]
+          tools: [map()],
+          tool_choice: String.t() | nil
         }
 end

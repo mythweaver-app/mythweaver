@@ -4254,3 +4254,53 @@ msgstr[1] ""
 #, elixir-autogen, elixir-format
 msgid "None of the edits to %{character_name}'s message could be applied."
 msgstr ""
+
+#: lib/mythweaver_web/components/chat/chat_settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: whether replies in this chat may call tools"
+msgid "Tool calling"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: tools a character's reply used"
+msgid "Used %{tool_count} tool"
+msgid_plural "Used %{tool_count} tools"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/mythweaver_web/components/chat/chat_settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "option: chat tool calling"
+msgid "Off"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/chat_settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "option: chat tool calling"
+msgid "On"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/chat_settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "option: chat tool calling"
+msgid "Use my setting"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "status: a tool call cut off before it finished"
+msgid "Interrupted"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "status: a tool call still running"
+msgid "Running…"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "status: a tool call that failed"
+msgid "Failed"
+msgstr ""

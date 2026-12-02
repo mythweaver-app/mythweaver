@@ -194,6 +194,32 @@ defmodule Mythweaver.Scripts.EventReference do
         example: ~S'return {"message", event.text .. " *waves*"}'
       },
       %{
+        trigger: :tool,
+        summary:
+          dgettext_noop(
+            "scripts",
+            "Runs when a character's reply calls this script as a tool. The model sees the script's name, its header description and its ---@param lines (string, integer, number, boolean or choices). Only the chat owner's own and enabled site scripts are offered."
+          ),
+        fields: [
+          {"args", "table",
+           dgettext_noop("scripts", "The arguments the model sent, checked against the ---@param lines.")},
+          {"character_id", "string",
+           {"field label: script event field, the character who spoke",
+            dpgettext_noop(
+              "scripts",
+              "field label: script event field, the character who spoke",
+              "The character who spoke."
+            )}},
+          {"message_id", "string", dgettext_noop("scripts", "The message the reply is written into.")}
+        ],
+        returns:
+          dgettext_noop(
+            "scripts",
+            "Return a table, a string, a number or a boolean: the model reads it as the tool's result. nil returns an empty result. mw.generation.* and mw.memory.* are refused here."
+          ),
+        example: ~S'return { total = mw.roll("1d6") + (event.args.bonus or 0) }'
+      },
+      %{
         trigger: :inline,
         summary:
           dgettext_noop(

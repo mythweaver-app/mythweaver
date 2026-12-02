@@ -1619,6 +1619,37 @@ defmodule MythweaverWeb.MainChatLiveTest do
       end)
     end
 
+    test "a reply that called a tool shows the call above its text", %{conn: conn, scope: scope, chat: chat, c2: bot} do
+      model = Repo.get_by!(AI.Model, name: "Gemma 4")
+      {:ok, _model} = AI.update_model(scope, model, %{supports_tools: true})
+      {:ok, _chat} = Chats.update_settings(scope, Chats.get_chat!(chat.id), %{"tool_calling" => "on"})
+
+      call = %{"index" => 0, "id" => "call_1", "function" => %{"name" => "roll_dice", "arguments" => ~s({"dice":"d6"})}}
+
+      Req.Test.stub(Mythweaver.AI, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        answered? = List.last(Jason.decode!(raw)["messages"])["role"] == "tool"
+        delta = if answered?, do: %{"content" => "Rolled."}, else: %{"tool_calls" => [call]}
+        conn = Plug.Conn.send_chunked(conn, 200)
+
+        {:ok, conn} =
+          Plug.Conn.chunk(conn, "data: #{Jason.encode!(%{"choices" => [%{"index" => 0, "delta" => delta}]})}\n\n")
+
+        {:ok, conn} = Plug.Conn.chunk(conn, "data: [DONE]\n\n")
+        conn
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+      render_click(element(view, "#generate-#{bot_participant(chat.id, bot).id}"))
+
+      eventually(fn -> assert render(view) =~ "Rolled." end)
+      generated = chat |> Messages.list_messages() |> List.last()
+
+      eventually(fn ->
+        assert has_element?(view, "#tool-calls-#{generated.id} li[data-status=succeeded] code", "roll_dice")
+      end)
+    end
+
     test "the player's row has a sparkle button that writes a reply as the player", %{
       conn: conn,
       chat: chat,

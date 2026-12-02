@@ -38,6 +38,7 @@ The script's form shows when it last ran without error (**Never** if it hasn't) 
 | **Image described** | Image | An image in a chat gets a description from a caption model, a person or a script. Avatars run nothing. | A string replaces the saved description. |
 | **Command palette** | Command | You pick `lua: <name>` from the command palette. | A string or number is shown as a notice. |
 | **Quick reply** | Quick reply | You click its button above the composer, or pick `quick reply: <name>` from the palette. | A string replaces the composer text; `{"message", text}` sends it; `{"clear"}` empties the composer. |
+| **Model tool** | Tool | A character's reply calls it as a tool, when tool calling is on. | A table, string, number or boolean is the result the model reads. |
 
 There is also an **Inline, in a sent message** trigger that you don't create on this page: see [Inline scripts](#inline-scripts).
 
@@ -84,6 +85,22 @@ A **Quick reply** script shows as a button named after the script above the chat
 return {"message", event.text .. " *waves*"}
 ```
 
+## Tool scripts
+
+A **Model tool** script is offered to chat models as a tool named after the script, next to the built-in tools, when tool calling is on (see [Tool calling](../chats/tool-calling.md)). The model reads the script's description and parameters to decide when to call it, and reads what it returns as the result.
+
+1. Give it a **Name** made of letters, digits, `_` and `-`, up to 64 characters. The built-in tool names `roll_dice`, `get_variable`, `set_variable` and `search_lore` are taken.
+2. Describe it in `---` lines at the top of the script (or in **Description**), and declare each input with `---@param name type Label`. Types are `string`, `integer`, `number`, `boolean` or choices such as `"heads"|"tails"`; `name?` makes one optional.
+3. Read the inputs from `event.args` and return a table (or a string, number or boolean).
+
+```lua
+--- Flip a coin for the player.
+---@param side "heads"|"tails" The player's call
+return { won = event.args.side == "heads" }
+```
+
+Arguments that don't match the parameters fail the call without running the script; the model reads the error. Only your own enabled tool scripts and the site's run, at most 32 of them, and only in chats you own. A test run on the script page reads the sample text as the JSON arguments, such as `{"side": "heads"}`.
+
 ## Inline scripts
 
 Lua between `{!` and `!}` in a message you type runs once when you send it, and the block is never stored. The block's return value (a string or number) takes its place in the message; returning nothing removes it.
@@ -100,7 +117,7 @@ I roll for initiative: {! return mw.roll("d20") !}
 
 ## Who may start generations
 
-Only **Outgoing user message**, **Command palette**, **Quick reply** and inline scripts may start AI replies or memory jobs (`mw.generation.*`, `mw.memory.create`, `next`, `catch_up` and `run_side_prompt`). Inside a generation (**Incoming AI generation**, **Lore book activated**) and in **Image described**, those functions return `nil, "not_allowed"` or are refused, so an AI reply never starts another.
+Only **Outgoing user message**, **Command palette**, **Quick reply** and inline scripts may start AI replies or memory jobs (`mw.generation.*`, `mw.memory.create`, `next`, `catch_up` and `run_side_prompt`). Inside a generation (**Incoming AI generation**, **Lore book activated**, **Model tool**) and in **Image described**, those functions return `nil, "not_allowed"` or are refused, so an AI reply never starts another.
 
 ## Script permissions
 
@@ -154,8 +171,8 @@ Admins always see everything. Scripts can be shared and published like other con
 
 | Field | What it does |
 | --- | --- |
-| **Name** | The script's name, unique among your scripts. Commands and quick replies show it. |
-| **Description** | A note for you. |
+| **Name** | The script's name, unique among your scripts. Commands and quick replies show it, and a tool script is offered under it. |
+| **Description** | A note for you. A tool script with no `---` description is described to the model with it. |
 | **Trigger** | The event that runs the script. |
 | **Priority** | Run order among ready scripts (or button order for quick replies); higher first. |
 | **Enabled** | Whether the script runs on its trigger. |

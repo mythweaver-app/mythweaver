@@ -120,7 +120,7 @@ Leave both empty to skip estimates. Costs appear at `/analytics`; see [Jobs and 
 | **Describe images, audio and video with** | A caption model: a chat model that can read what this one can't, and describes each attachment as text. With **None**, attachments appear as `[Image: name]`, `[Audio: name]` or `[Video: name]`. See [Images and attachments](../images/index.md). |
 | **Caption prompt** | For a model that describes attachments: the prompt it follows. **Built-in instruction** asks for one short, objective paragraph. |
 | **Caption max tokens** | The longest a description or summary this model writes may run (default 300). |
-| **Supports tools** | Records that the model can call tools. Informational for now: replies do not use tools yet. |
+| **Supports tools** | The model can call tools. A chat-mode model with it may use tools in replies when tool calling is on. See [Tool calling](../chats/tool-calling.md). |
 | **Supports thinking** | The backend returns the model's reasoning in its own field, shown apart from the reply. For a model that thinks inline in its text, set the reasoning prefix and suffix instead. |
 | **Reasoning prefix** | The tag that opens inline thinking, such as `<think>`. A reply that starts with it is reasoning up to the suffix. Leave both tags empty for a model without inline thinking. |
 | **Reasoning suffix** | The tag that closes inline thinking, such as `</think>`. A block that never closes is all reasoning. |

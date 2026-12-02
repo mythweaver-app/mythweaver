@@ -966,6 +966,38 @@ defmodule Mythweaver.Lore do
   end
 
   @doc """
+  Up to `limit` enabled entries of `chat`'s books (`books_for_chat/2`) whose name, content or a
+  keyword contains `query` (case-insensitive), by name: the chat `search_lore` tool
+  (`Mythweaver.Generation.Tools`). Protected books (`Visibility.protected_for?/2`: forced,
+  content-hidden or share-protected) and share-protected entries are left out, since the result is
+  shown on the swipe.
+  """
+  @spec search_entries_for_chat(Chat.t(), String.t(), pos_integer()) :: [LoreEntry.t()]
+  def search_entries_for_chat(%Chat{} = chat, query, limit) when is_binary(query) do
+    book_ids =
+      for book <- books_for_chat(chat), not Visibility.protected_for?(book, chat.user_id), do: book.id
+
+    if book_ids == [] do
+      []
+    else
+      like = "%" <> String.replace(query, ~r/[\\%_]/, "\\\\\\0") <> "%"
+
+      from(e in LoreEntry,
+        join: be in BookEntry,
+        on: be.lore_entry_id == e.id and be.enabled and be.lore_book_id in ^book_ids,
+        where:
+          ilike(e.name, ^like) or ilike(e.content, ^like) or
+            fragment("EXISTS (SELECT 1 FROM unnest(?) AS k WHERE k ILIKE ?)", e.keywords, ^like),
+        distinct: true,
+        order_by: [asc: e.name, asc: e.id],
+        limit: ^limit
+      )
+      |> Repo.all()
+      |> Enum.reject(&Visibility.share_protected?(&1, chat.user_id))
+    end
+  end
+
+  @doc """
   The ids of the books `books_for_chat/2` applies in `chat` through `character_id` itself: bound and
   enabled to the character, its memory book lock, or the chat's character memory book choice for it.
   Global and chat-bound books are not the character's, though one may also be among these.

@@ -18,6 +18,13 @@ defmodule Mythweaver.Generation.Server do
   continue that added nothing) keeps nothing: `Messages.discard_generation/3` drops its swipe, and
   the message too when no other swipe has text, and any error reaches the chat's tabs as
   `{:generation_discarded, chat_id, error}` instead.
+
+  A new reply or regeneration may offer tools (`Mythweaver.Generation.Tools.offered/4`). While the
+  round is below the `generation.tool_rounds` cap, a completion that calls tools is not finished:
+  the calls run here (`Messages.save_tool_calls/3` records them on the swipe), and the next request
+  carries the calls and their results; the last allowed round sends `tool_choice: "none"`, so the
+  reply ends in text. Every round streams into the same swipe (`rounds_text`), and the finished
+  body's token and cost columns sum the rounds.
   """
 
   use GenServer, restart: :temporary
@@ -26,11 +33,13 @@ defmodule Mythweaver.Generation.Server do
   alias Mythweaver.AI.Completion
   alias Mythweaver.AI.Model
   alias Mythweaver.AI.ProviderModel
+  alias Mythweaver.AI.Request
   alias Mythweaver.AI.StreamEvent
   alias Mythweaver.Attachments
   alias Mythweaver.Attachments.Attachment
   alias Mythweaver.Attachments.Captions
   alias Mythweaver.Format
+  alias Mythweaver.Generation
   alias Mythweaver.Generation.Overlap
   alias Mythweaver.Generation.OwnName
   alias Mythweaver.Generation.RefineEdits
@@ -42,11 +51,13 @@ defmodule Mythweaver.Generation.Server do
   alias Mythweaver.Messages
   alias Mythweaver.Messages.Message
   alias Mythweaver.Messages.PromptSnapshot
+  alias Mythweaver.Messages.ToolCall
   alias Mythweaver.Notifications
   alias Mythweaver.Prompts.Builder
   alias Mythweaver.Prompts.ContextLimit
   alias Mythweaver.Prompts.Transcript
   alias Mythweaver.Scripts
+  alias Mythweaver.Settings
   alias Mythweaver.Sharing.Protected
   alias Mythweaver.Sharing.Visibility
   alias Mythweaver.Templates
@@ -121,7 +132,18 @@ defmodule Mythweaver.Generation.Server do
       # `OwnName.pattern/2`, set when the reply starts; nil keeps the responder's `Name:` prefixes.
       own_name: nil,
       # A refine's source text while its model refines by edits (`RefineEdits`); nil otherwise.
-      refine_source: nil
+      refine_source: nil,
+      # The tools this reply offers (`Generation.Tool`s; `[]`: none) and how many rounds may call them.
+      tools: [],
+      tool_rounds: 0,
+      # The current request round (1-based) and its request input, extended by each tool round.
+      round: 1,
+      input: nil,
+      # The reply text of finished tool rounds, before the current round's `content`.
+      rounds_text: "",
+      # Every round's calls (`Messages.ToolCall`), and the finished tool rounds' completions, newest first.
+      tool_calls: [],
+      completions: []
     }
 
     {:ok, state, {:continue, :start}}
@@ -196,8 +218,18 @@ defmodule Mythweaver.Generation.Server do
     # prompt and lore are already resolved.
     run_lore_scripts(state, lore)
 
+    # Offered only to a new reply or a regeneration; a continue or refine never calls tools.
+    tools = Generation.Tools.offered(state.scope, state.chat, state.model, state.mode)
+
+    state = %{
+      state
+      | tools: tools,
+        tool_rounds: if(tools == [], do: 0, else: Settings.get(state.scope, "generation.tool_rounds"))
+    }
+
     context =
       Builder.context(state.scope, state.chat,
+        tools: Enum.map(tools, &Generation.Tool.wire/1),
         character: state.character,
         messages: messages,
         lore: lore,
@@ -237,6 +269,9 @@ defmodule Mythweaver.Generation.Server do
       |> StopStrings.put(state.model, StopStrings.for_reply(state.scope, state.chat, state.character))
       |> Map.put(:thinking, state.prompt.thinking)
 
+    input =
+      if state.tools == [], do: input, else: Map.put(input, :tools, Enum.map(state.tools, &Generation.Tool.wire/1))
+
     snapshot_attrs =
       state.prompt
       |> PromptSnapshot.build_attrs(built, lore, state.model)
@@ -245,18 +280,7 @@ defmodule Mythweaver.Generation.Server do
     {message, body} = target_body(state)
     state = state |> with_protected(built) |> seed_continuation() |> seed_refine()
 
-    tag = job_tag(state.mode)
-    script? = state.script_triggered? not in [nil, false]
-    label = localized(state, fn -> job_label(tag, state.character.name, script?) end)
-
-    {:ok, ref, job_id} =
-      Jobs.stream_async(state.spend_scope, state.model, input, self(),
-        tag: tag,
-        chat_id: state.chat.id,
-        label: label,
-        prompt_name: state.prompt.name,
-        protected: state.protected
-      )
+    {ref, job_id} = stream_round(state, input)
 
     {:ok, snapshot} =
       Messages.create_prompt_snapshot(
@@ -271,10 +295,29 @@ defmodule Mythweaver.Generation.Server do
          body: body,
          ref: ref,
          job_id: job_id,
+         input: input,
          snapshot: snapshot,
          applied_injection_ids: for(%{status: :applied, id: id} <- built.injections, do: id),
          own_name: OwnName.pattern(state.scope, state.character)
      }}
+  end
+
+  # One completion request of the reply: the first, or the next after a tool round.
+  defp stream_round(state, input) do
+    tag = job_tag(state.mode)
+    script? = state.script_triggered? not in [nil, false]
+    label = localized(state, fn -> job_label(tag, state.character.name, script?) end)
+
+    {:ok, ref, job_id} =
+      Jobs.stream_async(state.spend_scope, state.model, input, self(),
+        tag: tag,
+        chat_id: state.chat.id,
+        label: label,
+        prompt_name: state.prompt.name,
+        protected: state.protected
+      )
+
+    {ref, job_id}
   end
 
   # The fixed parts of the prompt alone overflow the context limit. Variable writes are not applied and
@@ -356,7 +399,8 @@ defmodule Mythweaver.Generation.Server do
   @impl true
   def handle_info({:ai_stream, ref, %StreamEvent.Request{} = event}, %{ref: ref} = state) do
     {:ok, snapshot} = Messages.put_snapshot_request(state.snapshot, %{url: event.url, body: event.body})
-    {:noreply, %{state | snapshot: snapshot, started_at: System.monotonic_time(:millisecond)}}
+    # A tool round's request keeps the first one's start: the reply's time spans every round.
+    {:noreply, %{state | snapshot: snapshot, started_at: state.started_at || System.monotonic_time(:millisecond)}}
   end
 
   def handle_info({:ai_stream, ref, %StreamEvent.Delta{text: text}}, %{ref: ref} = state),
@@ -369,6 +413,14 @@ defmodule Mythweaver.Generation.Server do
 
   # The terminal result tuple carries `finish_reason` too; acting on both would finalize twice.
   def handle_info({:ai_stream, ref, %StreamEvent.Done{}}, %{ref: ref} = state), do: {:noreply, state}
+
+  # The model called tools in a round that may: run them, then ask again with their results. Calls in
+  # the final round, or from a model offered none, fall through and are ignored.
+  def handle_info(
+        {:ai_stream, ref, {:ok, %Completion{tool_calls: [_ | _]} = completion, %ProviderModel{}}},
+        %{ref: ref, tools: [_ | _], round: round, tool_rounds: rounds} = state
+      )
+      when round <= rounds, do: tool_round(state, completion)
 
   def handle_info({:ai_stream, ref, {:ok, %Completion{} = completion, %ProviderModel{} = link}}, %{ref: ref} = state) do
     # `completion.text` and `completion.reasoning` are the adapter's fully assembled strings and are
@@ -484,7 +536,92 @@ defmodule Mythweaver.Generation.Server do
 
   def terminate(_reason, _state), do: :ok
 
+  # Tools run inside this handler, so every call is terminal before the next request goes out, and a
+  # stop's trapped exit is handled after it. Side effects of a tool (a variable write, a script's
+  # writes) stay when the reply later fails, like lore commits.
+  defp tool_round(state, completion) do
+    rounds_text = full_content(%{state | content: completion.text}, true) || ""
+    # Safe to reuse: tools never run with a continue, its only other writer.
+    reasoning_base = full_reasoning(%{state | reasoning: completion.reasoning})
+    {run, skipped} = Enum.split(completion.tool_calls, Generation.Tools.max_calls_per_round())
+    ctx = %{scope: state.scope, chat: state.chat, character: state.character, message_id: state.message.id}
+
+    running =
+      for call <- run do
+        %ToolCall{
+          call_id: call.id,
+          name: call.name,
+          arguments: Generation.Tools.decode_arguments(call.arguments),
+          status: :running,
+          round: state.round
+        }
+      end
+
+    body = Messages.save_tool_calls(state.chat.id, state.body, state.tool_calls ++ running)
+
+    done =
+      Enum.map(run, &Generation.Tools.run(state.tools, ctx, &1, state.round)) ++
+        Enum.map(skipped, fn call ->
+          %ToolCall{
+            call_id: call.id,
+            name: call.name,
+            arguments: %{},
+            status: :failed,
+            result: %{
+              "error" => "Too many tool calls at once: at most #{Generation.Tools.max_calls_per_round()} run per round."
+            },
+            round: state.round
+          }
+        end)
+
+    body = Messages.save_tool_calls(state.chat.id, body, state.tool_calls ++ done)
+
+    messages =
+      state.input.messages ++
+        [%Request.Message{role: :assistant, content: completion.text || "", tool_calls: completion.tool_calls}] ++
+        for(c <- done, do: %Request.Message{role: :tool, tool_call_id: c.call_id, content: ToolCall.result_json(c)})
+
+    input = %{state.input | messages: messages}
+    # The last round forbids calls; the tools stay listed so the `tool` messages remain valid.
+    input = if state.round == state.tool_rounds, do: Map.put(input, :tool_choice, "none"), else: input
+    {ref, job_id} = stream_round(state, input)
+
+    state =
+      with_redactions(%{
+        state
+        | body: body,
+          ref: ref,
+          job_id: job_id,
+          input: input,
+          round: state.round + 1,
+          content: "",
+          reasoning: nil,
+          reasoning_base: reasoning_base,
+          rounds_text: rounds_text,
+          tool_calls: state.tool_calls ++ done,
+          completions: [completion | state.completions]
+      })
+
+    Messages.broadcast_body_delta(
+      state.chat.id,
+      state.message.id,
+      state.body.id,
+      full_content(state),
+      full_reasoning(state),
+      state.reasoning_redacted,
+      state.reasoning_share_redacted
+    )
+
+    {:noreply, state}
+  end
+
+  # Token and cost columns cover every round (`completions`); with no tool round they are the one
+  # completion's own.
   defp finish(state, completion, link, content) do
+    all = Enum.reverse([completion | state.completions])
+    prompt_tokens = sum_usage(all, :prompt_tokens)
+    completion_tokens = sum_usage(all, :completion_tokens)
+
     {:ok, body} =
       Messages.finalize_body(
         state.body,
@@ -496,17 +633,17 @@ defmodule Mythweaver.Generation.Server do
             reasoning_redacted: redacted_reasoning(%{state | reasoning: completion.reasoning}),
             reasoning_share_redacted: share_redacted_reasoning(%{state | reasoning: completion.reasoning}),
             finish_reason: completion.finish_reason,
-            prompt_tokens: completion.prompt_tokens,
-            completion_tokens: completion.completion_tokens,
-            total_tokens: completion.total_tokens,
+            prompt_tokens: prompt_tokens,
+            completion_tokens: completion_tokens,
+            total_tokens: sum_usage(all, :total_tokens),
             generation_ms: elapsed_ms(state),
             provider_model_id: link.id
           },
           cost_attrs(
             %{state | content: completion.text, reasoning: completion.reasoning},
-            completion.cost,
-            completion.prompt_tokens,
-            completion.completion_tokens
+            sum_cost(all),
+            prompt_tokens,
+            completion_tokens
           )
         )
       )
@@ -515,7 +652,7 @@ defmodule Mythweaver.Generation.Server do
 
     {:ok, snapshot} =
       Messages.put_snapshot_response(state.snapshot, %{
-        text: completion.text,
+        text: Enum.map_join(all, "\n\n", &(&1.text || "")),
         reasoning: completion.reasoning,
         finish_reason: completion.finish_reason,
         model: completion.model,
@@ -530,6 +667,23 @@ defmodule Mythweaver.Generation.Server do
     Messages.broadcast_generation_finished(state.chat.id, state.message.id)
 
     {:stop, {:shutdown, {:replied, state.message.id}}, %{state | body: body, content: body.content, snapshot: snapshot}}
+  end
+
+  # The sum of the rounds' reported counts; nil when no round reported one.
+  defp sum_usage(completions, key) do
+    completions
+    |> Enum.map(&Map.get(&1, key))
+    |> Enum.reject(&is_nil/1)
+    |> case do
+      [] -> nil
+      counts -> Enum.sum(counts)
+    end
+  end
+
+  # The provider's charge only when every round reported one; otherwise `cost_attrs/4` estimates.
+  defp sum_cost(completions) do
+    costs = Enum.map(completions, & &1.cost)
+    if Enum.all?(costs, &match?(%Decimal{}, &1)), do: Enum.reduce(costs, &Decimal.add(&2, &1))
   end
 
   # A generation that produced no text: a blank reply, a continue that added nothing to its source, or
@@ -796,14 +950,19 @@ defmodule Mythweaver.Generation.Server do
     end
   end
 
-  defp full_content(%{prefix: nil, content: content, own_name: own_name}, _done?),
-    do: content && OwnName.strip(content, own_name)
+  # Finished tool rounds' text comes first (`rounds_text`), so every reader sees the whole reply.
+  defp full_content(%{prefix: nil, content: content, own_name: own_name} = state, _done?),
+    do: join_rounds(state.rounds_text, content && OwnName.strip(content, own_name))
 
   defp full_content(%{prefix: prefix, content: content, model: model, own_name: own_name}, done?) do
     spaced? = model.completion_mode == :chat and not model.continue_prefill
     new = OwnName.strip(content || "", own_name, spaced?)
     stitch(prefix, Overlap.trim(prefix, new, done?), spaced?)
   end
+
+  defp join_rounds("", text), do: text
+  defp join_rounds(rounds, text) when text in [nil, ""], do: rounds
+  defp join_rounds(rounds, text), do: String.trim_trailing(rounds) <> "\n\n" <> String.trim_leading(text)
 
   defp stitch(prefix, "", _spaced?), do: prefix
   defp stitch(prefix, nil, _spaced?), do: prefix

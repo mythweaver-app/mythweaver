@@ -1269,3 +1269,41 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "The string s with every regex metacharacter escaped, to match it literally."
 msgstr ""
+
+#: lib/mythweaver_web/live/script_live.ex
+#, elixir-autogen, elixir-format
+msgid "Offered to chat models as a tool named after this script, when tool calling is on. Describe it and its inputs with --- and ---@param lines at the top. A test run reads the sample text as the JSON arguments."
+msgstr ""
+
+#: lib/mythweaver/scripts/event_reference.ex
+#, elixir-autogen, elixir-format
+msgid "Return a table, a string, a number or a boolean: the model reads it as the tool's result. nil returns an empty result. mw.generation.* and mw.memory.* are refused here."
+msgstr ""
+
+#: lib/mythweaver/scripts/event_reference.ex
+#, elixir-autogen, elixir-format
+msgid "Runs when a character's reply calls this script as a tool. The model sees the script's name, its header description and its ---@param lines (string, integer, number, boolean or choices). Only the chat owner's own and enabled site scripts are offered."
+msgstr ""
+
+#: lib/mythweaver/scripts/event_reference.ex
+#, elixir-autogen, elixir-format
+msgid "The arguments the model sent, checked against the ---@param lines."
+msgstr ""
+
+#: lib/mythweaver_web/live/script_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "badge: script trigger, a model tool"
+msgid "Tool"
+msgstr ""
+
+#: lib/mythweaver/scripts/script.ex
+#, elixir-autogen, elixir-format
+msgctxt "option: event that runs a script"
+msgid "Model tool"
+msgstr ""
+
+#: lib/mythweaver_web/live/script_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "status: tool script test result; the result the model reads follows"
+msgid "The model reads:"
+msgstr ""

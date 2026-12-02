@@ -242,10 +242,17 @@ defmodule Mythweaver.AI.Adapters.OpenAICompatible do
   end
 
   # The mode decides the path and the one body key that carries the input; a chat request offering
-  # tools also carries `"tools"`.
+  # tools also carries `"tools"`, and its `"tool_choice"` when one is set.
   defp wire_input(%Request{mode: :chat, messages: [_ | _] = messages} = request) do
     input = %{"messages" => Enum.map(messages, &wire_message/1)}
-    input = if request.tools == [], do: input, else: Map.put(input, "tools", request.tools)
+
+    input =
+      cond do
+        request.tools == [] -> input
+        is_nil(request.tool_choice) -> Map.put(input, "tools", request.tools)
+        true -> Map.merge(input, %{"tools" => request.tools, "tool_choice" => request.tool_choice})
+      end
+
     {:ok, "/chat/completions", input}
   end
 

@@ -41,6 +41,10 @@ defmodule Mythweaver.Messages.MessageBody do
   character expression (`Mythweaver.Expressions`): the resolved label, the classifier's percent
   scores, whether it was classified or set by hand, and the sprite shown in place of the portrait.
   Only `expression_changeset/2` casts them.
+
+  `tool_calls` are the tool calls the reply made while it was written (`Mythweaver.Messages.ToolCall`),
+  in call order across rounds; replayed into later prompts when tools are offered. Only
+  `tool_calls_changeset/2` and `continuing_changeset/2` (the source swipe's calls) set them.
   """
 
   use Mythweaver.Schema
@@ -53,6 +57,7 @@ defmodule Mythweaver.Messages.MessageBody do
   alias Mythweaver.Expressions.Sprite
   alias Mythweaver.Messages.Message
   alias Mythweaver.Messages.PromptSnapshot
+  alias Mythweaver.Messages.ToolCall
 
   @type t :: %__MODULE__{}
 
@@ -80,6 +85,8 @@ defmodule Mythweaver.Messages.MessageBody do
     field :expression, :string
     field :expression_scores, :map
     field :expression_source, Ecto.Enum, values: [:classified, :manual]
+
+    embeds_many :tool_calls, ToolCall, on_replace: :delete
 
     belongs_to :expression_sprite, Sprite
 
@@ -146,13 +153,24 @@ defmodule Mythweaver.Messages.MessageBody do
     |> assoc_constraint(:message)
   end
 
-  @doc "A continuation swipe: seeded with the source swipe's text and reasoning; `generating` forced true."
+  @doc """
+  A continuation swipe: seeded with the source swipe's text, reasoning and tool calls; `generating`
+  forced true.
+  """
   def continuing_changeset(body, attrs) do
     body
     |> cast(attrs, [:content, :reasoning, :reasoning_redacted, :reasoning_share_redacted])
+    |> put_embed(:tool_calls, Map.get(attrs, :tool_calls, []))
     |> put_change(:active, true)
     |> put_change(:generating, true)
     |> assoc_constraint(:message)
+  end
+
+  @doc "Replaces the swipe's tool calls (`Mythweaver.Messages.save_tool_calls/3`)."
+  def tool_calls_changeset(body, calls) do
+    body
+    |> change()
+    |> put_embed(:tool_calls, calls)
   end
 
   @doc "Records the outcome of a streamed generation, clearing `generating`."

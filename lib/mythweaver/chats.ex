@@ -901,7 +901,8 @@ defmodule Mythweaver.Chats do
     allow_self_responses: :boolean,
     max_turns: :integer,
     auto_mode_delay: :integer,
-    group_cards: Ecto.ParameterizedType.init(Ecto.Enum, values: Chat.group_cards_modes())
+    group_cards: Ecto.ParameterizedType.init(Ecto.Enum, values: Chat.group_cards_modes()),
+    tool_calling: Ecto.ParameterizedType.init(Ecto.Enum, values: Chat.tool_calling_modes())
   }
 
   @doc """
@@ -920,7 +921,8 @@ defmodule Mythweaver.Chats do
       allow_self_responses: chat.allow_self_responses,
       max_turns: chat.max_turns,
       auto_mode_delay: chat.auto_mode_delay,
-      group_cards: chat.group_cards
+      group_cards: chat.group_cards,
+      tool_calling: chat.tool_calling
     }
 
     # The form posts a hidden "" so an emptied multi-select still sends its key.
@@ -989,7 +991,8 @@ defmodule Mythweaver.Chats do
           allow_self_responses: s.allow_self_responses,
           max_turns: s.max_turns,
           auto_mode_delay: s.auto_mode_delay,
-          group_cards: s.group_cards
+          group_cards: s.group_cards,
+          tool_calling: s.tool_calling
         })
         |> validate_usable_model(scope, chat.user_id)
         |> Repo.update()

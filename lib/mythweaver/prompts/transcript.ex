@@ -28,6 +28,7 @@ defmodule Mythweaver.Prompts.Transcript do
   alias Mythweaver.Attachments.Attachment
   alias Mythweaver.Characters.Character
   alias Mythweaver.Messages.Message
+  alias Mythweaver.Messages.ToolCall
 
   @type entry :: %{
           message_id: Ecto.UUID.t(),
@@ -138,13 +139,19 @@ defmodule Mythweaver.Prompts.Transcript do
   and with `attach_video: true` (`watches_video?/1`) every video clip, each only within its kind's
   `inline_limits`. Every other attachment is its `file_line/2` in `content`, a document past its
   limit as its summary.
+
+  With `tool_calls: true` (a reply that offers tools), an `:assistant` turn whose message's active
+  swipe made finished tool calls (`Mythweaver.Messages.ToolCall`) carries them under `:tool_calls`
+  in call order, each `%{id:, name:, arguments:, result:}` with `arguments` and `result` as JSON. The
+  `id` is derived from the swipe's id and the call's index, so it is unique and stable across builds.
   """
   @spec turns([Message.t()], Character.t() | nil, keyword()) :: [
           %{
             required(:role) => :user | :assistant,
             required(:content) => String.t(),
             optional(:images) => [Attachment.t()],
-            optional(:files) => [Attachment.t()]
+            optional(:files) => [Attachment.t()],
+            optional(:tool_calls) => [%{id: String.t(), name: String.t(), arguments: String.t(), result: String.t()}]
           }
         ]
   def turns(messages, responder, opts \\ []) do
@@ -153,15 +160,38 @@ defmodule Mythweaver.Prompts.Transcript do
     entries = entries(messages, responder, caption_template: template)
     within = Keyword.get_lazy(opts, :within, fn -> within(entries, Keyword.get(opts, :inline_limits, %{})) end)
 
+    bodies =
+      if Keyword.get(opts, :tool_calls, false), do: Map.new(messages, &{&1.id, Message.active_body(&1)}), else: %{}
+
     Enum.map(entries, fn entry ->
       {content, shown, native} = turn_parts(entry, within, opts, template, char)
 
       # Only the responder's own lines go bare, and only with responder roles.
       bare? = entry.role == :assistant and not fixed?(opts)
       text = if bare?, do: content, else: "#{entry.name}: #{content}"
-      put_parts(%{role: turn_role(entry, opts), content: text}, shown, native)
+      role = turn_role(entry, opts)
+
+      %{role: role, content: text}
+      |> put_parts(shown, native)
+      |> put_tool_calls(role, Map.get(bodies, entry.message_id))
     end)
   end
+
+  defp put_tool_calls(turn, :assistant, %{tool_calls: [_ | _] = calls} = body) do
+    replayed =
+      for {call, index} <- Enum.with_index(calls), ToolCall.terminal?(call) do
+        %{
+          id: "call_" <> String.slice(body.id, -12, 12) <> "_" <> Integer.to_string(index),
+          name: call.name,
+          arguments: Jason.encode!(call.arguments || %{}),
+          result: ToolCall.result_json(call)
+        }
+      end
+
+    if replayed == [], do: turn, else: Map.put(turn, :tool_calls, replayed)
+  end
+
+  defp put_tool_calls(turn, _role, _body), do: turn
 
   @doc """
   Whether a chat prompt sends `attachment` as its own part rather than as a text line, inline

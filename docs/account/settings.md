@@ -85,6 +85,13 @@ Defaults for which model replies and how replies are trimmed and cleaned. See [M
 | --- | --- | --- | --- | --- |
 | **Swipes per reply** | `generation.swipes_per_generation` | User and site | 1 | How many swipes one reply or regenerate produces. Extra swipes are generated one after another, before anyone else replies, and each is a full request. Continue, refine, script-started regenerations and replies written as your own character always make one. |
 
+### Tool calling
+
+| Setting | Key | Levels | Default | What it does |
+| --- | --- | --- | --- | --- |
+| **Let characters use tools** | `generation.tool_calling` | User and site | Off | Lets a reply call tools while it is written: roll dice, read and set chat variables, search the chat's lore, and run your Tool scripts. Only chat-mode models that support tools use them, and only for new replies and regenerations. Each tool round is one more request. A chat's own **Tool calling** setting overrides this. See [Tool calling](../chats/tool-calling.md). |
+| **Tool rounds per reply** | `generation.tool_rounds` | User and site | 3 | Most rounds of tool calls one reply may make, from 1 to 10. After the last one the model is asked once more with tools off, so the reply always ends in text. |
+
 ### Cleanup
 
 Old messages carry data that is only useful while they are recent. Cleanup removes it. The section also has a **Clean up my chats** row (on the **Site** tab, **Clean up all chats**) with a **Clean up now** button that runs a cleanup at once with the values shown, whether or not automatic cleanup is on.

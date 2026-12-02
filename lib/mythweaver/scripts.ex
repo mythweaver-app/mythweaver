@@ -644,6 +644,77 @@ defmodule Mythweaver.Scripts do
   defp command_owner(%{scope: %Scope{user: %{id: id}}}), do: id
   defp command_owner(_ctx), do: nil
 
+  @max_tools 32
+
+  @doc """
+  The enabled `:tool` scripts offered to a reply in `chat` (`Mythweaver.Generation.Tools`): the
+  chat owner's own and the site's, the owner's winning a shared name, each whose header parses
+  (`Command.parse_tool/1`) and whose name is a valid, non-built-in tool name (`Script.tool_name?/1`).
+  `description` is the header's, else the script's. At most #{@max_tools}.
+  """
+  @spec list_tools(Chat.t()) :: [%{script: Script.t(), description: String.t(), params: [Command.param()]}]
+  def list_tools(%Chat{} = chat) do
+    from(s in Script,
+      where: s.trigger == :tool and s.enabled,
+      order_by: ^[asc: Ownership.owner_rank(chat.user_id), asc: :name, asc: :id]
+    )
+    |> Ownership.for_owner(chat.user_id)
+    |> effective(chat.user_id)
+    |> Repo.all()
+    |> Enum.flat_map(fn script ->
+      with true <- Script.tool_name?(script.name),
+           {:ok, header} <- Command.parse_tool(script.body) do
+        [%{script: script, description: header.description || script.description, params: header.params}]
+      else
+        _ -> []
+      end
+    end)
+    |> Enum.uniq_by(& &1.script.name)
+    |> Enum.sort_by(& &1.script.name)
+    |> Enum.take(@max_tools)
+  end
+
+  @doc """
+  Runs the `:tool` script `script` in `chat` with the model's decoded `args`, checked against its
+  `params` (`Command.check_tool_args/2`), and records the outcome. `event` adds fields
+  (`character_id`, `message_id`). Returns the result map the model reads, or an English error for it.
+  """
+  @spec run_tool(Scope.t(), Chat.t(), Script.t(), [Command.param()], map(), map()) ::
+          {:ok, map()} | {:error, String.t()}
+  def run_tool(%Scope{} = scope, %Chat{} = chat, %Script{} = script, params, args, event) do
+    with {:ok, checked} <- Command.check_tool_args(params, args) do
+      event = Map.merge(event, %{"trigger" => "tool", "chat_id" => chat.id, "args" => checked})
+      setup = &API.install(&1, %{scope: scope, chat: chat, trigger: :tool, event: event})
+      {outcome, lines} = sandboxed(script.body, setup, &interpret(:tool, &1, nil))
+
+      Enum.each(lines, &Logger.info(printed_line(script, &1)))
+      record_results(scope, [{script, if(match?({:ok, _}, outcome), do: :ok, else: outcome)}])
+
+      case outcome do
+        {:ok, result} -> {:ok, result}
+        {:error, message} -> {:error, "Script failed: " <> message}
+      end
+    end
+  end
+
+  defp tool_value([]), do: {:ok, %{}}
+  defp tool_value([nil | _]), do: {:ok, %{}}
+
+  defp tool_value([value | _]) when is_binary(value) or is_number(value) or is_boolean(value),
+    do: {:ok, %{"result" => value}}
+
+  defp tool_value([value | _]) when is_list(value) do
+    case API.Convert.from_decoded(value) do
+      [] -> {:ok, %{}}
+      map when is_map(map) -> if API.Convert.plain?(map), do: {:ok, map}, else: tool_error()
+      list when is_list(list) -> if API.Convert.plain?(list), do: {:ok, %{"result" => list}}, else: tool_error()
+    end
+  end
+
+  defp tool_value(_values), do: tool_error()
+
+  defp tool_error, do: {:error, dgettext("errors", "must return a string, a number, a boolean, a table or nil.")}
+
   defp inline_value([]), do: {:ok, ""}
   defp inline_value([nil | _]), do: {:ok, ""}
   defp inline_value([value | _]) when is_binary(value), do: {:ok, value}
@@ -675,6 +746,7 @@ defmodule Mythweaver.Scripts do
 
   defp interpret(:lore_activated, _values, text), do: {:ok, text}
   defp interpret(:command, values, _text), do: inline_value(values)
+  defp interpret(:tool, values, _text), do: tool_value(values)
   defp interpret(:quick_reply, values, _text), do: quick_reply_value(values)
   defp interpret(_trigger, [new | _], _text) when is_binary(new), do: {:ok, new}
   defp interpret(_trigger, [nil | _], text), do: {:ok, text}
@@ -745,6 +817,13 @@ defmodule Mythweaver.Scripts do
     end
   end
 
+  defp header_errors(body, :tool) do
+    case Command.parse_tool(body) do
+      {:ok, _header} -> []
+      {:error, errors} -> errors
+    end
+  end
+
   defp header_errors(_body, _trigger), do: []
 
   defp ends_with_return?(%Chunk{block: block}), do: block_returns?(block)
@@ -796,17 +875,27 @@ defmodule Mythweaver.Scripts do
   @spec test_run(Scope.t(), String.t(), atom(), String.t()) ::
           %{
             result:
-              {:ok, String.t() | nil | :clear | {:input, String.t()} | {:message, String.t()}} | {:error, String.t()},
+              {:ok, String.t() | nil | map() | :clear | {:input, String.t()} | {:message, String.t()}}
+              | {:error, String.t()},
             lines: [String.t()]
           }
   def test_run(%Scope{} = scope, body, trigger, text) do
     if not Ownership.can_create?(scope, Script), do: raise(Mythweaver.UnauthorizedError)
 
-    setup =
-      &API.install(&1, %{scope: scope, chat: nil, trigger: trigger, event: sample_event(trigger, text), test?: true})
+    event = sample_event(trigger, text)
+    event = if trigger == :tool, do: Map.put(event, "args", tool_test_args(text)), else: event
+    setup = &API.install(&1, %{scope: scope, chat: nil, trigger: trigger, event: event, test?: true})
 
     {result, lines} = sandboxed(body, setup, &interpret(trigger, &1, text))
     %{result: result, lines: lines}
+  end
+
+  # A tool's test run reads the sample text as the model's JSON arguments.
+  defp tool_test_args(text) do
+    case Jason.decode(text || "") do
+      {:ok, %{} = args} -> args
+      _ -> %{}
+    end
   end
 
   defp sample_event(trigger, text) do

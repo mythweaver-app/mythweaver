@@ -115,6 +115,7 @@ defmodule MythweaverWeb.EnumLabels do
   def label(Script, :trigger, :image_described), do: pgettext("option: script trigger", "Image described")
   def label(Script, :trigger, :command), do: pgettext("option: script trigger", "Command")
   def label(Script, :trigger, :quick_reply), do: pgettext("option: script trigger", "Quick reply")
+  def label(Script, :trigger, :tool), do: pgettext("option: script trigger", "Model tool")
 
   @doc "The label of the field `field` of `schema`: `(Character, :creator_notes)` → \"Creator notes\"."
   @spec field_label(module(), atom()) :: String.t()

@@ -77,6 +77,21 @@ defmodule Mythweaver.ScriptsTest do
       assert errors_on(changeset).body == ["should be at most 65536 byte(s)"]
     end
 
+    test "a tool needs a tool name, model-typed parameters and a description", %{scope: scope} do
+      body = "--- Does a thing.\nreturn 1"
+      tool = &Scripts.create_script(scope, Map.merge(%{trigger: :tool, body: body}, &1))
+
+      assert {:error, changeset} = tool.(%{name: "bad name"})
+      assert [_] = errors_on(changeset).name
+      assert {:error, changeset} = tool.(%{name: "roll_dice"})
+      assert errors_on(changeset).name == ["is the name of a built-in tool"]
+      assert {:error, changeset} = tool.(%{name: "who", body: "--- Picks.\n---@param who character Who\nreturn 1"})
+      assert [_] = errors_on(changeset).body
+      assert {:error, changeset} = tool.(%{name: "quiet", body: "return 1"})
+      assert [_] = errors_on(changeset).description
+      assert {:ok, _script} = tool.(%{name: "fine-tool_1"})
+    end
+
     test "rejects dependencies on another trigger, on itself, and in a cycle", %{scope: scope} do
       a = script!(scope, trigger: :user_message)
       other = script!(scope, trigger: :ai_generation)

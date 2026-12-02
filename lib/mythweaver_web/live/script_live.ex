@@ -337,6 +337,7 @@ defmodule MythweaverWeb.ScriptLive do
   # return is the notice it shows, and a quick reply's what happens to the composer.
   defp test_outcome(%{result: {:error, _}}), do: :failed
   defp test_outcome(%{trigger: :lore_activated}), do: :ignored
+  defp test_outcome(%{trigger: :tool, result: {:ok, _}}), do: :tool_result
   defp test_outcome(%{trigger: :command, result: {:ok, notice}}) when notice in [nil, ""], do: :quiet
   defp test_outcome(%{trigger: :command}), do: :notice
   defp test_outcome(%{trigger: :quick_reply, result: {:ok, nil}}), do: :qr_none
@@ -354,6 +355,8 @@ defmodule MythweaverWeb.ScriptLive do
 
   defp trigger_label(:quick_reply),
     do: dpgettext("scripts", "badge: script trigger, a quick reply button", "Quick reply")
+
+  defp trigger_label(:tool), do: dpgettext("scripts", "badge: script trigger, a model tool", "Tool")
 
   defp sample_text do
     gettext_comment("Default sample text in the script test form; the asterisks mark a roleplay action.")
@@ -786,6 +789,12 @@ defmodule MythweaverWeb.ScriptLive do
                     ~S[Shows as a button named after this script above the chat composer, and in the command palette as "quick reply: <name>". Gets the composer text as event.text; see the event reference below.]
                   )}
                 </p>
+                <p :if={current_trigger?(@form, :tool)} id="script-tool-note">
+                  {dgettext(
+                    "scripts",
+                    "Offered to chat models as a tool named after this script, when tool calling is on. Describe it and its inputs with --- and ---@param lines at the top. A test run reads the sample text as the JSON arguments."
+                  )}
+                </p>
                 <.input
                   field={@form[:priority]}
                   type="number"
@@ -987,6 +996,16 @@ defmodule MythweaverWeb.ScriptLive do
                         )}
                       </p>
                       <pre id="script-test-error" class="script-test-error">{elem(@test_result.result, 1)}</pre>
+                    <% :tool_result -> %>
+                      <p class="script-check-ok">
+                        <.lucide name="circle-check" />
+                        {dpgettext(
+                          "scripts",
+                          "status: tool script test result; the result the model reads follows",
+                          "The model reads:"
+                        )}
+                      </p>
+                      <pre id="script-test-tool-result">{Jason.encode!(elem(@test_result.result, 1), pretty: true)}</pre>
                     <% :ignored -> %>
                       <p id="script-test-ignored" class="script-check-ok">
                         <.lucide name="circle-check" />

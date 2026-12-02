@@ -1757,7 +1757,7 @@ defmodule MythweaverWeb.AIModelLive do
                   <:hint>
                     {dgettext(
                       "ai",
-                      "Records that the model can call tools (functions). Informational for now: replies do not use tools yet."
+                      "The model can call tools (functions). A chat-mode model with it may use tools in replies when tool calling is on, in Settings or the chat's own settings."
                     )}
                   </:hint>
                 </.input>

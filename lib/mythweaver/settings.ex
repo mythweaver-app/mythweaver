@@ -229,6 +229,40 @@ defmodule Mythweaver.Settings do
           ]
         },
         %{
+          id: "tools",
+          label: dpgettext_noop("settings", "settings section heading: models.tools", "Tool calling"),
+          settings: [
+            {"generation.tool_calling",
+             %{
+               label: dpgettext_noop("settings", "setting name: generation.tool_calling", "Let characters use tools"),
+               description:
+                 dpgettext_noop(
+                   "settings",
+                   "setting description: generation.tool_calling",
+                   "Lets a reply call tools while it is written: roll dice, read and set chat variables, search the chat's lore, and run your Tool scripts. Only chat-mode models that support tools use them, and only for new replies and regenerations. Each tool round is one more request. A chat's own Tool calling setting overrides this."
+                 ),
+               type: :boolean,
+               default: false,
+               levels: [:site, :user]
+             }},
+            {"generation.tool_rounds",
+             %{
+               label: dpgettext_noop("settings", "setting name: generation.tool_rounds", "Tool rounds per reply"),
+               description:
+                 dpgettext_noop(
+                   "settings",
+                   "setting description: generation.tool_rounds",
+                   "Most rounds of tool calls one reply may make. After the last one the model is asked once more with tools off, so the reply always ends in text."
+                 ),
+               type: :integer,
+               default: 3,
+               min: 1,
+               max: 10,
+               levels: [:site, :user]
+             }}
+          ]
+        },
+        %{
           id: "cleanup",
           label: dpgettext_noop("settings", "settings section heading: models.cleanup", "Cleanup"),
           settings: [

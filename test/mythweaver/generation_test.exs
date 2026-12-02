@@ -2096,6 +2096,163 @@ defmodule Mythweaver.GenerationTest do
     end
   end
 
+  describe "tool calling" do
+    setup %{scope: scope, chat: chat} do
+      {:ok, model} = AI.update_model(scope, linked_model!(scope), %{supports_tools: true})
+      history_prompt!(scope, "Be brief.")
+      {:ok, chat} = Chats.update_settings(scope, chat, %{"tool_calling" => "on"})
+      %{model: model, chat: chat}
+    end
+
+    defp tool_text_frames(text) do
+      [
+        "data: " <> Jason.encode!(%{"choices" => [%{"index" => 0, "delta" => %{"content" => text}}]}) <> "\n\n",
+        ~s(data: {"choices":[{"finish_reason":"stop","index":0,"delta":{}}]}\n\n),
+        "data: [DONE]\n\n"
+      ]
+    end
+
+    defp tool_call_frames(name, arguments) do
+      call = %{"index" => 0, "id" => "call_1", "function" => %{"name" => name, "arguments" => Jason.encode!(arguments)}}
+
+      [
+        "data: " <> Jason.encode!(%{"choices" => [%{"index" => 0, "delta" => %{"tool_calls" => [call]}}]}) <> "\n\n",
+        ~s(data: {"choices":[{"finish_reason":"tool_calls","index":0,"delta":{}}]}\n\n),
+        "data: [DONE]\n\n"
+      ]
+    end
+
+    # Every request body goes to the test as `{:request, body}`; `frames_for` picks the reply from it.
+    defp tool_stub(frames_for) do
+      test = self()
+
+      Req.Test.stub(Mythweaver.AI, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        body = Jason.decode!(raw)
+        send(test, {:request, body})
+        conn = Plug.Conn.send_chunked(conn, 200)
+
+        Enum.reduce(frames_for.(body), conn, fn frame, conn ->
+          {:ok, conn} = Plug.Conn.chunk(conn, frame)
+          conn
+        end)
+      end)
+    end
+
+    # The newest message is a tool result: this round answers a call (replayed calls sit earlier).
+    defp answered?(body), do: List.last(body["messages"])["role"] == "tool"
+
+    defp call_once(name, arguments, text) do
+      tool_stub(fn body -> if answered?(body), do: tool_text_frames(text), else: tool_call_frames(name, arguments) end)
+    end
+
+    defp tool_result(body),
+      do: body["messages"] |> Enum.find(&(&1["role"] == "tool")) |> Map.get("content") |> Jason.decode!()
+
+    test "a dice call runs and the reply continues with its result", %{scope: scope, chat: chat, bot: bot} do
+      call_once("roll_dice", %{"dice" => "1d1+4"}, "You rolled 5.")
+
+      body = generate_and_finish(scope, chat, bot)
+
+      assert_received {:request, first}
+      assert "roll_dice" in Enum.map(first["tools"], & &1["function"]["name"])
+      refute Map.has_key?(first, "tool_choice")
+      assert_received {:request, second}
+      assert tool_result(second) == %{"dice" => "1d1+4", "total" => 5}
+      refute_received {:request, _}
+
+      assert body.content == "You rolled 5."
+      assert [%{name: "roll_dice", status: :succeeded, round: 1, result: %{"total" => 5}}] = body.tool_calls
+      refute_received {:generation_finished, _}
+    end
+
+    test "after the last allowed round the model is asked once more with tools off", ctx do
+      %{scope: scope, chat: chat, bot: bot} = ctx
+      :ok = Mythweaver.Settings.put(scope, :user, "generation.tool_rounds", 1)
+
+      tool_stub(fn body ->
+        if body["tool_choice"] == "none",
+          do: tool_text_frames("Done."),
+          else: tool_call_frames("roll_dice", %{"dice" => "d6"})
+      end)
+
+      body = generate_and_finish(scope, chat, bot)
+
+      assert_received {:request, first}
+      refute Map.has_key?(first, "tool_choice")
+      assert_received {:request, %{"tool_choice" => "none"} = second}
+      assert [_ | _] = second["tools"]
+      refute_received {:request, _}
+      assert body.content == "Done."
+    end
+
+    test "set_variable writes the chat's variable", %{scope: scope, chat: chat, bot: bot} do
+      call_once("set_variable", %{"key" => "hp", "value" => 3}, "Noted.")
+
+      generate_and_finish(scope, chat, bot)
+
+      assert Variables.values(chat.id).chat["hp"] == 3
+    end
+
+    test "a later reply replays earlier tool calls before their text", %{scope: scope, chat: chat, bot: bot} do
+      call_once("roll_dice", %{"dice" => "1d1+4"}, "You rolled 5.")
+      generate_and_finish(scope, chat, bot)
+      assert_received {:request, _}
+      assert_received {:request, _}
+
+      tool_stub(fn _body -> tool_text_frames("Again.") end)
+      generate_and_finish(scope, chat, bot)
+
+      assert_received {:request, %{"messages" => messages}}
+      i = Enum.find_index(messages, &(&1["role"] == "assistant" and &1["tool_calls"] not in [nil, []]))
+      assert [%{"id" => "call_" <> _ = id}] = Enum.at(messages, i)["tool_calls"]
+      assert %{"role" => "tool", "tool_call_id" => ^id} = Enum.at(messages, i + 1)
+      assert %{"role" => "assistant", "content" => "You rolled 5."} = Enum.at(messages, i + 2)
+    end
+
+    test "no tools are offered when the chat turns them off or the model lacks them", ctx do
+      %{scope: scope, chat: chat, bot: bot, model: model} = ctx
+      tool_stub(fn _body -> tool_text_frames("Plain.") end)
+
+      {:ok, off} = Chats.update_settings(scope, chat, %{"tool_calling" => "off"})
+      generate_and_finish(scope, off, bot)
+      assert_received {:request, body}
+      refute Map.has_key?(body, "tools")
+
+      {:ok, _model} = AI.update_model(scope, model, %{supports_tools: false})
+      {:ok, on} = Chats.update_settings(scope, chat, %{"tool_calling" => "on"})
+      generate_and_finish(scope, on, bot)
+      assert_received {:request, body}
+      refute Map.has_key?(body, "tools")
+    end
+
+    test "a Tool script is offered with its parameters and checks the arguments", %{scope: scope, chat: chat, bot: bot} do
+      {:ok, _} =
+        Scripts.create_script(scope, %{
+          name: "coin",
+          trigger: :tool,
+          body:
+            ~s(--- Flip a coin.\n---@param side "heads"|"tails" Your call\nreturn { won = event.args.side == "heads" })
+        })
+
+      call_once("coin", %{"side" => "heads"}, "Heads!")
+      body = generate_and_finish(scope, chat, bot)
+
+      assert_received {:request, first}
+      coin = Enum.find(first["tools"], &(&1["function"]["name"] == "coin"))
+      assert coin["function"]["description"] == "Flip a coin."
+      assert coin["function"]["parameters"]["properties"]["side"]["enum"] == ["heads", "tails"]
+      assert_received {:request, second}
+      assert tool_result(second) == %{"won" => true}
+      assert [%{status: :succeeded}] = body.tool_calls
+
+      call_once("coin", %{"side" => "edge"}, "Hm.")
+      body = generate_and_finish(scope, chat, bot)
+
+      assert [%{status: :failed, result: %{"error" => "side must be one of" <> _}}] = body.tool_calls
+    end
+  end
+
   defp png,
     do:
       Base.decode64!("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
