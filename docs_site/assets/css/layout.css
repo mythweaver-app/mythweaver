@@ -54,6 +54,28 @@
   }
 }
 
+.docs-social {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+
+  & a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.25rem;
+    min-block-size: 2.25rem;
+    border-radius: 0.375rem;
+    color: var(--muted-foreground);
+    font-size: 1.25rem;
+
+    &:hover {
+      color: var(--foreground);
+      background: var(--surface-3);
+    }
+  }
+}
+
 #docs-body {
   display: grid;
   grid-template-columns: 16rem minmax(0, 48rem) 14rem;

@@ -1,7 +1,7 @@
 defmodule MythweaverDocs.DocLayout do
   @moduledoc """
-  A documentation page: the header (menu toggle, brand, search), the section nav, the article with
-  its breadcrumb and prev/next pager, and the "On this page" table of contents.
+  A documentation page: the header (menu toggle, brand, community links, search), the section nav,
+  the article with its breadcrumb and prev/next pager, and the "On this page" table of contents.
   """
 
   use Tableau.Layout, layout: MythweaverDocs.RootLayout
@@ -34,6 +34,14 @@ defmodule MythweaverDocs.DocLayout do
         <span class="docs-logo" aria-hidden="true">{@logo}</span>
         <span>Mythweaver Docs</span>
       </a>
+      <nav class="docs-social" aria-label="Community">
+        <a href="https://github.com/mythweaver-app/mythweaver" aria-label="GitHub" title="GitHub">
+          <Iconex.carbon name="logo--github" />
+        </a>
+        <a href="https://discord.gg/mX3Ghk43dg" aria-label="Discord" title="Discord">
+          <Iconex.carbon name="logo--discord" />
+        </a>
+      </nav>
       <div id="docs-search" role="search">
         <Iconex.lucide name="search" />
         <input

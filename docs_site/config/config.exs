@@ -33,6 +33,13 @@ config :mythweaver_docs, :markdown,
   render: [unsafe: true],
   syntax_highlight: [engine: :lumis, opts: [formatter: :html_linked]]
 
-config :iconex, sets: [:lucide], delivery: :inline, otp_app: :mythweaver_docs
+config :iconex,
+  sets: [:lucide, :carbon],
+  delivery: :inline,
+  otp_app: :mythweaver_docs,
+  # Absolute, so the compiler's write and `sprite_tag/0`'s read agree even before Mix has linked
+  # `_build/*/lib/mythweaver_docs/priv` (absent on a fresh checkout, where `priv/` doesn't exist
+  # until this compiler writes it); otherwise the inline sprite falls back to every icon.
+  output_path: Path.expand("../priv/static/images/iconex.svg", __DIR__)
 
 import_config "#{config_env()}.exs"

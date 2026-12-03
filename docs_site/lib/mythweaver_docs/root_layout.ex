@@ -15,6 +15,9 @@ defmodule MythweaverDocs.RootLayout do
         <meta :if={@page[:description]} name="description" content={@page[:description]} />
         <link rel="icon" href={MythweaverDocs.path("/images/logo.svg")} />
         <link rel="stylesheet" href={MythweaverDocs.path("/css/site.css")} />
+        <%!-- A cross-document view transition snapshots the new page at its first render; wait until the
+             article has parsed so the crossfade lands on the page rather than a partial one. --%>
+        <link rel="expect" href="#docs-article" blocking="render" />
         <script defer src={MythweaverDocs.path("/js/site.js")}>
         </script>
       </head>
