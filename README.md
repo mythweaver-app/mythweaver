@@ -38,11 +38,13 @@ The compose file serves plain http, which works only on `localhost`. To reach My
 other devices over HTTPS, or to install it without Docker (a Linux release tarball, or from
 source), see [Installation](docs/administration/installation.md).
 
-## Documentation
+## Documentation & Support
 
 The published documentation site is coming soon. Until then, the pages are in [`docs/`](docs/);
 start with [Installation](docs/administration/installation.md) and
 [Environment variables](docs/administration/configuration.md).
+
+Support is handled through Github Issues and through [Discord](https://discord.gg/mX3Ghk43dg).
 
 ## Development
 
