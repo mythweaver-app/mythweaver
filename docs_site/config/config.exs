@@ -2,9 +2,24 @@ import Config
 
 config :mdex_native, syntax_highlighter: :lumis
 
+root_path = "MYTHWEAVER_DOCS_BASE_PATH" |> System.get_env("") |> String.trim_trailing("/")
+
+channel =
+  case System.get_env("MYTHWEAVER_DOCS_CHANNEL", "") do
+    "" -> nil
+    "release" -> :release
+    "main" -> :main
+    other -> raise "MYTHWEAVER_DOCS_CHANNEL must be release or main, got: #{inspect(other)}"
+  end
+
+release = System.get_env("MYTHWEAVER_DOCS_RELEASE")
+
+if channel && release in [nil, ""],
+  do: raise("MYTHWEAVER_DOCS_RELEASE (the release tag) is required with MYTHWEAVER_DOCS_CHANNEL")
+
 config :tableau, :config,
   url: System.get_env("MYTHWEAVER_DOCS_URL", "http://localhost:4999"),
-  base_path: "MYTHWEAVER_DOCS_BASE_PATH" |> System.get_env("") |> String.trim_trailing("/"),
+  base_path: if(channel == :main, do: root_path <> "/main", else: root_path),
   include_dir: "extra",
   out_dir: "_site"
 
@@ -18,7 +33,14 @@ for ext <- [
     ],
     do: config(:tableau, ext, enabled: false)
 
-config :mythweaver_docs, content_dir: Path.expand("../../docs", __DIR__)
+config :mythweaver_docs,
+  content_dir:
+    "MYTHWEAVER_DOCS_CONTENT_DIR"
+    |> System.get_env(Path.expand("../../docs", __DIR__))
+    |> Path.expand(),
+  channel: channel,
+  root_path: root_path,
+  release: release
 
 config :mythweaver_docs, :markdown,
   extension: [

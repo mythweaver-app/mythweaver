@@ -76,6 +76,34 @@
   }
 }
 
+.docs-version {
+  display: inline-flex;
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface-1);
+  font-size: 0.8rem;
+
+  & a {
+    padding: 0.2rem 0.55rem;
+    border-radius: 0.375rem;
+    color: var(--muted-foreground);
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover {
+      color: var(--foreground);
+    }
+
+    &[aria-current="page"] {
+      color: var(--primary-accent);
+      background: color-mix(in oklch, var(--primary-accent) 12%, transparent);
+      font-weight: 600;
+    }
+  }
+}
+
 #docs-body {
   display: grid;
   grid-template-columns: 16rem minmax(0, 48rem) 14rem;
@@ -196,6 +224,13 @@
       color: var(--primary-accent);
     }
   }
+}
+
+#docs-unreleased {
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 1rem;
+  border-inline-start: 4px solid var(--destructive);
+  background: var(--surface-2);
 }
 
 .docs-description {

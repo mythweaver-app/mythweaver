@@ -1,5 +1,5 @@
-// The docs site's script: MiniSearch search in the header, the table of contents' scroll-spy, and
-// closing the nav drawer when one of its links is followed.
+// The docs site's script: MiniSearch search in the header, the table of contents' scroll-spy,
+// closing the nav drawer when one of its links is followed, and the release/main version switch.
 import MiniSearch from "minisearch";
 
 type Entry = { id: number; url: string; page: string; section: string | null; heading: string | null; text: string };
@@ -230,4 +230,18 @@ if (tocLinks.size > 0) {
 const nav = document.querySelector<HTMLElement>("#docs-nav");
 nav?.addEventListener("click", (event) => {
   if ((event.target as Element).closest("a") && nav.matches(":popover-open")) nav.hidePopover();
+});
+
+// ---- Version switch ----------------------------------------------------------------------------
+
+// A page added on main has no release counterpart (and vice versa): land on the other build's home
+// instead of a 404. Modified clicks (new tab) keep the plain href.
+document.addEventListener("click", (event) => {
+  const link = (event.target as Element).closest<HTMLAnchorElement>("a[data-fallback]");
+  if (!link || link.getAttribute("aria-current") === "page") return;
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  fetch(link.href, { method: "HEAD" })
+    .then((response) => location.assign(response.ok ? link.href + location.hash : link.dataset.fallback!))
+    .catch(() => location.assign(link.href));
 });

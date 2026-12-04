@@ -22,7 +22,9 @@ defmodule MythweaverDocs.DocLayout do
         doc: page,
         section: Enum.find(site.sections, &(&1.key == page.section)),
         logo: Phoenix.HTML.raw(@logo),
-        neighbours: neighbours(site.reading_order, page)
+        neighbours: neighbours(site.reading_order, page),
+        channel: MythweaverDocs.channel(),
+        release: MythweaverDocs.release()
       })
 
     ~H"""
@@ -34,6 +36,22 @@ defmodule MythweaverDocs.DocLayout do
         <span class="docs-logo" aria-hidden="true">{@logo}</span>
         <span>Mythweaver Docs</span>
       </a>
+      <nav :if={@channel} class="docs-version" aria-label="Documentation version">
+        <a
+          href={MythweaverDocs.channel_path(:release, @doc.permalink)}
+          data-fallback={MythweaverDocs.channel_path(:release, "/")}
+          aria-current={if(@channel == :release, do: "page")}
+        >
+          {@release}
+        </a>
+        <a
+          href={MythweaverDocs.channel_path(:main, @doc.permalink)}
+          data-fallback={MythweaverDocs.channel_path(:main, "/")}
+          aria-current={if(@channel == :main, do: "page")}
+        >
+          main
+        </a>
+      </nav>
       <nav class="docs-social" aria-label="Community">
         <a href="https://github.com/mythweaver-app/mythweaver" aria-label="GitHub" title="GitHub">
           <Iconex.carbon name="logo--github" />
@@ -81,6 +99,13 @@ defmodule MythweaverDocs.DocLayout do
         </details>
       </nav>
       <main id="docs-article">
+        <p :if={@channel == :main} id="docs-unreleased" role="note">
+          You're reading the docs for <code>main</code>, which may describe features not yet in {@release}.
+          <a
+            href={MythweaverDocs.channel_path(:release, @doc.permalink)}
+            data-fallback={MythweaverDocs.channel_path(:release, "/")}
+          >Read this page for {@release}</a>.
+        </p>
         <nav :if={@section && @doc.slug} class="docs-breadcrumb" aria-label="Breadcrumb">
           <a href={MythweaverDocs.path(@section.index.permalink)}>{@section.title}</a>
         </nav>

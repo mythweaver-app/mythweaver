@@ -47,6 +47,25 @@ dir = "{{config_root}}/docs_site"
 env = { MIX_ENV = "prod" }
 run = ["bun install --cwd assets --frozen-lockfile", "mix deps.get", "mix build"]
 
+[tasks."docs:pages"]
+description = "Build the GitHub Pages site into docs_site/_site: the latest release's docs at the root, main's under /main/"
+dir = "{{config_root}}"
+shell = "bash -c"
+run = '''
+set -euo pipefail
+release="${MYTHWEAVER_DOCS_RELEASE:-$(gh release view --json tagName --jq .tagName)}"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+git rev-parse -q --verify "refs/tags/$release" >/dev/null ||
+  git fetch --depth=1 --no-tags origin "refs/tags/$release:refs/tags/$release"
+git archive "refs/tags/$release" docs | tar -x -C "$tmp"
+export MYTHWEAVER_DOCS_RELEASE="$release"
+MYTHWEAVER_DOCS_CHANNEL=main mise run docs:build
+mv docs_site/_site "$tmp/main"
+MYTHWEAVER_DOCS_CHANNEL=release MYTHWEAVER_DOCS_CONTENT_DIR="$tmp/docs" mise run docs:build
+mv "$tmp/main" docs_site/_site/main
+'''
+
 [tasks."ci:generate"]
 description = "Regenerate .github/workflows and .github/dependabot.yml from .github/index.pkl"
 dir = "{{config_root}}"

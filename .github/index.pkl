@@ -327,7 +327,7 @@ release {
 }
 
 workflows {
-  // The user docs on GitHub Pages; was the hand-written .github/workflows/docs.yml.
+  // The user docs on GitHub Pages: the latest release at the root, main under /main/.
   ["workflows/docs.yml"] = new Workflow {
     name = "Docs"
     on {
@@ -347,6 +347,15 @@ workflows {
         }
       }
       workflow_dispatch {}
+      // `release` events from GITHUB_TOKEN start no workflows; this runs on main's HEAD instead.
+      workflow_run {
+        workflows {
+          "Release"
+        }
+        types {
+          "completed"
+        }
+      }
     }
     permissions {
       contents = "read"
@@ -360,6 +369,7 @@ workflows {
     jobs {
       ["build"] {
         `runs-on` = runner
+        `if` = "github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'"
         steps {
           catalog.`actions/checkout@v6`
           mise
@@ -367,10 +377,12 @@ workflows {
             id = "pages"
           }
           new {
-            run = "mise run docs:build"
+            run = "mise run docs:pages"
             env {
               ["MYTHWEAVER_DOCS_URL"] = context.steps.outputs("pages", "base_url")
               ["MYTHWEAVER_DOCS_BASE_PATH"] = context.steps.outputs("pages", "base_path")
+              ["GH_TOKEN"] = context.github.token
+              ["GH_REPO"] = context.github.repository
             }
           }
           (catalog.`actions/upload-pages-artifact@v4`) {

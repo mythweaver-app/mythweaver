@@ -14,6 +14,11 @@ name: Docs
     - mise.toml
     - .github/index.pkl
   workflow_dispatch: {}
+  workflow_run:
+    types:
+    - completed
+    workflows:
+    - Release
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -23,6 +28,7 @@ permissions:
   pages: write
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -35,7 +41,9 @@ jobs:
     - env:
         MYTHWEAVER_DOCS_URL: ${{ steps.pages.outputs.base_url }}
         MYTHWEAVER_DOCS_BASE_PATH: ${{ steps.pages.outputs.base_path }}
-      run: mise run docs:build
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: mise run docs:pages
     - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
       with:
         path: docs_site/_site

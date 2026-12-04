@@ -13,6 +13,7 @@ defmodule MythweaverDocs.RootLayout do
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{title(@page)}</title>
         <meta :if={@page[:description]} name="description" content={@page[:description]} />
+        <meta :if={MythweaverDocs.channel() == :main} name="robots" content="noindex" />
         <link rel="icon" href={MythweaverDocs.path("/images/logo.svg")} />
         <link rel="stylesheet" href={MythweaverDocs.path("/css/site.css")} />
         <%!-- A cross-document view transition snapshots the new page at its first render; wait until the
