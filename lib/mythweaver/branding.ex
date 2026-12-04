@@ -36,10 +36,6 @@ defmodule Mythweaver.Branding do
   @spec name() :: String.t()
   def name, do: @name
 
-  @doc "Whether the name is the stock one; only then does the top bar add its α mark."
-  @spec default_name?() :: boolean()
-  def default_name?, do: @name == @default_name
-
   @doc "The logo's SVG markup, inlined by `MythweaverWeb.CoreComponents.logo/1`."
   @spec logo_svg() :: String.t()
   def logo_svg, do: @logo_svg

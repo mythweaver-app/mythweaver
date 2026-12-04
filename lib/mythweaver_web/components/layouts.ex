@@ -312,9 +312,7 @@ defmodule MythweaverWeb.Layouts do
       data-edge="top"
       data-reveal-hide-on-click
     >
-      <.link navigate={~p"/"} class="top-bar-brand"><.logo />{Branding.name()}<sup :if={
-        Branding.default_name?()
-      }>&alpha;</sup></.link>
+      <.link navigate={~p"/"} class="top-bar-brand"><.logo />{Branding.name()}</.link>
       <.button
         size="sm"
         icon
