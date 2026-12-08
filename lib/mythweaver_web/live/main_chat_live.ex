@@ -239,7 +239,7 @@ defmodule MythweaverWeb.MainChatLive do
        can_attach?: Attachments.uploadable_kinds(socket.assigns.current_scope) != []
      )
      |> assign_image_settings()
-     |> assign_avatar_settings()
+     |> assign_appearance_settings()
      |> assign(chat_search?: false)
      |> Pane.assign_filter()
      |> assign_tag_filter()
@@ -1288,6 +1288,7 @@ defmodule MythweaverWeb.MainChatLive do
       )
     )
     |> then(&if(Enum.any?([:memory, :lore, :prompts], fn k -> k in kinds end), do: MemoryPanel.reload(&1), else: &1))
+    |> then(&if(:settings in kinds, do: assign_appearance_settings(&1), else: &1))
     |> then(
       &if(:tags in kinds,
         do:
@@ -2310,13 +2311,26 @@ defmodule MythweaverWeb.MainChatLive do
 
   defp refresh_swipe_inspector(socket, _message), do: socket
 
-  # The chat avatars' size cap (`appearance.avatar_max_*`): the custom properties `Chat.Messages`
-  # reads, and the width its avatar images' `sizes` names.
-  defp assign_avatar_settings(socket) do
-    %{"appearance.avatar_max_width" => w, "appearance.avatar_max_height" => h} =
-      Settings.get_many(socket.assigns.current_scope, ["appearance.avatar_max_width", "appearance.avatar_max_height"])
+  # The message list's appearance settings: the chat avatars' size cap (`appearance.avatar_max_*`,
+  # the custom properties `Chat.Messages` reads and the width its avatar images' `sizes` names) and
+  # `appearance.smart_justification` (the list's `data-justify`).
+  defp assign_appearance_settings(socket) do
+    %{
+      "appearance.avatar_max_width" => w,
+      "appearance.avatar_max_height" => h,
+      "appearance.smart_justification" => justify?
+    } =
+      Settings.get_many(socket.assigns.current_scope, [
+        "appearance.avatar_max_width",
+        "appearance.avatar_max_height",
+        "appearance.smart_justification"
+      ])
 
-    assign(socket, avatar_style: "--avatar-max-w: #{w}px; --avatar-max-h: #{h}px", avatar_max_width: w)
+    assign(socket,
+      avatar_style: "--avatar-max-w: #{w}px; --avatar-max-h: #{h}px",
+      avatar_max_width: w,
+      smart_justification?: justify?
+    )
   end
 
   @impl true
@@ -2572,6 +2586,7 @@ defmodule MythweaverWeb.MainChatLive do
           edit_form={@edit_form}
           avatar_style={@avatar_style}
           avatar_max_width={@avatar_max_width}
+          smart_justification?={@smart_justification?}
           edit_attachments={@edit_attachments}
           edit_upload={
             if @can_attach? and chat_access(@current_scope, @selected_chat, @role).attach?,

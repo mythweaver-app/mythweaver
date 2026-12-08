@@ -1,4 +1,4 @@
-import { watch, existsSync, readdirSync, statSync } from "node:fs";
+import { watch, existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { Features, transform } from "lightningcss";
 import type { BunPlugin } from "bun";
@@ -34,7 +34,13 @@ const log = (msg: string) => console.log(`[assets ${ts()}] ${msg}`);
 const logError = (msg: string) => console.error(`[assets ${ts()}] ${msg}`);
 
 const bundles = [
-  { entrypoints: ["js/app.ts", "css/app.css"], root: ".", stage: ".build-stage", dest: "../priv/static/assets" },
+  {
+    entrypoints: ["js/app.ts", "css/app.css"],
+    root: ".",
+    stage: ".build-stage",
+    dest: "../priv/static/assets",
+    splitting: true,
+  },
   // The push service worker (`sw/sw.ts`) is served as `/sw.js`: a worker's scope cannot reach above
   // its own path, and it must control the whole site.
   { entrypoints: ["sw/sw.ts"], root: "sw", stage: ".build-stage-sw", dest: "../priv/static" },
@@ -107,6 +113,11 @@ async function build(opts: Record<string, unknown>, label = "") {
       external: ["/fonts/*", "/images/*", "*.woff2", "*.woff", "*.ttf"],
       plugins: [phoenixColocated],
       throw: false,
+      // Lazily imported modules (Justif, `interestfor`) become content-hashed chunks in
+      // `js/chunks/`, which app.js imports relative to itself; `js/app.js` and `css/app.css` keep
+      // their paths. The service worker must stay one file, so only the app bundle splits.
+      splitting: bundle.splitting === true,
+      ...(bundle.splitting ? { naming: { chunk: "js/chunks/[name]-[hash].[ext]" } } : {}),
       ...opts,
     });
 
@@ -132,6 +143,17 @@ async function build(opts: Record<string, unknown>, label = "") {
       }
       if (await writeIfChanged(dest, bytes)) written.push(rel.split("/").pop()!);
       else unchanged.push(rel);
+    }
+
+    // A chunk whose content changes gets a new hash, so delete the files this build did not emit.
+    const chunks = `${bundle.dest}/js/chunks`;
+    if (bundle.splitting && existsSync(chunks)) {
+      const current = new Set(result.outputs.map((output) => relative(stageAbs, output.path)));
+      for (const name of readdirSync(chunks)) {
+        if (current.has(`js/chunks/${name}`)) continue;
+        rmSync(`${chunks}/${name}`);
+        log(`removed stale chunk ${name}`);
+      }
     }
   }
   const ms = (performance.now() - started).toFixed(0);

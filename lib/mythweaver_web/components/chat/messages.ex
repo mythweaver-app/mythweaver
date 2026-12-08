@@ -81,6 +81,11 @@ defmodule MythweaverWeb.Chat.Messages do
   attr :edit_form, :any, default: nil
   attr :avatar_style, :string, default: nil, doc: "`--avatar-max-w`/`--avatar-max-h` for the avatar column"
   attr :avatar_max_width, :integer, default: 300, doc: "the avatar column's max width in px, for `sizes`"
+
+  attr :smart_justification?, :boolean,
+    default: false,
+    doc: "appearance.smart_justification: Justif lays out finished message bodies (assets/js/message_justify.ts)"
+
   attr :edit_attachments, :list, default: [], doc: "the attachments the message being edited will have on save"
   attr :edit_upload, :any, default: nil, doc: "the edit form's file upload (@uploads.edit_files)"
 
@@ -513,6 +518,13 @@ defmodule MythweaverWeb.Chat.Messages do
 
       .chat-message-body {
         overflow-wrap: anywhere;
+      }
+
+      /* `appearance.smart_justification`: native justification, which streaming bodies keep;
+         `assets/js/message_justify.ts` lays out finished ones with Justif. */
+      .chat-messages-list[data-justify="true"] .chat-message-body :is(p, li) {
+        text-align: justify;
+        hyphens: auto;
       }
 
       /* `place-items: stretch` undoes the reset (`assets/css/reset.css`), which centers a
@@ -1780,6 +1792,7 @@ defmodule MythweaverWeb.Chat.Messages do
         class="chat-messages-list"
         phx-update="stream"
         data-generating={to_string(@generating?)}
+        data-justify={to_string(@smart_justification?)}
         data-has-older={to_string(@has_older?)}
         data-has-newer={to_string(@has_newer?)}
         data-guided={to_string(@guided?)}
@@ -3228,7 +3241,11 @@ defmodule MythweaverWeb.Chat.Messages do
           selection() {
             const sel = window.getSelection();
             if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
-            const text = sel.toString();
+            // Justif's layout characters (word joiners, synthetic no-break spaces) are not the message's text.
+            const text = sel
+              .toString()
+              .replace(/\u2060/g, "")
+              .replace(/\u00a0/g, " ");
             if (text.trim() === "") return null;
             const body = this.bodyOf(sel.anchorNode);
             if (!body || body !== this.bodyOf(sel.focusNode)) return null;

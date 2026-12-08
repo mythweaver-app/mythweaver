@@ -311,6 +311,12 @@ Language, theme and custom stylesheets. See [Appearance](appearance.md) for how 
 | **Largest avatar width** | `appearance.avatar_max_width` | User and site | 300 | The widest, in pixels, a chat message's portrait or expression sprite grows on a wide screen. |
 | **Largest avatar height** | `appearance.avatar_max_height` | User and site | 400 | The tallest, in pixels, a portrait or sprite grows. A portrait keeps its 3:4 shape, so this also narrows it. |
 
+### Message text
+
+| Setting | Key | Levels | Default | What it does |
+| --- | --- | --- | --- | --- |
+| **Smart justification** | `appearance.smart_justification` | User and site | Off | Justifies chat message text to both edges. Line breaks are chosen for each whole paragraph and words are hyphenated in the app's language, so the spacing stays even. When off, message text has a ragged right edge. |
+
 ### Stylesheets
 
 | Setting | Key | Levels | Default | What it does |

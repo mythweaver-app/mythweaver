@@ -20,6 +20,7 @@
         "blurhash": "^2.0.5",
         "d3": "^7.9.0",
         "interestfor": "^1.0.10",
+        "justif": "^0.10.0",
         "katex": "^0.19.1",
         "sortablejs": "^1.15.7",
         "topbar": "^3.0.1",
@@ -232,6 +233,8 @@
     "interestfor": ["interestfor@1.0.10", "", {}, "sha512-keOeje8wed6x7e/kNdMjVJEobOG9hz/9ld0LuyK3mxwvqLIfmxeBZFLaTPRj5QurfagGeaq8Gq3FUEb0LEY3Rw=="],
 
     "internmap": ["internmap@2.0.3", "", {}, "sha512-5Hh7Y1wQbvY5ooGgPbDaL5iYLAPzMTUrjMulskHLH6wnv/A+1q5rgEaiuqEjB+oxGXIVZs1FF+R/KPN3ZSQYYg=="],
+
+    "justif": ["justif@0.10.0", "", {}, "sha512-1wwqqO441dhF4kbSPUETukOQq5sm17wYrOJ7K5QleiEM1v/AXNUk6m5myjCP4HJ1FaZ51GSq3g74c+W0pZHGkA=="],
 
     "katex": ["katex@0.19.1", "", { "dependencies": { "commander": "^15.0.0" }, "bin": { "katex": "cli.js" } }, "sha512-jG8uKntjSEcm2EpQOh0XturpPuuC9r3Sq5HLHdsFdWZT27E672SF19QEi+of0/YeOy15lDgRhKvr5614uRrEfA=="],
 

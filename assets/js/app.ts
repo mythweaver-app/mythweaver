@@ -23,6 +23,7 @@ import { Uploaders } from "./uploaders";
 import "./drawers";
 import "./katex";
 import { onDocumentPatch } from "./page_transitions";
+import { beforeElUpdated as justifyBeforeElUpdated, patchEnd as justifyPatchEnd } from "./message_justify";
 import { computeFingerprint } from "./fingerprint";
 
 // Interest invokers (`interestfor`, the account menu's hover) are Chromium-only so far; elsewhere the
@@ -65,7 +66,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
     UnsavedChanges,
   },
   uploaders: Uploaders,
-  dom: { onDocumentPatch },
+  dom: { onDocumentPatch, onBeforeElUpdated: justifyBeforeElUpdated, onPatchEnd: justifyPatchEnd },
 });
 
 // connect if there are any LiveViews on the page

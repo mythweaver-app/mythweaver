@@ -2577,6 +2577,16 @@ defmodule MythweaverWeb.MainChatLiveTest do
       assert has_element?(view, "#chat-messages[style*='--avatar-max-h: 400px']")
     end
 
+    test "message bodies take smart justification from appearance.smart_justification",
+         %{scope: scope, conn: conn, chat: chat} do
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+      assert has_element?(view, "#messages[data-justify='false']")
+
+      :ok = Settings.put(scope, :user, "appearance.smart_justification", true)
+      _ = render(view)
+      assert has_element?(view, "#messages[data-justify='true']")
+    end
+
     test "an edited body renders as markdown", %{conn: conn, chat: chat} do
       %{id: id} = only_message(chat)
       {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")

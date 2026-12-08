@@ -4,7 +4,7 @@ order: 3
 description: Tint the app, pick its language and regional format, and restyle it with the site and user stylesheets.
 ---
 
-The **Appearance** category of **Settings** at `/settings/appearance` changes how Mythweaver looks and reads for you: the color tint, the language of its text, how numbers and dates are written, the size of chat portraits, and your own CSS. Admins also set the site-wide defaults and the site stylesheet there. See [Settings](settings.md#appearance) for every setting in the category.
+The **Appearance** category of **Settings** at `/settings/appearance` changes how Mythweaver looks and reads for you: the color tint, the language of its text, how numbers and dates are written, the size of chat portraits, how chat message text is justified, and your own CSS. Admins also set the site-wide defaults and the site stylesheet there. See [Settings](settings.md#appearance) for every setting in the category.
 
 ## To tint the app
 
@@ -85,3 +85,12 @@ An admin can turn **Restrict user stylesheets** off to let users write any CSS. 
 ## Chat avatar size
 
 **Largest avatar width** and **Largest avatar height** cap how large a chat message's portrait or expression sprite grows, in pixels. A portrait keeps its 3:4 shape, so the height also limits its width.
+
+## Smart justification
+
+**Smart justification**, under **Message text**, lines chat message text up with both edges. It chooses the line breaks for a whole paragraph at once and hyphenates words in the app's language (English, German or Spanish), which keeps the gaps between words even. It is off by default, and message text then has a ragged right edge.
+
+While a reply is still being written, your browser justifies it on its own. Smart justification takes over when the reply finishes. Text you copy or clip from a justified message matches what the message says, without the extra characters the layout adds.
+
+> [!NOTE]
+> Hyphenation follows the language the app is shown in, not the language of the message. A message in another language may break words in odd places.

@@ -1890,3 +1890,21 @@ msgstr ""
 msgctxt "settings section heading: models.tools"
 msgid "Tool calling"
 msgstr ""
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "setting name: appearance.smart_justification"
+msgid "Smart justification"
+msgstr "Justificación inteligente"
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings section heading: appearance.message_text"
+msgid "Message text"
+msgstr "Texto de los mensajes"
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "setting description: appearance.smart_justification"
+msgid "Justifies chat message text to both edges. Line breaks are chosen for each whole paragraph and words are hyphenated in the app's language, so the spacing stays even. When off, message text has a ragged right edge."
+msgstr "Justifica el texto de los mensajes del chat hasta ambos márgenes. Los saltos de línea se eligen para cada párrafo completo y las palabras se dividen con guiones en el idioma de la aplicación, para que el espaciado sea uniforme. Desactivada, el texto de los mensajes queda con el margen derecho irregular."

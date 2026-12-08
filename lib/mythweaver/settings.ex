@@ -1760,6 +1760,25 @@ defmodule Mythweaver.Settings do
           ]
         },
         %{
+          id: "message_text",
+          label: dpgettext_noop("settings", "settings section heading: appearance.message_text", "Message text"),
+          settings: [
+            {"appearance.smart_justification",
+             %{
+               label: dpgettext_noop("settings", "setting name: appearance.smart_justification", "Smart justification"),
+               description:
+                 dpgettext_noop(
+                   "settings",
+                   "setting description: appearance.smart_justification",
+                   "Justifies chat message text to both edges. Line breaks are chosen for each whole paragraph and words are hyphenated in the app's language, so the spacing stays even. When off, message text has a ragged right edge."
+                 ),
+               type: :boolean,
+               default: false,
+               levels: [:site, :user]
+             }}
+          ]
+        },
+        %{
           id: "stylesheets",
           label: dpgettext_noop("settings", "settings section heading: appearance.stylesheets", "Stylesheets"),
           settings: [
