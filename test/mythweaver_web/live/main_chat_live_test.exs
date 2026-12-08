@@ -2305,6 +2305,145 @@ defmodule MythweaverWeb.MainChatLiveTest do
 
       refute has_element?(view, "#message-annotations-#{message.id}")
     end
+
+    test "an edit beside a note keeps it, shifted", %{scope: scope, conn: conn, chat: chat} do
+      message = chat |> Messages.list_messages() |> List.first()
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+
+      open_annotation(view, message, "Hello", 0, 5)
+      annotate(view, "", "quick-reject")
+      open_annotation(view, message, "there", 6, 11)
+      annotate(view, "Warmer.", "save")
+
+      {:ok, _} = Messages.add_edited_body(scope, message, %{content: "Hi there"})
+      render(view)
+
+      assert has_element?(view, "#message-annotations-#{message.id} li[data-action=note]")
+      refute has_element?(view, "#message-annotations-#{message.id} li[data-action=reject]")
+
+      render_click(element(view, "#annotations-rewrite"))
+      eventually(fn -> assert %{origin: :refine, generating: false} = newest_active_body(chat) end)
+
+      assert newest_active_body(chat).guide ==
+               "Notes on passages of the message, each quoted from it:\n\n1. \"there\"\n   Note: Warmer."
+    end
+
+    test "an in-place edit after the note keeps every note", %{scope: scope, conn: conn, chat: chat} do
+      message = chat |> Messages.list_messages() |> List.first()
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+
+      open_annotation(view, message, "Hello", 0, 5)
+      annotate(view, "A.", "save")
+
+      {:ok, _} =
+        Messages.update_edited_body(scope, message, Message.active_body(message).id, %{
+          content: "Hello there, friend"
+        })
+
+      assert [_] =
+               view
+               |> render()
+               |> LazyHTML.from_fragment()
+               |> LazyHTML.query("#message-annotations-#{message.id} li")
+               |> Enum.to_list()
+    end
+
+    test "switching to an older edit swipe drops the notes", %{scope: scope, conn: conn, chat: chat} do
+      message = chat |> Messages.list_messages() |> List.first()
+      original_id = Message.active_body(message).id
+      {:ok, message} = Messages.add_edited_body(scope, message, %{content: "Hello there!"})
+      {:ok, _} = Messages.set_active_body(scope, Enum.find(message.bodies, &(&1.id == original_id)))
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+
+      open_annotation(view, message, "Hello", 0, 5)
+      annotate(view, "", "quick-reject")
+      assert has_element?(view, "#message-annotations-#{message.id}")
+
+      render_click(element(view, "#swipe-next-#{message.id}"))
+
+      refute has_element?(view, "#message-annotations-#{message.id}")
+    end
+
+    test "editing a note updates it in place", %{conn: conn, chat: chat} do
+      message = chat |> Messages.list_messages() |> List.first()
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+
+      open_annotation(view, message, "Hello", 0, 5)
+      annotate(view, "First.", "save")
+
+      render_click(element(view, "#annotation-edit-1"))
+      assert has_element?(view, "#annotation-popover")
+      assert has_element?(view, "#annotation-form-note[data-value='First.']")
+      assert has_element?(view, "#annotation-quick-reject[aria-pressed=false]")
+
+      annotate(view, "Changed.", "save")
+      refute has_element?(view, "#annotation-popover")
+      assert has_element?(view, "#message-annotation-1[data-action=note] p", "Changed.")
+      refute has_element?(view, "#message-annotations-#{message.id} li:nth-child(2)")
+
+      render_click(element(view, "#annotation-edit-1"))
+      annotate(view, "", "quick-reject")
+      assert has_element?(view, "#message-annotation-1[data-action=reject]")
+
+      render_click(element(view, "#annotation-edit-1"))
+      assert has_element?(view, "#annotation-quick-reject[aria-pressed=true]")
+      annotate(view, "Now a note.", "quick-reject")
+      assert has_element?(view, "#message-annotation-1[data-action=note] p", "Now a note.")
+    end
+
+    test "reselect moves an edited note to a new passage", %{conn: conn, chat: chat} do
+      message = chat |> Messages.list_messages() |> List.first()
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+
+      open_annotation(view, message, "Hello", 0, 5)
+      annotate(view, "Warmer.", "save")
+      render_click(element(view, "#annotation-edit-1"))
+
+      render_click(element(view, "#annotation-reselect"))
+      assert has_element?(view, "#message-annotations-layer[data-reselecting=true]")
+      assert has_element?(view, "#annotation-reselect-hint")
+
+      render_hook(element(view, "#clip-selection"), "retarget_annotation", %{
+        "message_id" => message.id,
+        "text" => "there",
+        "start" => 6,
+        "end" => 11
+      })
+
+      refute has_element?(view, "#message-annotations-layer[data-reselecting]")
+      refute has_element?(view, "#annotation-reselect-hint")
+
+      annotate(view, "Warmer.", "save")
+      render_click(element(view, "#annotations-rewrite"))
+      eventually(fn -> assert %{origin: :refine, generating: false} = newest_active_body(chat) end)
+
+      assert newest_active_body(chat).guide ==
+               "Notes on passages of the message, each quoted from it:\n\n1. \"there\"\n   Note: Warmer."
+    end
+
+    test "cancelling reselect keeps the passage", %{conn: conn, chat: chat} do
+      message = chat |> Messages.list_messages() |> List.first()
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+
+      open_annotation(view, message, "Hello", 0, 5)
+      render_click(element(view, "#annotation-reselect"))
+      render_click(element(view, "#annotation-reselect-cancel"))
+
+      assert has_element?(view, "#annotation-popover .chat-annotation-quote", "Hello")
+      refute has_element?(view, "#message-annotations-layer[data-reselecting]")
+    end
+
+    test "removing the note being edited closes the popup", %{conn: conn, chat: chat} do
+      message = chat |> Messages.list_messages() |> List.first()
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+
+      open_annotation(view, message, "Hello", 0, 5)
+      annotate(view, "A.", "save")
+      render_click(element(view, "#annotation-edit-1"))
+      render_click(element(view, "#annotation-remove-1"))
+
+      refute has_element?(view, "#annotation-popover")
+    end
   end
 
   describe "participant rail" do

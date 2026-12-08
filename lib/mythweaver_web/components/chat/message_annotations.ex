@@ -24,7 +24,7 @@ defmodule MythweaverWeb.Chat.MessageAnnotations do
   attr(:annotations, :map, default: nil, doc: "the `:annotations` assign, or nil")
 
   def annotation_layer(assigns) do
-    Iconex.hint(:lucide, ~w[ban megaphone unfold-vertical fold-vertical lock])
+    Iconex.hint(:lucide, ~w[ban megaphone unfold-vertical fold-vertical lock text-cursor])
 
     annotations = assigns.annotations
 
@@ -34,7 +34,11 @@ defmodule MythweaverWeb.Chat.MessageAnnotations do
           []
 
         %{items: items, draft: draft} ->
-          saved = Enum.map(items, &%{start: &1.start, end: &1.end, action: &1.action})
+          # The item being edited paints as the draft, at its (possibly re-picked) passage.
+          editing = draft && draft.item_id
+
+          saved =
+            for item <- items, item.id != editing, do: %{start: item.start, end: item.end, action: item.action}
 
           if draft,
             do: saved ++ [%{start: draft.start, end: draft.end, action: "draft"}],
@@ -182,6 +186,26 @@ defmodule MythweaverWeb.Chat.MessageAnnotations do
           min-inline-size: var(--touch-target);
         }
       }
+
+      .chat-annotation-reselect-hint {
+        inset: auto;
+        inset-block-end: var(--size-6);
+        inset-inline-start: 50%;
+        translate: -50% 0;
+        margin: 0;
+        padding: var(--size-2) var(--size-3);
+        color: var(--foreground);
+        background: var(--surface-6);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-3);
+        box-shadow: var(--elevation-lg);
+      }
+
+      .chat-annotation-reselect-hint:popover-open {
+        display: flex;
+        align-items: center;
+        gap: var(--size-2);
+      }
     </style>
     <%!-- Highlights paint inside the message bodies, outside this component's scope. --%>
     <style :type={MythweaverWeb.ColocatedCSS}>
@@ -204,13 +228,18 @@ defmodule MythweaverWeb.Chat.MessageAnnotations do
         text-decoration: underline;
       }
     </style>
-    <%!-- Every draft transition changes `data-ranges`, so the hook's `updated()` runs on each. --%>
+    <%!--
+      The hook's `updated()` runs only when this element itself changes, so every draft transition
+      shows here: `data-ranges`, `data-draft-seq` (another draft opened) and `data-reselecting`.
+    --%>
     <div
       id="message-annotations-layer"
       class="chat-annotation-layer"
       phx-hook=".MessageAnnotations"
       data-message-id={@annotations && @annotations.message_id}
       data-ranges={Jason.encode!(@ranges)}
+      data-draft-seq={@draft && @draft.seq}
+      data-reselecting={@draft && @draft.reselecting && "true"}
     >
       <span
         id="annotation-anchor"
@@ -236,6 +265,28 @@ defmodule MythweaverWeb.Chat.MessageAnnotations do
         <.form for={@draft.form} id="annotation-form" phx-submit="save_annotation">
           <div class="chat-annotation-header">
             <span class="chat-annotation-quote" title={@draft.quote}>“{@draft.quote}”</span>
+            <button
+              type="button"
+              id="annotation-reselect"
+              class="chat-annotation-tool"
+              phx-click="reselect_annotation"
+              aria-label={
+                dpgettext(
+                  "chat",
+                  "aria label: icon button that picks a new passage for the note",
+                  "Select a different passage"
+                )
+              }
+              title={
+                dpgettext(
+                  "chat",
+                  "tooltip: icon button that picks a new passage for the note",
+                  "Select a different passage"
+                )
+              }
+            >
+              <.lucide name="text-cursor" />
+            </button>
             <button
               type="button"
               class="chat-annotation-tool"
@@ -295,6 +346,7 @@ defmodule MythweaverWeb.Chat.MessageAnnotations do
               name="annotation[action]"
               value={quick.id}
               aria-label={action_label(quick.action)}
+              aria-pressed={@draft.item_id && to_string(@draft.action == quick.action)}
               title={action_label(quick.action)}
             >
               <.lucide name={quick.icon} />
@@ -320,21 +372,35 @@ defmodule MythweaverWeb.Chat.MessageAnnotations do
               size="sm"
               id="annotation-save"
               name="annotation[action]"
-              value="note"
+              value="save"
             >
               {dpgettext("chat", "button: save the rewrite note", "Save")}
             </.button>
           </div>
         </.form>
       </dialog>
+      <div
+        :if={@draft && @draft.reselecting}
+        id="annotation-reselect-hint"
+        popover="manual"
+        role="status"
+        class="chat-annotation-reselect-hint"
+      >
+        <span>{dgettext("chat", "Select the new passage in the message.")}</span>
+        <.button size="sm" id="annotation-reselect-cancel" phx-click="cancel_reselect_annotation">
+          {dpgettext("chat", "button: stop picking a new passage for the note", "Cancel")}
+        </.button>
+      </div>
     </div>
 
     <script :type={Phoenix.LiveView.ColocatedHook} name=".MessageAnnotations">
-      // Paints the annotated passages of `data-message-id`'s body (`data-ranges`: character offsets
-      // into its rendered text, as `Range.toString()` counts them) with the Custom Highlight API,
-      // and tethers the popup to the draft passage: `#annotation-anchor` is moved over the passage's
-      // last line box and CSS anchor positioning places the popover. Without anchor support the
-      // popover is placed here.
+      // Paints the annotated passages of `data-message-id`'s body (`data-ranges`: UTF-16 offsets
+      // into its markdown source, carried by the `data-o` runs `MythweaverWeb.Markdown` renders)
+      // with the Custom Highlight API, and tethers the popup to the draft passage:
+      // `#annotation-anchor` is moved over the passage's last line box and CSS anchor positioning
+      // places the popover. Without anchor support the popover is placed here. In reselect mode
+      // (`data-reselecting`) the popup hides, keeping its typed note, and `#annotation-reselect-hint`
+      // shows until the `.ClipSelection` hook sends the new passage, or Escape or Cancel ends it.
       const GAP = 4;
       const NAMES = [
         "mw-annotation",
@@ -374,6 +440,13 @@ defmodule MythweaverWeb.Chat.MessageAnnotations do
             e.preventDefault();
             this.pushEvent("close_annotation", {});
           };
+          // Reselect mode hides the popup, so focus is in the message: listen on the document.
+          this.onDocumentKeydown = (e) => {
+            if (e.key !== "Escape" || this.el.dataset.reselecting !== "true") return;
+            e.preventDefault();
+            this.pushEvent("cancel_reselect_annotation", {});
+          };
+          document.addEventListener("keydown", this.onDocumentKeydown);
           this.el.addEventListener("click", this.onClick);
           this.el.addEventListener("keydown", this.onKeydown);
           this.sync();
@@ -384,6 +457,7 @@ defmodule MythweaverWeb.Chat.MessageAnnotations do
         destroyed() {
           window.removeEventListener("scroll", this.onPlace, { capture: true });
           window.removeEventListener("resize", this.onPlace);
+          document.removeEventListener("keydown", this.onDocumentKeydown);
           this.observer.disconnect();
           if (window.CSS?.highlights)
             NAMES.forEach((name) => CSS.highlights.delete(name));
@@ -416,22 +490,28 @@ defmodule MythweaverWeb.Chat.MessageAnnotations do
           this.place();
 
           const popover = this.popover();
-          const draft = this.entries().find((e) => e.action === "draft");
-          const key = draft ? `${draft.start}:${draft.end}` : null;
-          if (popover && !popover.matches(":popover-open")) {
-            popover.showPopover();
-            this.focusNote(popover);
-          } else if (popover && key !== this.draftKey) {
-            // Another passage opened in the popup still showing: its note starts blank. The editor
-            // keeps its own text, so it is cleared here.
-            popover
-              .querySelector("#annotation-form-note")
-              ?.dispatchEvent(
-                new CustomEvent("rich-input:replace", { detail: { value: "" } }),
-              );
+          const hint = this.el.querySelector("#annotation-reselect-hint");
+          const seq = this.el.dataset.draftSeq || null;
+          // Another draft in the popup still showing: load its note (blank, or the edited note's
+          // text). A retarget keeps `seq`, so the typed text survives reselect mode.
+          if (popover && popover === this.shown && seq !== this.draftSeq) {
+            const note = popover.querySelector("#annotation-form-note");
+            note?.dispatchEvent(
+              new CustomEvent("rich-input:replace", {
+                detail: { value: note.dataset.value ?? "" },
+              }),
+            );
             this.focusNote(popover);
           }
-          this.draftKey = key;
+          if (popover && this.el.dataset.reselecting === "true") {
+            if (popover.matches(":popover-open")) popover.hidePopover();
+            if (hint && !hint.matches(":popover-open")) hint.showPopover();
+          } else if (popover && !popover.matches(":popover-open")) {
+            popover.showPopover();
+            this.focusNote(popover);
+          }
+          this.shown = popover;
+          this.draftSeq = seq;
         },
         // The editor mounts while the popover is still hidden, so it cannot take focus itself.
         focusNote(popover) {
@@ -442,26 +522,38 @@ defmodule MythweaverWeb.Chat.MessageAnnotations do
             content?.focus();
           });
         },
-        // The text-node `Range` covering `[start, end)` of `body`'s text, or null when it is shorter.
+        // The text-node `Range` covering source offsets `[start, end)` of `body`, through its `data-o`
+        // runs, or null when no run holds them or the end falls before the start.
         rangeAt(body, start, end) {
-          const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
-          const range = document.createRange();
-          let pos = 0;
-          let started = false;
-          let node;
-          while ((node = walker.nextNode())) {
-            const len = node.data.length;
-            if (!started && start < pos + len) {
-              range.setStart(node, start - pos);
-              started = true;
-            }
-            if (started && end <= pos + len) {
-              range.setEnd(node, end - pos);
-              return range;
-            }
-            pos += len;
+          let first = null;
+          let last = null;
+          for (const run of body.querySelectorAll("[data-o]")) {
+            const o = Number(run.dataset.o);
+            const len = run.textContent.length;
+            if (!first && start < o + len)
+              first = { run, at: Math.max(0, start - o) };
+            if (end > o) last = { run, at: Math.min(len, end - o) };
           }
-          return null;
+          if (!first || !last) return null;
+          const startPoint = this.pointIn(first.run, first.at);
+          const endPoint = this.pointIn(last.run, last.at);
+          if (!startPoint || !endPoint) return null;
+          const range = document.createRange();
+          range.setStart(startPoint.node, startPoint.offset);
+          range.setEnd(endPoint.node, endPoint.offset);
+          return range.collapsed ? null : range;
+        },
+        // The text node and offset `at` characters into `run`'s text.
+        pointIn(run, at) {
+          const walker = document.createTreeWalker(run, NodeFilter.SHOW_TEXT);
+          let node;
+          let lastNode = null;
+          while ((node = walker.nextNode())) {
+            if (at <= node.data.length) return { node, offset: at };
+            at -= node.data.length;
+            lastNode = node;
+          }
+          return lastNode ? { node: lastNode, offset: lastNode.data.length } : null;
         },
         paint() {
           if (!window.CSS?.highlights) return;
@@ -592,7 +684,11 @@ defmodule MythweaverWeb.Chat.MessageAnnotations do
         padding-block-start: 0.2em;
       }
 
-      .chat-annotation-remove {
+      .chat-annotation-item-tools {
+        display: flex;
+      }
+
+      .chat-annotation-item-tool {
         display: inline-flex;
         padding: var(--size-1);
         border: 0;
@@ -601,7 +697,7 @@ defmodule MythweaverWeb.Chat.MessageAnnotations do
         cursor: pointer;
       }
 
-      .chat-annotation-remove:hover {
+      .chat-annotation-item-tool:hover {
         color: var(--foreground);
       }
 
@@ -613,7 +709,7 @@ defmodule MythweaverWeb.Chat.MessageAnnotations do
       }
 
       @media (--coarse) {
-        .chat-annotation-remove {
+        .chat-annotation-item-tool {
           min-inline-size: var(--touch-target);
           min-block-size: var(--touch-target);
           justify-content: center;
@@ -640,24 +736,46 @@ defmodule MythweaverWeb.Chat.MessageAnnotations do
             <span class="chat-annotation-action">{action_label(item.action)}</span>
             <p :if={item.note}>{item.note}</p>
           </div>
-          <button
-            type="button"
-            class="chat-annotation-remove"
-            phx-click="remove_annotation"
-            phx-value-id={item.id}
-            aria-label={
-              dpgettext(
-                "chat",
-                "aria label: icon button that removes this rewrite note",
-                "Remove note"
-              )
-            }
-            title={
-              dpgettext("chat", "tooltip: icon button that removes this rewrite note", "Remove note")
-            }
-          >
-            <.lucide name="x" />
-          </button>
+          <div class="chat-annotation-item-tools">
+            <button
+              type="button"
+              id={"annotation-edit-#{item.id}"}
+              class="chat-annotation-item-tool"
+              phx-click="edit_annotation"
+              phx-value-id={item.id}
+              aria-label={
+                dpgettext("chat", "aria label: icon button that edits this rewrite note", "Edit note")
+              }
+              title={
+                dpgettext("chat", "tooltip: icon button that edits this rewrite note", "Edit note")
+              }
+            >
+              <.lucide name="pencil" />
+            </button>
+            <button
+              type="button"
+              id={"annotation-remove-#{item.id}"}
+              class="chat-annotation-item-tool"
+              phx-click="remove_annotation"
+              phx-value-id={item.id}
+              aria-label={
+                dpgettext(
+                  "chat",
+                  "aria label: icon button that removes this rewrite note",
+                  "Remove note"
+                )
+              }
+              title={
+                dpgettext(
+                  "chat",
+                  "tooltip: icon button that removes this rewrite note",
+                  "Remove note"
+                )
+              }
+            >
+              <.lucide name="x" />
+            </button>
+          </div>
         </li>
       </ol>
       <div class="chat-annotations-actions">

@@ -4303,3 +4303,38 @@ msgstr ""
 msgctxt "status: a tool call that failed"
 msgid "Failed"
 msgstr ""
+
+#: lib/mythweaver_web/components/chat/message_annotations.ex
+#, elixir-autogen, elixir-format
+msgid "Select the new passage in the message."
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/message_annotations.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: icon button that edits this rewrite note"
+msgid "Edit note"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/message_annotations.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: icon button that picks a new passage for the note"
+msgid "Select a different passage"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/message_annotations.ex
+#, elixir-autogen, elixir-format
+msgctxt "button: stop picking a new passage for the note"
+msgid "Cancel"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/message_annotations.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: icon button that edits this rewrite note"
+msgid "Edit note"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/message_annotations.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: icon button that picks a new passage for the note"
+msgid "Select a different passage"
+msgstr ""

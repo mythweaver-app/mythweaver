@@ -16,6 +16,7 @@ defmodule MythweaverWeb.MainChatLive.Swipes do
   alias Mythweaver.Messages.Message
   alias Mythweaver.Messages.PromptSnapshot
   alias MythweaverWeb.Chat.PromptInspector
+  alias MythweaverWeb.MainChatLive.Annotations
   alias MythweaverWeb.MainChatLive.MessageWindow
 
   @events ~w(swipe_prev swipe_next open_swipe_inspector close_swipe_inspector toggle_swipe toggle_swipe_diff
@@ -132,6 +133,7 @@ defmodule MythweaverWeb.MainChatLive.Swipes do
               reloaded = Messages.get_message!(socket.assigns.current_scope, message.id)
 
               socket
+              |> Annotations.refresh(reloaded)
               |> MessageWindow.restream_swiped(reloaded)
               |> assign(swipe_inspector: %{inspector | message: reloaded})
 
@@ -151,7 +153,8 @@ defmodule MythweaverWeb.MainChatLive.Swipes do
          target = if(delta < 0 and index == 0, do: length(bodies) - 1, else: index + delta),
          %{active: false} = body <- Enum.at(bodies, target) do
       {:ok, _} = Messages.set_active_body(socket.assigns.current_scope, body)
-      {:noreply, MessageWindow.restream_swiped(socket, Messages.get_message!(socket.assigns.current_scope, id))}
+      message = Messages.get_message!(socket.assigns.current_scope, id)
+      {:noreply, socket |> Annotations.refresh(message) |> MessageWindow.restream_swiped(message)}
     else
       _ -> {:noreply, socket}
     end

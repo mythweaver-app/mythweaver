@@ -3185,8 +3185,12 @@ defmodule MythweaverWeb.Chat.Messages do
         // anchor support the toolbar is placed here). Scissors sends the text for the clip dialog,
         // extract opens the topical clip picker searched for it, and annotate (on the chat's last
         // character reply only) opens a rewrite note on the passage. A manual popover with no
-        // autofocus descendant takes no focus, so showing it keeps the selection.
+        // autofocus descendant takes no focus, so showing it keeps the selection. While the note
+        // popup picks a new passage (`#message-annotations-layer[data-reselecting]`) the toolbar
+        // stays hidden, and a selection in the annotated message is sent as the new passage once
+        // the pointer is released, or once it stops changing (keyboard, touch handles).
         const GAP_PX = 4;
+        const RESELECT_IDLE_MS = 500;
 
         export default {
           mounted() {
@@ -3197,8 +3201,23 @@ defmodule MythweaverWeb.Chat.Messages do
             this.annotate = this.el.querySelector("#clip-selection-annotate");
             this.anchored = CSS.supports("anchor-name: --a");
             this.onChange = () => this.place();
+            this.onSelection = () => {
+              this.place();
+              if (this.reselecting()) this.scheduleRetarget(RESELECT_IDLE_MS);
+            };
+            this.onPress = () => {
+              this.pressed = true;
+              clearTimeout(this.retargetTimer);
+            };
+            this.onRelease = () => {
+              this.pressed = false;
+              if (this.reselecting()) this.scheduleRetarget(0);
+            };
             // Element scrolls do not bubble, so listen in the capture phase.
-            document.addEventListener("selectionchange", this.onChange);
+            document.addEventListener("selectionchange", this.onSelection);
+            document.addEventListener("pointerdown", this.onPress, true);
+            document.addEventListener("pointerup", this.onRelease, true);
+            document.addEventListener("pointercancel", this.onRelease, true);
             window.addEventListener("scroll", this.onChange, true);
             window.addEventListener("resize", this.onChange);
             this.bind(this.button, "clip_selection");
@@ -3208,11 +3227,18 @@ defmodule MythweaverWeb.Chat.Messages do
               const clip = this.selection();
               if (!clip || !this.annotatable(clip.body)) return;
               const { range, body } = clip;
+              const start = this.sourceOffset(
+                body,
+                range.startContainer,
+                range.startOffset,
+              );
+              const end = this.sourceOffset(body, range.endContainer, range.endOffset);
+              if (start === null || end === null || end <= start) return;
               this.pushEvent("open_annotation", {
                 message_id: clip.messageId,
                 text: clip.text,
-                start: this.textOffset(body, range.startContainer, range.startOffset),
-                end: this.textOffset(body, range.endContainer, range.endOffset),
+                start,
+                end,
               });
               window.getSelection().removeAllRanges();
               this.hide();
@@ -3230,9 +3256,46 @@ defmodule MythweaverWeb.Chat.Messages do
             });
           },
           destroyed() {
-            document.removeEventListener("selectionchange", this.onChange);
+            document.removeEventListener("selectionchange", this.onSelection);
+            document.removeEventListener("pointerdown", this.onPress, true);
+            document.removeEventListener("pointerup", this.onRelease, true);
+            document.removeEventListener("pointercancel", this.onRelease, true);
             window.removeEventListener("scroll", this.onChange, true);
             window.removeEventListener("resize", this.onChange);
+            clearTimeout(this.retargetTimer);
+          },
+          reselecting() {
+            return (
+              document.getElementById("message-annotations-layer")?.dataset
+                .reselecting === "true"
+            );
+          },
+          scheduleRetarget(ms) {
+            clearTimeout(this.retargetTimer);
+            this.retargetTimer = setTimeout(() => this.retarget(), ms);
+          },
+          // Sends a selection in the annotated message as the note's new passage.
+          retarget() {
+            if (!this.reselecting() || this.pressed) return;
+            const clip = this.selection();
+            const id = document.getElementById("message-annotations-layer")?.dataset
+              .messageId;
+            if (!clip || clip.messageId !== id) return;
+            const { range, body } = clip;
+            const start = this.sourceOffset(
+              body,
+              range.startContainer,
+              range.startOffset,
+            );
+            const end = this.sourceOffset(body, range.endContainer, range.endOffset);
+            if (start === null || end === null || end <= start) return;
+            this.pushEvent("retarget_annotation", {
+              message_id: id,
+              text: clip.text,
+              start,
+              end,
+            });
+            window.getSelection().removeAllRanges();
           },
           hide() {
             if (this.toolbar.matches(":popover-open")) this.toolbar.hidePopover();
@@ -3278,15 +3341,34 @@ defmodule MythweaverWeb.Chat.Messages do
               body.dataset.editable === "true"
             );
           },
-          // Characters of `body`'s rendered text before `(node, offset)`, as `Range.toString()`
-          // counts them; the `.MessageAnnotations` hook maps them back to text nodes.
-          textOffset(body, node, offset) {
-            const range = document.createRange();
-            range.setStart(body, 0);
-            range.setEnd(node, offset);
-            return range.toString().length;
+          // A DOM position as a UTF-16 offset into `body`'s markdown source: every rendered text run
+          // carries its source offset as `data-o` (`MythweaverWeb.Markdown`). A position outside any
+          // run gives null. A copy of `.MessageBodyEdit`'s; the `.MessageAnnotations` hook maps these
+          // offsets back to text nodes.
+          sourceOffset(body, node, offset) {
+            if (!node || !body.contains(node)) return null;
+            let run;
+            if (node.nodeType === Node.TEXT_NODE) {
+              run = node.parentElement.closest("[data-o]");
+              if (!run || !body.contains(run)) return null;
+              const range = document.createRange();
+              range.setStart(run, 0);
+              range.setEnd(node, offset);
+              return Number(run.dataset.o) + range.toString().length;
+            }
+            // An element position (past a line's last run): the end of the last run before it.
+            const before = offset > 0 ? node.childNodes[offset - 1] : null;
+            if (!before || before.nodeType !== Node.ELEMENT_NODE) return null;
+            run = before.matches("[data-o]")
+              ? before
+              : [...before.querySelectorAll("[data-o]")].pop();
+            return run ? Number(run.dataset.o) + run.textContent.length : null;
           },
           place() {
+            if (this.reselecting()) {
+              this.hide();
+              return;
+            }
             const clip = this.selection();
             const list = document.getElementById("messages");
             const rects = clip ? clip.range.getClientRects() : [];

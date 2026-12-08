@@ -83,10 +83,11 @@ You can also mark up passages of the latest reply and have it rewritten around y
    | **Reject entirely** | Remove this passage. |
    | **Note** | Your own free-text instruction. |
 
-3. Repeat for other passages. The notes are listed under the message; remove one with **Remove note**, or all with **Discard notes**.
-4. Select **Rewrite with notes**. The rewrite is a new swipe.
+3. Repeat for other passages. The notes are listed under the message; change one with **Edit note**, remove one with **Remove note**, or remove all with **Discard notes**. While editing a note, select its quick action again to turn it back into a plain note.
+4. To move a note to another passage, select **Select a different passage** in the popup. The popup hides; select the new text in the same message and the popup returns on it with what you typed. Press Escape or select **Cancel** to keep the old passage.
+5. Select **Rewrite with notes**. The rewrite is a new swipe.
 
-Notes belong to the tab you made them in and are dropped if the message changes.
+Notes belong to the tab you made them in. When you edit the message yourself, either way you save it, notes on passages you left alone stay and move with the text, while notes on passages you changed are dropped. Switching swipes, regenerating, refining, splitting or merging the message drops every note.
 
 ## To edit a message
 
