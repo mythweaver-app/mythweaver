@@ -1,7 +1,9 @@
 defmodule MythweaverWeb.CoreComponents.JobProgress do
   @moduledoc """
-  Live progress for one queued or running job: its phase (`Queued #N` → `Reading prompt` →
-  `Writing`), an elapsed clock, a prompt-processing bar and an output token count with tokens/sec.
+  Live progress for one queued or running job: its phase (`Queued #N` → (`Provider queue #N`) →
+  `Reading prompt` → `Writing`), an elapsed clock, a prompt-processing bar, an output token count
+  with tokens/sec, and a note with the provider's own status text (shown verbatim, never
+  translated: BeaverNet names the `<provider>/<model>` serving the request).
 
   The server renders the phase as a fallback and carries the row's timestamps in `data-*`
   attributes. The `.JobProgress` hook owns the rest: it ticks the clock every second, and takes the
@@ -15,7 +17,7 @@ defmodule MythweaverWeb.CoreComponents.JobProgress do
 
   The prompt bar is exact when the backend reports prompt progress; otherwise it is the history
   estimate (`expected_first_token_ms`), labeled `(est.)`. The hook only sets text, `hidden`, `value`
-  and `max` on the four children, so the scoped CSS keeps applying.
+  and `max` on the five children, so the scoped CSS keeps applying.
   """
 
   use Phoenix.Component
@@ -57,6 +59,14 @@ defmodule MythweaverWeb.CoreComponents.JobProgress do
       .job-progress-bar[hidden] {
         display: none;
       }
+
+      .job-progress-note {
+        overflow-wrap: anywhere;
+      }
+
+      .job-progress-note[hidden] {
+        display: none;
+      }
     </style>
 
     <div
@@ -77,6 +87,7 @@ defmodule MythweaverWeb.CoreComponents.JobProgress do
       <span class="job-progress-clock"></span>
       <progress class="job-progress-bar" hidden></progress>
       <span class="job-progress-detail"></span>
+      <span class="job-progress-note" hidden></span>
     </div>
 
     <script :type={Phoenix.LiveView.ColocatedHook} name=".JobProgress">
@@ -104,13 +115,14 @@ defmodule MythweaverWeb.CoreComponents.JobProgress do
             maximumFractionDigits: 1,
           });
           this.plurals = new Intl.PluralRules(language());
-          this.live = { tokens: null, tps: null, prompt: null };
+          this.live = { tokens: null, tps: null, prompt: null, status: null };
           this.handleEvent("job_progress", (p) => {
             if (p.id !== this.el.dataset.jobId) return;
             this.live = {
               tokens: p.tokens,
               tps: p.tokens_per_second,
               prompt: p.prompt,
+              status: p.status,
             };
             this.render();
           });
@@ -147,8 +159,11 @@ defmodule MythweaverWeb.CoreComponents.JobProgress do
           const clock = this.el.querySelector(".job-progress-clock");
           const bar = this.el.querySelector(".job-progress-bar");
           const detail = this.el.querySelector(".job-progress-detail");
+          const note = this.el.querySelector(".job-progress-note");
           const now = Date.now();
           bar.hidden = true;
+          note.hidden = true;
+          note.textContent = "";
 
           if (d.status === "queued") {
             phase.textContent = d.position
@@ -165,6 +180,19 @@ defmodule MythweaverWeb.CoreComponents.JobProgress do
           clock.textContent = fmt(elapsed);
 
           if (!d.firstTokenAt) {
+            const status = this.live.status;
+            if (status?.text) {
+              note.hidden = false;
+              note.textContent = status.text;
+            }
+            if (status?.phase === "queued") {
+              phase.textContent = this.t("provider_queued_at", {
+                queue_position: this.number.format(Number(status.position)),
+              });
+              detail.textContent = "";
+              return;
+            }
+
             phase.textContent = this.t("reading_prompt");
             const prompt = this.live.prompt;
             const expected = Number(d.expectedMs);

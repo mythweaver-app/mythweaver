@@ -8,9 +8,11 @@ defmodule Mythweaver.Jobs.Runner do
   nothing further is forwarded or written: the scheduler kills this task and finishes the job.
 
   Progress for the UI: the first token of a job stamps `first_token_at` on its row, and on the same
-  500 ms gate (and on every `StreamEvent.PromptProgress`, which is never forwarded) the runner
-  broadcasts `{:job_progress, …}` (`Mythweaver.Jobs.broadcast_progress/1`) with the estimated output
-  tokens, tokens/sec and prompt progress. Before the first request it estimates the time to first
+  500 ms gate (and on every `StreamEvent.PromptProgress` or `StreamEvent.Status`, neither of which is
+  forwarded) the runner broadcasts `{:job_progress, …}` (`Mythweaver.Jobs.broadcast_progress/1`) with
+  the estimated output tokens, tokens/sec, prompt progress and the provider's status. A `:queued`
+  status restarts the scheduler's first-token clock (`Scheduler.reset_clock/1`): time in the
+  provider's own line is not the model's. Before the first request it estimates the time to first
   token from history (`Mythweaver.Jobs.expected_first_token_ms/4`). None of these writes can fail
   the job.
 
@@ -200,8 +202,9 @@ defmodule Mythweaver.Jobs.Runner do
     end
 
     on_event = fn
-      # Never forwarded and not a watchdog token: prompt processing is not output.
+      # Never forwarded and not watchdog tokens: prompt processing and provider status are not output.
       %StreamEvent.PromptProgress{} = event -> note_prompt(ticket, event)
+      %StreamEvent.Status{} = event -> note_status(ticket, event)
       event -> if observe(ticket, event) == :ok, do: forward.(event)
     end
 
@@ -289,6 +292,16 @@ defmodule Mythweaver.Jobs.Runner do
     end
   end
 
+  # Unthrottled: BeaverNet sends at most one queue line a second and one processing line every 15 s.
+  defp note_status(ticket, %StreamEvent.Status{phase: phase, position: position, text: text}) do
+    if !tripped?() and Process.get(:jobs_first_token_at) == nil do
+      # Time in the provider's own line is not the model's time to first token.
+      if phase == :queued, do: Scheduler.reset_clock(ticket.job_id)
+      Process.put(:jobs_status, %{phase: phase, position: position, text: text})
+      broadcast_progress(ticket)
+    end
+  end
+
   defp broadcast_progress(ticket) do
     tokens = if chars = Process.get(:jobs_chars), do: Tokenizer.estimate_length(chars)
 
@@ -298,7 +311,8 @@ defmodule Mythweaver.Jobs.Runner do
         chat_id: ticket.chat_id,
         tokens: tokens,
         tokens_per_second: tokens_per_second(tokens),
-        prompt: Process.get(:jobs_prompt)
+        prompt: Process.get(:jobs_prompt),
+        status: Process.get(:jobs_status)
       })
     end)
   end
@@ -333,6 +347,7 @@ defmodule Mythweaver.Jobs.Runner do
     Process.delete(:jobs_chars)
     Process.delete(:jobs_first_token_at)
     Process.delete(:jobs_prompt)
+    Process.delete(:jobs_status)
   end
 
   defp tripped?, do: Process.get(:jobs_tripped, false)

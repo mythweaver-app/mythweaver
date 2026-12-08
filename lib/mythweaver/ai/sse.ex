@@ -6,8 +6,10 @@ defmodule Mythweaver.AI.SSE do
   a single byte), so decoding is stateful: feed bytes in, get complete payloads out, keep the
   remainder for next time.
 
-  Only the `data:` field is decoded. Providers streaming completions use no other SSE field, and
-  `id:`/`event:`/`retry:` lines are dropped rather than modeled.
+  Two fields are decoded: `data:` lines and comment lines (`:`). Comments carry nothing in the SSE
+  spec, but some providers put status reports in them before the first token (BeaverNet's stream
+  info), so they reach the caller, which decides what they mean. `id:`/`event:`/`retry:` lines are
+  dropped rather than modeled.
   """
 
   defstruct buffer: ""
@@ -18,11 +20,13 @@ defmodule Mythweaver.AI.SSE do
   def new, do: %__MODULE__{}
 
   @doc """
-  Feeds `chunk` in, returning `{payloads, decoder}`.
+  Feeds `chunk` in, returning `{items, decoder}`.
 
-  `payloads` are the `data:` values of every frame completed by this chunk, in order, with the
-  leading `data:` and one optional space stripped, and multi-line `data:` fields joined with `\\n`
-  per the SSE spec. An incomplete trailing frame stays in the decoder.
+  `items` are tagged `{:data, payload}` or `{:comment, text}`, from every frame completed by this
+  chunk, in order. Within a frame, each comment line yields one `{:comment, text}` (line order,
+  the leading `:` and one optional space stripped), then the frame's `data:` lines yield one
+  `{:data, payload}` (the leading `data:` and one optional space stripped, multi-line fields
+  joined with `\\n` per the SSE spec). An incomplete trailing frame stays in the decoder.
   """
   def decode(%__MODULE__{buffer: buffer} = decoder, chunk) when is_binary(chunk) do
     # CRLF is normalized after joining the buffer and the chunk, so one split on "\n\n" handles both
@@ -36,24 +40,31 @@ defmodule Mythweaver.AI.SSE do
 
       frames ->
         {complete, [remainder]} = Enum.split(frames, -1)
-        {Enum.flat_map(complete, &frame_payload/1), %{decoder | buffer: remainder}}
+        {Enum.flat_map(complete, &frame_items/1), %{decoder | buffer: remainder}}
     end
   end
 
-  # A frame with no `data:` line (a lone comment, a keep-alive, the blank tail of a trailing
-  # separator) yields nothing rather than an empty payload.
-  defp frame_payload(frame) do
-    frame
-    |> String.split("\n")
-    |> Enum.flat_map(&data_line/1)
-    |> case do
-      [] -> []
-      lines -> [Enum.join(lines, "\n")]
+  # A frame with neither a comment nor a `data:` line (an `event:`-only frame, the blank tail of a
+  # trailing separator) yields nothing rather than an empty payload.
+  defp frame_items(frame) do
+    {comments, data} =
+      frame
+      |> String.split("\n")
+      |> Enum.reduce({[], []}, &frame_line/2)
+
+    comments = Enum.reverse(comments)
+
+    case data do
+      [] -> comments
+      lines -> comments ++ [{:data, lines |> Enum.reverse() |> Enum.join("\n")}]
     end
   end
 
-  defp data_line("data:" <> rest), do: [strip_one_space(rest)]
-  defp data_line(_other), do: []
+  defp frame_line("data:" <> rest, {comments, data}), do: {comments, [strip_one_space(rest) | data]}
+
+  defp frame_line(":" <> rest, {comments, data}), do: {[{:comment, strip_one_space(rest)} | comments], data}
+
+  defp frame_line(_other, acc), do: acc
 
   # Exactly one leading space, never `String.trim/1`: a token's text is legitimately " own" in the
   # live text-mode stream, and trimming would corrupt it.

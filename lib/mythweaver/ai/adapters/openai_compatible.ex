@@ -7,6 +7,11 @@ defmodule Mythweaver.AI.Adapters.OpenAICompatible do
   returning one whole JSON body (which `Completion.raw` holds verbatim), while `stream/3` posts
   `stream: true` and folds Server-Sent Events. Retries are off on both: a completion is expensive and
   non-idempotent in cost terms, so `Req`'s default retry would silently double-bill.
+
+  The stream also reads BeaverNet's stream info: JSON SSE comments before the first chunk reporting
+  its queue place or prompt reading, emitted as `StreamEvent.Status`. An `error` frame inside a 200
+  stream (BeaverNet's refusal once a status line went out, or an upstream that broke mid-answer)
+  ends the reply as an error, never as a short or empty success.
   """
 
   @behaviour Mythweaver.AI.Provider.Adapter
@@ -287,8 +292,18 @@ defmodule Mythweaver.AI.Adapters.OpenAICompatible do
       {:ok, %{status: 200} = resp} ->
         acc = Req.Response.get_private(resp, :ai_acc, new_acc(request))
         acc = finish_content(acc, on_event)
-        on_event.(%StreamEvent.Done{finish_reason: acc.finish_reason})
-        {:ok, completion(acc)}
+
+        case acc.error do
+          nil ->
+            on_event.(%StreamEvent.Done{finish_reason: acc.finish_reason})
+            {:ok, completion(acc)}
+
+          {status, body} when is_integer(status) ->
+            {:error, {:http_error, status, body}}
+
+          {nil, body} ->
+            {:error, {:stream_error, body}}
+        end
 
       {:ok, %{status: status} = resp} ->
         body = resp |> Req.Response.get_private(:ai_error_body, []) |> Enum.reverse() |> IO.iodata_to_binary()
@@ -339,11 +354,12 @@ defmodule Mythweaver.AI.Adapters.OpenAICompatible do
   end
 
   defp consume(resp, chunk, request, on_event) do
-    {payloads, decoder} = SSE.decode(Req.Response.get_private(resp, :ai_sse, SSE.new()), chunk)
+    {items, decoder} = SSE.decode(Req.Response.get_private(resp, :ai_sse, SSE.new()), chunk)
 
     acc =
-      Enum.reduce(payloads, Req.Response.get_private(resp, :ai_acc, new_acc(request)), fn payload, acc ->
-        apply_payload(payload, acc, request.mode, on_event)
+      Enum.reduce(items, Req.Response.get_private(resp, :ai_acc, new_acc(request)), fn
+        {:data, payload}, acc -> apply_payload(payload, acc, request.mode, on_event)
+        {:comment, text}, acc -> apply_comment(text, acc, on_event)
       end)
 
     resp
@@ -351,19 +367,71 @@ defmodule Mythweaver.AI.Adapters.OpenAICompatible do
     |> Req.Response.put_private(:ai_acc, acc)
   end
 
+  # Status only before the first token (the Status contract): a late one would put a finished
+  # phase back on screen.
+  defp apply_comment(text, %{text: [], reasoning: [], stopped?: false, error: nil} = acc, on_event) do
+    case stream_status(text) do
+      nil -> :ok
+      event -> on_event.(event)
+    end
+
+    acc
+  end
+
+  defp apply_comment(_text, acc, _on_event), do: acc
+
+  # BeaverNet's stream info: `: {"type":"queue","position":3,"model":"<provider>/<model>"}` on wait
+  # start and on every move, then `: {"type":"processing","model":…}` when its turn comes and every
+  # 15 s until the first chunk. A plain-text comment (`: keep-alive`, `: OPENROUTER PROCESSING`), an
+  # unknown or missing `type` and a queue line without a place are skipped.
+  defp stream_status(text) do
+    case Jason.decode(text) do
+      {:ok, %{"type" => "queue", "position" => position} = info} when is_integer(position) and position >= 1 ->
+        %StreamEvent.Status{phase: :queued, position: position, text: status_text(info["model"])}
+
+      {:ok, %{"type" => "processing"} = info} ->
+        %StreamEvent.Status{phase: :processing, text: status_text(info["model"])}
+
+      _other ->
+        nil
+    end
+  end
+
+  defp status_text(text) when is_binary(text) do
+    case String.trim(text) do
+      "" -> nil
+      text -> String.slice(text, 0, 120)
+    end
+  end
+
+  defp status_text(_text), do: nil
+
   # `[DONE]` is the stream sentinel, not JSON, so `Jason.decode/1` would fail on it. A payload that
   # does not parse, or parses to anything but an object, is dropped rather than aborting: a truncated
   # final frame from a killed connection must not turn a good generation into a crash.
   defp apply_payload("[DONE]", acc, _mode, _on_event), do: acc
-  # Frames after a stop string (the rest of its chunk) are past the end of the reply.
+  # Frames after a stop string (the rest of its chunk) or an error frame are past the end of the reply.
   defp apply_payload(_payload, %{stopped?: true} = acc, _mode, _on_event), do: acc
+  defp apply_payload(_payload, %{error: {_, _}} = acc, _mode, _on_event), do: acc
 
   defp apply_payload(payload, acc, mode, on_event) do
     case Jason.decode(payload) do
-      {:ok, %{} = frame} -> apply_frame(frame, acc, mode, on_event)
-      _invalid -> acc
+      # The raw payload is kept so the job's error reads the provider's own `error.message`.
+      {:ok, %{"error" => error}} when is_map(error) or (is_binary(error) and error != "") ->
+        %{acc | error: {stream_error_status(error), payload}}
+
+      {:ok, %{} = frame} ->
+        apply_frame(frame, acc, mode, on_event)
+
+      _invalid ->
+        acc
     end
   end
+
+  # BeaverNet's refusals carry the HTTP status they would have had (`429`); an upstream that broke
+  # mid-answer has none.
+  defp stream_error_status(%{"code" => code}) when is_integer(code) and code in 400..599, do: code
+  defp stream_error_status(_error), do: nil
 
   defp apply_frame(frame, acc, mode, on_event) do
     case prompt_progress(frame) do
@@ -494,7 +562,8 @@ defmodule Mythweaver.AI.Adapters.OpenAICompatible do
       parser: ReasoningParser.new(request.reasoning_tags),
       scanner: StopScanner.new(request.stop),
       stopped?: false,
-      tool_calls: %{}
+      tool_calls: %{},
+      error: nil
     }
   end
 

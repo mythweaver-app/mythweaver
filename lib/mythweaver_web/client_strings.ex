@@ -70,6 +70,13 @@ defmodule MythweaverWeb.ClientStrings do
           "Queued #%{queue_position}",
           queue_position: "%{queue_position}"
         ),
+      "provider_queued_at" =>
+        dpgettext(
+          "jobs",
+          "status: generation job waiting in the AI provider's own queue, with its place in line",
+          "Provider queue #%{queue_position}",
+          queue_position: "%{queue_position}"
+        ),
       "reading_prompt" => dpgettext("jobs", "status: model is reading the prompt before it writes", "Reading prompt"),
       "writing" => dpgettext("jobs", "status: model is writing the reply", "Writing"),
       "prompt_progress" =>

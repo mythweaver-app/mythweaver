@@ -618,3 +618,20 @@ msgstr "Reemplazada."
 msgctxt "status: range of chat messages a job covers"
 msgid "Messages #%{first_message}–#%{last_message}"
 msgstr "Mensajes n.º %{first_message}–n.º %{last_message}"
+
+#: lib/mythweaver/jobs.ex
+#, elixir-autogen, elixir-format
+msgid "The connection ended the stream with an error."
+msgstr ""
+
+#. The provider's own error text (English, verbatim) follows the colon.
+#: lib/mythweaver/jobs.ex
+#, elixir-autogen, elixir-format
+msgid "The connection ended the stream with an error: %{provider_error}"
+msgstr ""
+
+#: lib/mythweaver_web/client_strings.ex
+#, elixir-autogen, elixir-format
+msgctxt "status: generation job waiting in the AI provider's own queue, with its place in line"
+msgid "Provider queue #%{queue_position}"
+msgstr ""

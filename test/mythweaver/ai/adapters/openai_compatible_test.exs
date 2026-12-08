@@ -885,6 +885,55 @@ defmodule Mythweaver.AI.Adapters.OpenAICompatibleTest do
       assert completion.text == "pong"
     end
 
+    # BeaverNet's stream info: JSON SSE comments before the first chunk.
+    test "reports provider stream info before the first token", %{scope: scope} do
+      stub_chunks(
+        [
+          ~s(: {"type":"queue","position":2,"model":"beaver/gemma"}\n\n),
+          ": keep-alive\n\n",
+          ~s(: {"type":"mystery"}\n\n),
+          ~s(: {"type":"queue","position":1,"model":"beaver/gemma"}\n\n),
+          ~s(: {"type":"processing","model":"beaver/gemma"}\n\n)
+        ] ++
+          Enum.take(@chat_frames, 4) ++
+          [~s(: {"type":"processing"}\n\n)] ++
+          Enum.drop(@chat_frames, 4)
+      )
+
+      assert {:ok, completion} = OpenAICompatible.stream(provider!(scope), chat_request(), event_collector())
+      events = collected_events()
+
+      assert Enum.filter(events, &match?(%StreamEvent.Status{}, &1)) == [
+               %StreamEvent.Status{phase: :queued, position: 2, text: "beaver/gemma"},
+               %StreamEvent.Status{phase: :queued, position: 1, text: "beaver/gemma"},
+               %StreamEvent.Status{phase: :processing, text: "beaver/gemma"}
+             ]
+
+      assert completion.text == "pong"
+    end
+
+    test "an error frame inside a 200 stream is the reply's error", %{scope: scope} do
+      stub_chunks([
+        ~s(: {"type":"queue","position":1,"model":"beaver/gemma"}\n\n),
+        ~s(data: {"error":{"message":"Busy","type":"proxy_error","code":429,"retry_after":7}}\n\n)
+      ])
+
+      assert {:error, {:http_error, 429, body}} =
+               OpenAICompatible.stream(provider!(scope), chat_request(), event_collector())
+
+      assert body =~ "Busy"
+      refute Enum.any?(collected_events(), &match?(%StreamEvent.Done{}, &1))
+    end
+
+    test "an error frame with no code after content is a stream error", %{scope: scope} do
+      stub_chunks(Enum.take(@chat_frames, 5) ++ [~s(data: {"error":{"message":"cut","type":"proxy_error"}}\n\n)])
+
+      assert {:error, {:stream_error, _body}} =
+               OpenAICompatible.stream(provider!(scope), chat_request(), event_collector())
+
+      assert collected_events() |> Enum.filter(&match?(%StreamEvent.Delta{}, &1)) |> Enum.map_join(& &1.text) == "pong"
+    end
+
     test "folds tool-call deltas split across chunks into calls in index order", %{scope: scope} do
       frame = fn delta -> ~s(data: {"choices":[{"finish_reason":null,"index":0,"delta":#{delta}}]}\n\n) end
 

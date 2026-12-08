@@ -13,4 +13,5 @@ defmodule Mythweaver.AI.StreamEvent do
           | StreamEvent.Reasoning.t()
           | StreamEvent.Done.t()
           | StreamEvent.PromptProgress.t()
+          | StreamEvent.Status.t()
 end

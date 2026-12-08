@@ -97,6 +97,8 @@ Save the link first: the test uses the saved settings.
 > [!NOTE]
 > A model's own time limits (see [Models](models.md#time-limits)) govern how long a reply may take. **Request timeout (ms)** is a lower-level cutoff for a request that sends nothing at all.
 
+Some hosted backends, such as BeaverNet, report on their own where a request stands before the reply starts. While it waits in the provider's queue, the reply's progress reads **Provider queue #N**; once the model is reading the prompt it reads **Reading prompt**. Either way, the provider's own description of what is serving the request, such as the model's name, is shown beside it as the provider wrote it. Nothing needs turning on for this. If such a backend refuses the request after it started streaming, for example because it is too busy, the reply fails with the provider's error instead of ending empty.
+
 ## To delete a connection
 
 Click **Delete** in the connection's editor and confirm. Its model links go with it; the models themselves stay.

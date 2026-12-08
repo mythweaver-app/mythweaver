@@ -27,7 +27,7 @@ defmodule Mythweaver.Jobs do
 
     * `{:job_changed, %{id:, chat_id:, tag:, status:}}` on every status write;
     * `{:job_progress, payload}` (shape in `broadcast_progress/2`) while running, at most every
-      500 ms and on every prompt-progress chunk;
+      500 ms and on every prompt-progress or provider-status report;
     * `{:job_queue, %{job_id => position}}` from `Mythweaver.Jobs.Scheduler` whenever the global
       admission order changes, holding only that user's own queued jobs (`queue_positions/1`'s
       value). Positions are global, so this is sent even when another user's job moved the queue;
@@ -655,11 +655,16 @@ defmodule Mythweaver.Jobs do
   ticket's, so a tick reads no row). The payload:
 
       %{id: Ecto.UUID.t(), chat_id: Ecto.UUID.t() | nil, tokens: non_neg_integer() | nil,
-        tokens_per_second: float() | nil, prompt: %{done: non_neg_integer(), total: non_neg_integer()} | nil}
+        tokens_per_second: float() | nil, prompt: %{done: non_neg_integer(), total: non_neg_integer()} | nil,
+        status: %{phase: :queued | :processing, position: pos_integer() | nil, text: String.t() | nil} | nil}
 
-  `tokens` is the estimated output so far, `prompt` the backend's prompt-processing report.
+  `tokens` is the estimated output so far, `prompt` the backend's prompt-processing report,
+  `status` the provider's own report of what it is doing before the first token.
   """
-  def broadcast_progress(audience, %{id: _, chat_id: _, tokens: _, tokens_per_second: _, prompt: _} = payload) do
+  def broadcast_progress(
+        audience,
+        %{id: _, chat_id: _, tokens: _, tokens_per_second: _, prompt: _, status: _} = payload
+      ) do
     send_to(audience, {:job_progress, payload})
   end
 
@@ -882,6 +887,17 @@ defmodule Mythweaver.Jobs do
           http_status: status,
           provider_error: detail
         )
+    end
+  end
+
+  def error_message({:stream_error, body}) do
+    case http_detail(body) do
+      nil ->
+        dgettext("jobs", "The connection ended the stream with an error.")
+
+      detail ->
+        gettext_comment("The provider's own error text (English, verbatim) follows the colon.")
+        dgettext("jobs", "The connection ended the stream with an error: %{provider_error}", provider_error: detail)
     end
   end
 

@@ -1147,5 +1147,6 @@ defmodule Mythweaver.Generation.Server do
   defp error_message(reason), do: Jobs.error_message(reason)
 
   defp http_body({:http_error, _status, body}), do: body
+  defp http_body({:stream_error, body}), do: body
   defp http_body(_reason), do: nil
 end

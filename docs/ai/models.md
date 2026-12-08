@@ -143,6 +143,8 @@ These limits stop a generation that takes too long. Values are in seconds; empty
 
 "Chat" covers replies, regenerations, continues, refines and Chat with Mythweaver. "Background" covers memory work and image captions. The connection's **Request timeout (ms)** still ends a request that sends nothing at all for that long.
 
+While a backend that reports its own queue (such as BeaverNet) says the request is still waiting in line, the first-token limit starts over with every report, so time spent in the provider's queue does not count against it. The total limit still counts from the start.
+
 ### Default sampler
 
 The **Default sampler** section sets the generation settings every reply starts from. **Neutralize samplers** turns every cutoff and penalty off and sets temperature to 1; click **Save** to keep it. Empty fields are not sent, so the backend's own default applies. Which backends read each setting depends on the connection's **Sampler dialect**.

@@ -75,6 +75,9 @@ defmodule Mythweaver.AI.Provider.Adapter do
     * `%Mythweaver.AI.StreamEvent.PromptProgress{done: non_neg_integer(), total: pos_integer()}`:
       optional, prompt tokens processed so far out of the tokens this request must process (see
       "Progress contract")
+    * `%Mythweaver.AI.StreamEvent.Status{phase: :queued | :processing, position: pos_integer() | nil, text: String.t() | nil}`:
+      optional, the provider's own report of what it is doing before the first token (see
+      "Status contract")
 
   Separate token structs rather than one delta with a flag: a consumer renders reasoning in a separate
   collapsed region from content, and matching on the struct is what lets it do that without
@@ -92,9 +95,9 @@ defmodule Mythweaver.AI.Provider.Adapter do
 
   ## Progress contract
 
-  `StreamEvent.PromptProgress` is the only optional event. An adapter emits it only when its backend
-  reports prompt processing, any number of times, before the first `StreamEvent.Delta` or
-  `StreamEvent.Reasoning`.
+  `StreamEvent.PromptProgress` is one of two optional events (with `StreamEvent.Status`). An
+  adapter emits it only when its backend reports prompt processing, any number of times, before
+  the first `StreamEvent.Delta` or `StreamEvent.Reasoning`.
 
   `done` and `total` count only the tokens the backend actually processes: prompt-cache hits are
   excluded, so `done / total` is the real fraction. `total` is always ≥ 1 (a frame whose uncached
@@ -112,6 +115,16 @@ defmodule Mythweaver.AI.Provider.Adapter do
 
   A consumer must not require the event. Without it, a job falls back to the history estimate
   (`Mythweaver.Jobs.expected_first_token_ms/4`).
+
+  ## Status contract
+
+  `StreamEvent.Status` is optional and may be emitted any number of times, only before the first
+  `StreamEvent.Delta` or `StreamEvent.Reasoning`. There is no opt-in flag and no callback: an
+  adapter emits it whenever its backend reports its queue place or prompt reading unasked (the
+  OpenAI-compatible adapter reads BeaverNet's stream-info SSE comments). `text` is the provider's
+  own string, shown verbatim.
+
+  A consumer must not require the event.
 
   ## Embedding contract
 

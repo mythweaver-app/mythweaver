@@ -345,6 +345,35 @@ defmodule Mythweaver.JobsTest do
       refute_received {:ai_stream, ^ref, %StreamEvent.PromptProgress{}}
     end
 
+    test "provider status reaches listeners and never the owner", %{scope: scope} do
+      queue = ~s(: {"type":"queue","position":1,"model":"beaver/gemma"}\n\n)
+      Req.Test.stub(Mythweaver.AI, &send_frames(&1, [queue | @chat_frames]))
+      :ok = Jobs.subscribe(scope)
+
+      {ref, job_id} = stream!(scope, linked_model!(scope))
+
+      assert_receive {:job_progress, %{id: ^job_id, status: %{phase: :queued, position: 1, text: "beaver/gemma"}}}
+      assert_receive {:ai_stream, ^ref, {:ok, %Completion{}, _link}}
+      refute_received {:ai_stream, ^ref, %StreamEvent.Status{}}
+    end
+
+    # A real server (Bandit), since `Req.Test` hands over a stub's chunks only once the plug returns:
+    # each queue line must reach the runner while the watchdog is counting.
+    test "provider queue lines restart the first-token clock", %{scope: scope} do
+      req_options = Application.get_env(:mythweaver, :ai_req_options)
+      Application.put_env(:mythweaver, :ai_req_options, [])
+      on_exit(fn -> Application.put_env(:mythweaver, :ai_req_options, req_options) end)
+
+      pid = start_supervised!({Bandit, plug: Mythweaver.QueueingPlug, port: 0, ip: :loopback, startup_log: false})
+      {:ok, {_ip, port}} = ThousandIsland.listener_info(pid)
+      model = linked_model!(scope, %{base_url: "http://127.0.0.1:#{port}/v1"})
+
+      # The 240 ms queue wait is well past the 100 ms limit: only the restarts keep the job alive.
+      {ref, _job_id} = stream!(scope, model, first_token_ms: 100)
+
+      assert_receive {:ai_stream, ^ref, {:ok, %Completion{text: "Hi"}, _link}}, 2_000
+    end
+
     test "the time to first token is estimated from the connection's history", %{scope: scope} do
       stub_chat_stream()
       provider = provider!(scope)

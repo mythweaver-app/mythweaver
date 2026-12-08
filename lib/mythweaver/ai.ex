@@ -1239,7 +1239,9 @@ defmodule Mythweaver.AI do
   headers), then `%StreamEvent.Delta{text:}` and `%StreamEvent.Reasoning{text:}` as tokens land, then
   one final `%StreamEvent.Done{finish_reason:}`. Before the first token there may also be any number
   of optional `%StreamEvent.PromptProgress{done:, total:}` events, on connections whose backend
-  reports prompt processing (`Mythweaver.AI.Provider.Adapter`, "Progress contract").
+  reports prompt processing (`Mythweaver.AI.Provider.Adapter`, "Progress contract"), and of optional
+  `%StreamEvent.Status{phase:, position:, text:}` events, when the backend reports its own queue or
+  prompt reading ("Status contract").
   Its return value is ignored.
 
   Returns `{:ok, %Completion{}, %ProviderModel{}}` with the fully assembled completion once the stream

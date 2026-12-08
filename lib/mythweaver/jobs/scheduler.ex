@@ -60,7 +60,10 @@ defmodule Mythweaver.Jobs.Scheduler do
   @doc "A token (content or reasoning) arrived. The runner throttles this to one per 500 ms."
   def progress(job_id), do: GenServer.cast(__MODULE__, {:progress, job_id})
 
-  @doc "A worker is about to stream its repair retry: restart the first-token clock."
+  @doc """
+  A worker is about to stream its repair retry, or the request is still in the provider's own
+  queue: restart the first-token clock. The wall-clock `deadline_ms` is deliberately left alone.
+  """
   def reset_clock(job_id), do: GenServer.cast(__MODULE__, {:reset_clock, job_id})
 
   @doc """
