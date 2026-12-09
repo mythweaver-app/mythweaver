@@ -8,7 +8,6 @@ defmodule Mythweaver.Branding do
   same variable by the same rule.
   """
 
-  @default_name "Mythweaver"
   @root Path.expand("../..", __DIR__)
 
   @config Application.compile_env!(:mythweaver, __MODULE__)
