@@ -202,6 +202,19 @@ defmodule MythweaverWeb.AIModelLiveTest do
     assert AI.get_model!(created.id).sampler.thinking == :none
   end
 
+  test "saves the sampler's thinking tokens", %{scope: scope, conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/ai/models/new")
+
+    view
+    |> form("#ai-model-form",
+      model: %{name: "Gemma 4 31B", api_model_id: "gemma-4", sampler: %{max_tokens: "2048", thinking_tokens: "512"}}
+    )
+    |> render_submit()
+
+    assert [created] = AI.list_models(scope)
+    assert AI.get_model!(created.id).sampler.thinking_tokens == 512
+  end
+
   test "a thinking model with a small max_tokens shows the budget warning", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/ai/models/new")
 
@@ -220,6 +233,14 @@ defmodule MythweaverWeb.AIModelLiveTest do
     refute has_element?(view, "#ai-model-form-thinking-warning")
 
     change.("false", "300")
+    refute has_element?(view, "#ai-model-form-thinking-warning")
+
+    view
+    |> form("#ai-model-form",
+      model: %{supports_thinking: "true", sampler: %{max_tokens: "300", thinking_tokens: "100"}}
+    )
+    |> render_change()
+
     refute has_element?(view, "#ai-model-form-thinking-warning")
   end
 

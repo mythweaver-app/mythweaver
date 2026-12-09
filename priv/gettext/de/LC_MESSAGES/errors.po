@@ -1220,3 +1220,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "tool parameter \"%{parameter_name}\" must be string, integer, number, boolean or \"a\"|\"b\" choices"
 msgstr ""
+
+#: lib/mythweaver/ai/sampler_params.ex
+#, elixir-autogen, elixir-format
+msgid "must be less than the response tokens"
+msgstr "muss kleiner als die Antwort-Tokens sein"

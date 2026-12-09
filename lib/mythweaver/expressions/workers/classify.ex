@@ -5,7 +5,9 @@ defmodule Mythweaver.Expressions.Workers.Classify do
   `Mythweaver.Expressions.apply_scores/3`. The instruction is the `expressions.classifier_prompt`
   template (Liquid, with `labels` and `char`), else the built-in one. With
   `expressions.structured_output` the request carries a JSON schema; `Mythweaver.Jobs.Runner` drops
-  it for a backend that refuses it. An unparseable reply gets one repair retry.
+  it for a backend that refuses it. An unparseable reply gets one repair retry. The reply is capped
+  at 1,024 tokens with thinking off, and a message the model's context cannot hold with the
+  instruction keeps its newest part.
   """
 
   @behaviour Mythweaver.Jobs.Worker
@@ -20,10 +22,12 @@ defmodule Mythweaver.Expressions.Workers.Classify do
   alias Mythweaver.Jobs.Job
   alias Mythweaver.Memory
   alias Mythweaver.Messages.MessageBody
+  alias Mythweaver.Prompts.ContextLimit
   alias Mythweaver.Repo
   alias Mythweaver.Settings
   alias Mythweaver.Templates
   alias Mythweaver.Templates.State
+  alias Mythweaver.Tokenizer
 
   @default_prompt """
   Rate how strongly the message below expresses each of these emotions, from 0 (absent) to 100 (dominant): {{ labels }}.
@@ -40,7 +44,7 @@ defmodule Mythweaver.Expressions.Workers.Classify do
          %Model{} = model <- (job.ai_model_id && AI.get_model(scope, job.ai_model_id)) || {:error, :no_model} do
       labels = Expressions.classifier_labels(character)
       instruction = instruction(scope, labels, character, body)
-      content = body.content || ""
+      content = fit_content(scope, model, instruction, body.content || "")
 
       input =
         case model.completion_mode do
@@ -59,6 +63,20 @@ defmodule Mythweaver.Expressions.Workers.Classify do
       # A rating needs no reasoning; on a thinking model it would spend the token budget before the JSON.
       input = Map.merge(input, %{sampler: %{max_tokens: @max_tokens}, thinking: :none})
       {:ok, put_schema(input, scope, labels), nil}
+    end
+  end
+
+  # A message the model's context cannot hold with the instruction and the reply's 1,024 keeps its
+  # newest part, as `Expressions.Encoder` keeps the last characters.
+  defp fit_content(scope, model, instruction, content) do
+    with %ContextLimit{} = cl <- ContextLimit.for_reply(scope, model, response: @max_tokens),
+         {content_tokens, _} when content_tokens > 0 <- Tokenizer.count(model, content),
+         allowed = ContextLimit.prompt_budget(cl) - elem(Tokenizer.count(model, instruction), 0),
+         true <- allowed > 0 and content_tokens > allowed do
+      keep = ceil(String.length(content) * allowed / content_tokens)
+      String.slice(content, -keep, keep)
+    else
+      _ -> content
     end
   end
 

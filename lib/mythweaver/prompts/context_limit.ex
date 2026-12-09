@@ -50,9 +50,15 @@ defmodule Mythweaver.Prompts.ContextLimit do
   @doc """
   The limit for a reply by `model` under `scope`, or `nil` (no trimming) when neither the model's
   context window nor the `generation.max_context` setting is set.
+
+  Options:
+
+    * `:response` - the reply's response limit, in place of the model's `sampler.max_tokens`; nil
+      falls back to the model's, then to 1024.
+    * `:fixed` - tokens added to the reserve for parts sent outside the fit (default 0).
   """
-  @spec for_reply(Scope.t(), Model.t()) :: t() | nil
-  def for_reply(%Scope{} = scope, %Model{} = model) do
+  @spec for_reply(Scope.t(), Model.t(), keyword()) :: t() | nil
+  def for_reply(%Scope{} = scope, %Model{} = model, opts \\ []) do
     values = Settings.get_many(scope, ["generation.max_context", "generation.trim_step"])
 
     case Enum.filter([model.context_window, values["generation.max_context"]], &positive?/1) do
@@ -60,9 +66,11 @@ defmodule Mythweaver.Prompts.ContextLimit do
         nil
 
       candidates ->
+        response = opts[:response] || (model.sampler && model.sampler.max_tokens) || @default_reserve
+
         %__MODULE__{
           limit: Enum.min(candidates),
-          reserve: (model.sampler && model.sampler.max_tokens) || @default_reserve,
+          reserve: response + Keyword.get(opts, :fixed, 0),
           model: model,
           step: values["generation.trim_step"]
         }
@@ -81,6 +89,10 @@ defmodule Mythweaver.Prompts.ContextLimit do
   @doc "Whether a `tokens`-token prompt leaves the reply its reserve."
   @spec fits?(t(), non_neg_integer()) :: boolean()
   def fits?(%__MODULE__{} = cl, tokens), do: room(cl.limit, tokens) >= cl.reserve
+
+  @doc "The most tokens a prompt may use and still leave the reply its reserve (the inverse of `room/2`)."
+  @spec prompt_budget(t()) :: integer()
+  def prompt_budget(%__MODULE__{limit: limit, reserve: reserve}), do: div((limit - 128 - reserve) * 10, 11)
 
   @doc """
   `{kept, report}`: how many of `entries` (chat history, oldest first) fit after `fixed_texts` and

@@ -435,11 +435,6 @@ msgstr "Wie viele jüngste Tokens DRY nach Wiederholungen durchsucht. 0 bedeutet
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
-msgid "How many tokens the model can read at once, prompt and reply together. Recorded for reference: prompts are not yet trimmed to fit it."
-msgstr "Wie viele Tokens das Modell auf einmal lesen kann, Prompt und Antwort zusammen. Nur zur Information: Prompts werden noch nicht darauf gekürzt."
-
-#: lib/mythweaver_web/live/ai_model_live.ex
-#, elixir-autogen, elixir-format
 msgid "How often XTC acts on a token. 0 turns it off; 0.5 is a common start."
 msgstr "Wie oft XTC auf ein Token wirkt. 0 schaltet es aus; 0,5 ist ein üblicher Startwert."
 
@@ -791,12 +786,6 @@ msgstr "Die längste Wiederholung, die nicht bestraft wird, damit Namen und fest
 msgid "The model reads images itself, so chat images are sent to it inline. Off, it reads them only as text descriptions written by a caption model."
 msgstr "Das Modell liest Bilder selbst, daher werden Chat-Bilder inline an es gesendet. Ausgeschaltet liest es sie nur als Textbeschreibungen eines Bildbeschreibungsmodells."
 
-#. %{request_key} is the request key, as code.
-#: lib/mythweaver_web/live/ai_model_live.ex
-#, elixir-autogen, elixir-format
-msgid "The most tokens one reply may generate, sent as %{request_key}: the backend cuts the reply off there. Lower it to keep replies short, quicker and cheaper, and to leave a model less room to ramble or write other characters' turns; raise it if replies end mid-sentence. A thinking model spends its reasoning from the same budget, so give it room. Empty lets the backend decide, which can mean thousands of tokens."
-msgstr "Die meisten Tokens, die eine Antwort generieren darf, gesendet als %{request_key}: Das Backend schneidet die Antwort dort ab. Senke den Wert, um Antworten kurz, schneller und günstiger zu halten und einem Modell weniger Raum zum Abschweifen oder Schreiben der Züge anderer Charaktere zu lassen; erhöhe ihn, wenn Antworten mitten im Satz enden. Ein Thinking-Modell verbraucht sein Reasoning aus demselben Budget, gib ihm also Raum. Leer lässt das Backend entscheiden, was Tausende Tokens bedeuten kann."
-
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "The name this model goes by in pickers and lists. It is never sent to the backend."
@@ -865,12 +854,6 @@ msgstr "Die tokenizer.json in %{model_repo} ist größer als %{limit_megabytes}.
 #, elixir-autogen, elixir-format
 msgid "Thinking dialect (overrides the connection)"
 msgstr "Thinking-Dialekt (überschreibt die Verbindung)"
-
-#. Warning under Supports thinking when the response token limit is low. Response tokens and Extra request body are field names.
-#: lib/mythweaver_web/live/ai_model_live.ex
-#, elixir-autogen, elixir-format
-msgid "Thinking tokens come out of Response tokens. Below %{token_floor} a thinking model can spend them all reasoning and reply with nothing. Raise Response tokens, or cap reasoning in Extra request body (llama.cpp: thinking_budget_tokens)."
-msgstr "Thinking-Tokens gehen von den Antwort-Tokens ab. Unter %{token_floor} kann ein Thinking-Modell alle fürs Nachdenken verbrauchen und mit nichts antworten. Erhöhe die Antwort-Tokens oder begrenze das Reasoning im Extra-Request-Body (llama.cpp: thinking_budget_tokens)."
 
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
@@ -2940,3 +2923,31 @@ msgstr "Website-Modelle"
 msgctxt "option group: the user's own AI models in the link picker"
 msgid "My models"
 msgstr "Meine Modelle"
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "How many tokens the model can read at once, prompt and reply together. A chat reply's oldest history is left out so its prompt and Response tokens fit; Max context in Settings can set a lower limit."
+msgstr "Wie viele Tokens das Modell auf einmal lesen kann, Prompt und Antwort zusammen. Bei einer Chat-Antwort wird der älteste Verlauf weggelassen, damit Prompt und Antwort-Tokens hineinpassen; Max. Kontext in den Einstellungen kann eine niedrigere Grenze setzen."
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "The most of Response tokens a thinking model may spend reasoning, so the rest is left for the reply. Sent only when Thinking is set to a level: llama.cpp gets it as its reasoning budget and OpenRouter as its reasoning limit; OpenAI's reasoning_effort ignores it. Empty: llama.cpp derives a budget from the level, and other backends decide."
+msgstr "Wie viele der Antwort-Tokens ein Thinking-Modell höchstens zum Nachdenken verwenden darf, damit der Rest für die Antwort bleibt. Wird nur gesendet, wenn Thinking auf eine Stufe gesetzt ist: llama.cpp erhält es als Reasoning-Budget und OpenRouter als Reasoning-Limit; OpenAIs reasoning_effort ignoriert es. Leer: llama.cpp leitet ein Budget aus der Stufe ab, andere Backends entscheiden selbst."
+
+#. %{request_key} is the request key, as code.
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "The most tokens one reply may generate, sent as %{request_key}: the backend cuts the reply off there, and Settings decides whether a cut reply is trimmed to a full sentence. Reasoning counts toward it; Thinking tokens caps how much. Lower it to keep replies short, quicker and cheaper; raise it if replies end mid-sentence. Empty lets the backend decide, which can mean thousands of tokens. Background work sets its own limits instead: memory jobs use their memory profile's Max tokens, compaction sizes its limit from the entry, descriptions use Caption max tokens, and expression ratings allow 1,024."
+msgstr "Die meisten Tokens, die eine Antwort erzeugen darf, gesendet als %{request_key}: Das Backend bricht die Antwort dort ab, und die Einstellungen legen fest, ob eine abgebrochene Antwort auf einen vollständigen Satz gekürzt wird. Das Nachdenken zählt mit; Thinking-Tokens begrenzt, wie viel davon. Senke den Wert, damit Antworten kurz, schneller und günstiger bleiben; erhöhe ihn, wenn Antworten mitten im Satz enden. Leer lässt das Backend entscheiden, was Tausende Tokens bedeuten kann. Hintergrundarbeit setzt stattdessen eigene Grenzen: Memory-Jobs nutzen die Max. Tokens ihres Memory-Profils, die Verdichtung bemisst ihre Grenze am Eintrag, Beschreibungen nutzen Max. Tokens für Bildbeschreibungen, und Ausdrucksbewertungen erlauben 1.024."
+
+#. Warning under Supports thinking when the response token limit is low. Response tokens and Thinking tokens are field names.
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "Thinking tokens come out of Response tokens. Below %{token_floor} a thinking model can spend them all reasoning and reply with nothing. Raise Response tokens, or set Thinking tokens to cap the reasoning."
+msgstr "Thinking-Tokens gehen von den Antwort-Tokens ab. Unter %{token_floor} kann ein Thinking-Modell alle zum Nachdenken verbrauchen und gar nichts antworten. Erhöhe die Antwort-Tokens oder setze Thinking-Tokens, um das Nachdenken zu begrenzen."
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: most tokens a reply may spend reasoning"
+msgid "Thinking tokens"
+msgstr "Thinking-Tokens"

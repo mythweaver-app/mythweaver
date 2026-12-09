@@ -17,6 +17,12 @@ defmodule Mythweaver.AI.Request do
   `tools` are the functions a chat request offers the model, wire-ready OpenAI maps
   (`%{"type" => "function", "function" => %{"name", "description", "parameters"}}`); `[]` offers none.
   `tool_choice` is sent as is when tools are offered; `"none"` forbids calls.
+
+  `truncation` shapes a streamed reply's end. `:trim` cuts a reply the backend ended with
+  `finish_reason: "length"` back to its last sentence end (`Mythweaver.AI.SentenceCut.trim/1`).
+  `{:smart, soft, count}` ends the reply at the first sentence end where `count` of the reasoning
+  plus reply text reaches `soft` tokens, and also trims as `:trim` does. `nil` keeps the reply as
+  the backend ended it.
   """
 
   alias Mythweaver.AI.Request.Message
@@ -35,7 +41,8 @@ defmodule Mythweaver.AI.Request do
     :tool_choice,
     extra_body: %{},
     stop: [],
-    tools: []
+    tools: [],
+    truncation: nil
   ]
 
   @type t :: %__MODULE__{
@@ -50,6 +57,7 @@ defmodule Mythweaver.AI.Request do
           stop: [String.t()],
           session_id: String.t() | nil,
           tools: [map()],
-          tool_choice: String.t() | nil
+          tool_choice: String.t() | nil,
+          truncation: nil | :trim | {:smart, pos_integer(), (String.t() -> non_neg_integer())}
         }
 end

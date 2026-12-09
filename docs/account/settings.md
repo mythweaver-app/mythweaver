@@ -63,8 +63,15 @@ Defaults for which model replies and how replies are trimmed and cleaned. See [M
 
 | Setting | Key | Levels | Default | What it does |
 | --- | --- | --- | --- | --- |
-| **Max context** | `generation.max_context` | User and site | 0 | The most tokens a reply's prompt may use, response tokens included. The oldest chat history is left out to fit. The smaller of this and the model's context window applies. 0 uses the model's context window alone; a model with neither is never trimmed. A model with no response tokens set keeps 1024 free for the reply. |
+| **Max context** | `generation.max_context` | User and site | 0 | The most tokens a reply's prompt may use, response tokens included. The oldest chat history is left out to fit. The smaller of this and the model's context window applies. 0 uses the model's context window alone; a model with neither is never trimmed. A model with no response tokens set keeps 1024 free for the reply. With **Finish the sentence**, the overshoot is kept free too. |
 | **Trim in steps of** | `generation.trim_step` | User and site | 10 | When old history has to go, it goes this many messages at a time, so the start of the history stays put for several replies and a local model's prompt cache can reuse it. 1 trims one message at a time. |
+
+### Reply length
+
+| Setting | Key | Levels | Default | What it does |
+| --- | --- | --- | --- | --- |
+| **When a reply runs long** | `generation.truncation` | User and site | Cut off | What happens when a chat reply reaches its model's **Response tokens**. **Cut off** keeps the reply as the backend ended it, even mid-sentence. **Trim to the last sentence** drops the unfinished sentence at the end. **Finish the sentence** treats **Response tokens** as a soft limit: past it, the reply ends at its next sentence end, running at most the overshoot further; a reply that still runs out is trimmed. Reasoning counts toward the limit. Only chat replies follow this: refines, memory jobs, descriptions, expression ratings and Chat with Mythweaver always stop at their own limit. |
+| **Overshoot (% of response tokens)** | `generation.truncation_overshoot` | User and site | 25 | With **Finish the sentence**, how far past **Response tokens** a reply may run to reach a sentence end, as a percentage of **Response tokens** (1 to 100). The prompt keeps that much more room free in the context. |
 
 ### Stop strings
 

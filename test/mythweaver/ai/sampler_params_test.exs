@@ -65,6 +65,13 @@ defmodule Mythweaver.AI.SamplerParamsTest do
              errors_on(changeset(%{dry_sequence_breakers: ["\n", ""]}))
   end
 
+  test "thinking tokens must be less than the response tokens" do
+    assert %{thinking_tokens: ["must be less than the response tokens"]} =
+             errors_on(changeset(%{max_tokens: 100, thinking_tokens: 100}))
+
+    assert changeset(%{max_tokens: 100, thinking_tokens: 99}).valid?
+  end
+
   test "set_values/1 keeps zeros and false but drops unset and empty values" do
     assert SamplerParams.set_values(%SamplerParams{
              temperature: 0.0,

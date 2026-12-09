@@ -29,6 +29,7 @@ defmodule Mythweaver.AI.Adapters.OpenAICompatible do
   alias Mythweaver.AI.ReasoningParser
   alias Mythweaver.AI.Request
   alias Mythweaver.AI.SamplerParams
+  alias Mythweaver.AI.SentenceCut
   alias Mythweaver.AI.SSE
   alias Mythweaver.AI.StopScanner
   alias Mythweaver.AI.StreamEvent
@@ -291,7 +292,7 @@ defmodule Mythweaver.AI.Adapters.OpenAICompatible do
     |> case do
       {:ok, %{status: 200} = resp} ->
         acc = Req.Response.get_private(resp, :ai_acc, new_acc(request))
-        acc = finish_content(acc, on_event)
+        acc = acc |> finish_content(on_event) |> trim_length(request)
 
         case acc.error do
           nil ->
@@ -326,11 +327,17 @@ defmodule Mythweaver.AI.Adapters.OpenAICompatible do
         acc
 
       _running ->
-        held = StopScanner.finish(acc.scanner)
-        emit(on_event, StreamEvent.Delta, held)
-        %{acc | text: prepend(acc.text, held)}
+        put_content(acc, StopScanner.finish(acc.scanner), false, on_event)
     end
   end
+
+  # A reply the backend cut at its token limit loses its unfinished sentence. The streamed deltas are
+  # not corrected: callers take `Completion.text` as the final text.
+  defp trim_length(%{stopped?: false, finish_reason: "length"} = acc, %Request{truncation: truncation})
+       when truncation != nil,
+       do: %{acc | text: [acc.text |> Enum.reverse() |> IO.iodata_to_binary() |> SentenceCut.trim()]}
+
+  defp trim_length(acc, _request), do: acc
 
   # `into: fun` gets no "response started" callback, so decoder and accumulator are initialized
   # lazily on the first chunk. `resp.private` is the only channel for threading state through the
@@ -504,7 +511,8 @@ defmodule Mythweaver.AI.Adapters.OpenAICompatible do
   defp prompt_progress(_frame), do: nil
 
   # Parsed content pieces, emitted and accumulated in stream order. Content goes through the stop
-  # scanner, which may hold a tail back or end the reply; reasoning is never cut.
+  # scanner, which may hold a tail back or end the reply, then the soft limit (`put_content/4`);
+  # reasoning is never cut.
   defp apply_pieces(acc, pieces, on_event) do
     Enum.reduce(pieces, acc, fn
       _piece, %{stopped?: true} = acc ->
@@ -516,15 +524,41 @@ defmodule Mythweaver.AI.Adapters.OpenAICompatible do
 
       {:delta, piece}, acc ->
         case StopScanner.feed(acc.scanner, piece) do
-          {:cont, text, scanner} ->
-            emit(on_event, StreamEvent.Delta, text)
-            %{acc | text: prepend(acc.text, text), scanner: scanner}
-
-          {:stop, text} ->
-            emit(on_event, StreamEvent.Delta, text)
-            %{acc | text: prepend(acc.text, text), stopped?: true, finish_reason: "stop"}
+          {:cont, text, scanner} -> put_content(%{acc | scanner: scanner}, text, false, on_event)
+          {:stop, text} -> put_content(acc, text, true, on_event)
         end
     end)
+  end
+
+  # Emits and keeps `text`, ending the reply when `stop?`. Under a soft limit the reply also ends at
+  # the first sentence end in `text` where reasoning plus reply reach the limit; every candidate end
+  # lies inside `text`, so nothing past the cut has been emitted.
+  defp put_content(%{smart: nil} = acc, text, stop?, on_event), do: keep_content(acc, text, stop?, on_event)
+
+  defp put_content(%{smart: smart} = acc, text, stop?, on_event) do
+    window = smart.content <> text
+    from = byte_size(smart.content)
+
+    cut =
+      case SentenceCut.ends(window, from) do
+        [] ->
+          nil
+
+        ends ->
+          reasoning = acc.reasoning |> Enum.reverse() |> IO.iodata_to_binary() |> smart.count.()
+          Enum.find(ends, &(smart.count.(binary_part(window, 0, &1)) + reasoning >= smart.limit))
+      end
+
+    case cut do
+      nil -> keep_content(%{acc | smart: %{smart | content: window}}, text, stop?, on_event)
+      cut -> keep_content(acc, binary_part(text, 0, cut - from), true, on_event)
+    end
+  end
+
+  defp keep_content(acc, text, stop?, on_event) do
+    emit(on_event, StreamEvent.Delta, text)
+    acc = %{acc | text: prepend(acc.text, text)}
+    if stop?, do: %{acc | stopped?: true, finish_reason: "stop"}, else: acc
   end
 
   # Usage is read from *every* frame, not only from empty-`choices` ones: chat mode sends it in a
@@ -561,11 +595,15 @@ defmodule Mythweaver.AI.Adapters.OpenAICompatible do
       usage: nil,
       parser: ReasoningParser.new(request.reasoning_tags),
       scanner: StopScanner.new(request.stop),
+      smart: smart_state(request.truncation),
       stopped?: false,
       tool_calls: %{},
       error: nil
     }
   end
+
+  defp smart_state({:smart, soft, count}), do: %{limit: soft, count: count, content: ""}
+  defp smart_state(_truncation), do: nil
 
   defp completion(acc) do
     put_usage(

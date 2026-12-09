@@ -673,6 +673,7 @@ defmodule Mythweaver.Assistant.Tools.AI do
           "enum" => Enum.map(SamplerParams.thinking_levels(), &to_string/1),
           "description" => "Reasoning effort level."
         },
+        "thinking_tokens" => int("Reasoning cap inside max_tokens, below it; sent only with a thinking level."),
         "extra" =>
           json_object(
             "Knobs with no typed field above (mirostat, grammar, smoothing): string keys, scalar or list-of-scalar " <>

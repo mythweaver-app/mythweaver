@@ -183,6 +183,27 @@ defmodule Mythweaver.ExpressionsTest do
       assert body.expression_scores["anger"] == 5
     end
 
+    test "a message the rater's context cannot hold keeps its newest part", %{
+      scope: scope,
+      model: model,
+      aqua: aqua,
+      chat: chat
+    } do
+      {:ok, model} = AI.update_model(scope, model, %{context_window: 1400})
+      turn_on(scope, model)
+      sprite!(scope, aqua, "joy")
+      stub_reply(~s({"scores": {"joy": 90}}))
+      text = String.duplicate("a ", 2000) <> "END"
+
+      {:ok, _message} = Messages.send_message(scope, chat, aqua.id, text)
+
+      assert_receive {:classify_body, body}, 2_000
+      assert [_system, %{"role" => "user", "content" => sent}] = body["messages"]
+      assert String.ends_with?(sent, "END")
+      assert String.length(sent) < String.length(text)
+      assert_receive {:job_changed, %{tag: :expression, status: :completed}}, 2_000
+    end
+
     test "nothing is queued without a classifier model", %{scope: scope, aqua: aqua, chat: chat} do
       sprite!(scope, aqua, "joy")
       {:ok, _message} = Messages.send_message(scope, chat, aqua.id, "Yay")

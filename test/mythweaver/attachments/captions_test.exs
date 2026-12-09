@@ -416,6 +416,34 @@ defmodule Mythweaver.Attachments.CaptionsTest do
       assert name == prompt.name
     end
 
+    test "leaves out the oldest history the captioner's context cannot hold with its cap and the image", ctx do
+      # About 1,800 estimated tokens: over what a 2,000-token window leaves once 120 for the reply and
+      # the image's estimate are kept free, whatever the image's size.
+      {:ok, _} = Messages.send_message(ctx.scope, ctx.chat, ctx.player.id, "LONG " <> String.duplicate("x", 6000))
+      {:ok, _} = Messages.send_message(ctx.scope, ctx.chat, ctx.player.id, "We reach the old bridge")
+
+      {:ok, history} =
+        Prompts.create_block(ctx.scope, %{name: "H#{unique()}", kind: :chat_history, role: :user}, site: true)
+
+      {:ok, prompt} = Prompts.create_prompt(ctx.scope, %{name: "Cap#{unique()}", purpose: :caption}, site: true)
+      {:ok, _} = Prompts.add_block(ctx.scope, prompt, history)
+
+      {:ok, _} =
+        AI.update_model(ctx.scope, ctx.joy, %{
+          caption_prompt_id: prompt.id,
+          caption_max_tokens: 120,
+          context_window: 2000
+        })
+
+      {:ok, _} = Captions.request_staged(ctx.scope, ctx.chat, ctx.image)
+      assert_receive {:caption_body, body}, 2_000
+      await_captions(1)
+
+      sent = inspect(body["messages"])
+      assert sent =~ "We reach the old bridge"
+      refute sent =~ "LONG "
+    end
+
     test "with no caption prompt is the built-in instruction and the image alone", ctx do
       {:ok, _} = Captions.request_staged(ctx.scope, ctx.chat, ctx.image)
       assert_receive {:caption_body, body}, 2_000

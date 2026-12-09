@@ -89,7 +89,7 @@ A rung that names a model you may not run (another user's, or a site model you a
 | **API model id** | The exact id the backend expects, sent as `model` with every request, for example `gemma-4` or `anthropic/claude-sonnet-4.5`. A connection link can override it. Required. |
 | **Tokenizer (Hugging Face repo)** | The Hugging Face repo (such as `Qwen/Qwen3-8B`, or a `huggingface.co` link) whose tokenizer counts this model's tokens, for the lore budget, prompt section sizes and cost estimates. Without one, counts are estimated. |
 | **Completion mode** | See [Completion modes](#completion-modes). |
-| **Context window** | How many tokens the model can read at once, prompt and reply together. Recorded for reference: prompts are not yet trimmed to fit it. |
+| **Context window** | How many tokens the model can read at once, prompt and reply together. A chat reply's oldest history is left out so its prompt and **Response tokens** fit. **Max context** in Settings can set a lower limit. |
 | **Notes** | Your own notes about the model. They are never sent anywhere. |
 
 ### Visibility
@@ -166,7 +166,7 @@ The **Default sampler** section sets the generation settings every reply starts 
 
 | Field | What it does |
 |---|---|
-| **Response tokens** | The most tokens one reply may generate. Lower keeps replies short and cheap; raise it if replies end mid-sentence. A thinking model spends its reasoning from the same budget. Empty lets the backend decide. |
+| **Response tokens** | The most tokens one reply may generate, sent as `max_tokens`. The backend cuts the reply off there, and **When a reply runs long** in [Settings](../account/settings.md#reply-length) decides whether a cut reply is trimmed to a full sentence. Reasoning counts toward it; **Thinking tokens** caps how much. Lower it to keep replies short, quicker and cheaper; raise it if replies end mid-sentence. Empty lets the backend decide, which can mean thousands of tokens. |
 | **Temperature** | How random each word choice is. 0 always picks the likeliest token; around 0.7 to 1.0 suits role-play. |
 | **Top p** | Chooses only among the likeliest tokens whose probabilities add up to this. 1 turns it off. |
 | **Top k** | Chooses only among the k likeliest tokens. 0 turns it off. |
@@ -186,12 +186,16 @@ The **Default sampler** section sets the generation settings every reply starts 
 | **Logit bias** | A JSON object of token id or text to a bias from -100 to 100; `false` bans the token. Text keys work only on llama.cpp. |
 | **Sampler order** | The order llama.cpp applies its samplers in. **Customize order** lets you drag them; **Use backend order** goes back to **Backend default order**. |
 | **Thinking** | How hard a reasoning model thinks: **Off**, **Minimal**, **Low**, **Medium**, **High**, **Extra high**, **Max**, or **Backend default** (nothing sent). Translated by the connection's **Thinking dialect** and ignored when it has none. |
+| **Thinking tokens** | The most of **Response tokens** a thinking model may spend reasoning, so the rest is left for the reply. It must be less than **Response tokens**. Sent only when **Thinking** is set to a level: llama.cpp gets it as its reasoning budget and OpenRouter as its reasoning limit; OpenAI's `reasoning_effort` ignores it. Empty: llama.cpp derives a budget from the level, and other backends decide. |
 | **Seed** | Fixes the random seed, so the same prompt gives the same reply where supported. Empty picks a new seed every time. |
 | **Stop sequences (comma separated)** | Strings that end a reply where they appear. They are sent to the backend and also enforced by Mythweaver, on top of the speaker-name stop strings in Settings. |
 | **Extra sampler params** | A JSON object of sampler keys passed to the backend verbatim, for settings this form lacks (mirostat, grammar). A key here wins over the matching field above. |
 
+> [!NOTE]
+> Background work ignores **Response tokens** and sets its own limit: memory jobs use their memory profile's **Max tokens**, compaction sizes its limit from the entry, descriptions use **Caption max tokens**, and expression ratings allow 1,024 tokens with thinking off. Descriptions and expression ratings also fit the context window: a description leaves out the oldest chat history, and an expression rating keeps the newest part of a long message.
+
 > [!TIP]
-> If a thinking model replies with nothing, its reasoning probably used up **Response tokens**. Raise **Response tokens**, or cap reasoning in **Extra request body** (llama.cpp: `thinking_budget_tokens`). The form warns you when the limit looks too low.
+> If a thinking model replies with nothing, its reasoning probably used up **Response tokens**. Raise **Response tokens**, or set **Thinking tokens** to cap the reasoning. The form warns you when the limit looks too low.
 
 ## To delete a model
 

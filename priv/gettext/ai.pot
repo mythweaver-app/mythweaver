@@ -434,11 +434,6 @@ msgstr ""
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
-msgid "How many tokens the model can read at once, prompt and reply together. Recorded for reference: prompts are not yet trimmed to fit it."
-msgstr ""
-
-#: lib/mythweaver_web/live/ai_model_live.ex
-#, elixir-autogen, elixir-format
 msgid "How often XTC acts on a token. 0 turns it off; 0.5 is a common start."
 msgstr ""
 
@@ -790,12 +785,6 @@ msgstr ""
 msgid "The model reads images itself, so chat images are sent to it inline. Off, it reads them only as text descriptions written by a caption model."
 msgstr ""
 
-#. %{request_key} is the request key, as code.
-#: lib/mythweaver_web/live/ai_model_live.ex
-#, elixir-autogen, elixir-format
-msgid "The most tokens one reply may generate, sent as %{request_key}: the backend cuts the reply off there. Lower it to keep replies short, quicker and cheaper, and to leave a model less room to ramble or write other characters' turns; raise it if replies end mid-sentence. A thinking model spends its reasoning from the same budget, so give it room. Empty lets the backend decide, which can mean thousands of tokens."
-msgstr ""
-
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "The name this model goes by in pickers and lists. It is never sent to the backend."
@@ -863,12 +852,6 @@ msgstr ""
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
 msgid "Thinking dialect (overrides the connection)"
-msgstr ""
-
-#. Warning under Supports thinking when the response token limit is low. Response tokens and Extra request body are field names.
-#: lib/mythweaver_web/live/ai_model_live.ex
-#, elixir-autogen, elixir-format
-msgid "Thinking tokens come out of Response tokens. Below %{token_floor} a thinking model can spend them all reasoning and reply with nothing. Raise Response tokens, or cap reasoning in Extra request body (llama.cpp: thinking_budget_tokens)."
 msgstr ""
 
 #: lib/mythweaver_web/live/ai_provider_live.ex
@@ -2938,4 +2921,32 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgctxt "option group: the user's own AI models in the link picker"
 msgid "My models"
+msgstr ""
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "How many tokens the model can read at once, prompt and reply together. A chat reply's oldest history is left out so its prompt and Response tokens fit; Max context in Settings can set a lower limit."
+msgstr ""
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "The most of Response tokens a thinking model may spend reasoning, so the rest is left for the reply. Sent only when Thinking is set to a level: llama.cpp gets it as its reasoning budget and OpenRouter as its reasoning limit; OpenAI's reasoning_effort ignores it. Empty: llama.cpp derives a budget from the level, and other backends decide."
+msgstr ""
+
+#. %{request_key} is the request key, as code.
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "The most tokens one reply may generate, sent as %{request_key}: the backend cuts the reply off there, and Settings decides whether a cut reply is trimmed to a full sentence. Reasoning counts toward it; Thinking tokens caps how much. Lower it to keep replies short, quicker and cheaper; raise it if replies end mid-sentence. Empty lets the backend decide, which can mean thousands of tokens. Background work sets its own limits instead: memory jobs use their memory profile's Max tokens, compaction sizes its limit from the entry, descriptions use Caption max tokens, and expression ratings allow 1,024."
+msgstr ""
+
+#. Warning under Supports thinking when the response token limit is low. Response tokens and Thinking tokens are field names.
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "Thinking tokens come out of Response tokens. Below %{token_floor} a thinking model can spend them all reasoning and reply with nothing. Raise Response tokens, or set Thinking tokens to cap the reasoning."
+msgstr ""
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: most tokens a reply may spend reasoning"
+msgid "Thinking tokens"
 msgstr ""

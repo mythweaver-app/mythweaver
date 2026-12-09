@@ -4,7 +4,8 @@ defmodule Mythweaver.AI.ThinkingDialects.OpenAI do
   templates) read it.
 
   Every level is sent verbatim, without remapping: a backend that rejects one returns its own HTTP
-  400, which surfaces through the adapter's `{:http_error, …}` path.
+  400, which surfaces through the adapter's `{:http_error, …}` path. `reasoning_effort` has no budget
+  field, so a model's `thinking_tokens` is not sent.
   """
 
   @behaviour Mythweaver.AI.Provider.ThinkingDialect

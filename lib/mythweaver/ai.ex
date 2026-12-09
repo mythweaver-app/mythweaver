@@ -79,6 +79,7 @@ defmodule Mythweaver.AI do
   alias Mythweaver.Sharing.Clone
   alias Mythweaver.Sharing.Share
   alias Mythweaver.Sharing.Visibility
+  alias Mythweaver.Tokenizer
 
   ## Ownership (`Mythweaver.Ownership`)
 
@@ -1426,14 +1427,15 @@ defmodule Mythweaver.AI do
 
   # One definition of the request contract, shared by both wire paths, so the struct cannot drift.
   #
-  # Seven optional `input` keys let a caller adjust one request without editing the model: `:sampler`,
+  # Eight optional `input` keys let a caller adjust one request without editing the model: `:sampler`,
   # `SamplerParams` field overrides merged over `model.sampler` (nil values ignored); `:thinking`, the
   # reasoning effort the request's prompt asks for, capped by the model's own level
   # (`SamplerParams.cap_thinking/2`); `:extra_body`, deep-merged after every other layer; `:stop`,
   # strings that end the reply without being sent (`Request.stop` adds the sampler's sent
   # `stop_sequences`, so both are enforced locally); `:session_id`, copied to `Request.session_id`
-  # untouched; `:tools`, the functions offered (`Request.tools`); and `:tool_choice`
-  # (`Request.tool_choice`).
+  # untouched; `:tools`, the functions offered (`Request.tools`); `:tool_choice`
+  # (`Request.tool_choice`); and `:truncation` (`nil` | `:trim` | `{:smart, soft_tokens}`), which
+  # becomes `Request.truncation`, a soft limit counted with the model's tokenizer.
   defp build_request(%Model{} = model, %ProviderModel{} = link, input) do
     sampler = model.sampler |> override_sampler(input[:sampler]) |> request_thinking(model, input[:thinking])
 
@@ -1449,9 +1451,16 @@ defmodule Mythweaver.AI do
       stop: Enum.uniq(((sampler && sampler.stop_sequences) || []) ++ (input[:stop] || [])),
       session_id: input[:session_id],
       tools: input[:tools] || [],
-      tool_choice: input[:tool_choice]
+      tool_choice: input[:tool_choice],
+      truncation: request_truncation(model, input[:truncation])
     }
   end
+
+  defp request_truncation(_model, nil), do: nil
+  defp request_truncation(_model, :trim), do: :trim
+
+  defp request_truncation(model, {:smart, soft}) when is_integer(soft) and soft > 0,
+    do: {:smart, soft, &(model |> Tokenizer.count(&1) |> elem(0))}
 
   @doc "The reasoning effort a request asking for `requested` gets on `model` (`SamplerParams.cap_thinking/2`)."
   @spec effective_thinking(Model.t(), SamplerParams.thinking() | nil) :: SamplerParams.thinking() | nil

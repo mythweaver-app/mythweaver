@@ -143,7 +143,9 @@ defmodule Mythweaver.Generation.Server do
       rounds_text: "",
       # Every round's calls (`Messages.ToolCall`), and the finished tool rounds' completions, newest first.
       tool_calls: [],
-      completions: []
+      completions: [],
+      # `{response limit sent, truncation}` (`reply_length/1`), set when the reply starts.
+      reply_length: {nil, nil}
     }
 
     {:ok, state, {:continue, :start}}
@@ -168,9 +170,10 @@ defmodule Mythweaver.Generation.Server do
   # (`caption_gate/4`), until each one settles, so its prompt carries them; nothing is written while
   # it waits. Old pending captions outside that window are not waited for.
   #
-  # Chat history is trimmed oldest-first to the context limit (`ContextLimit.for_reply/2`). A prompt
+  # Chat history is trimmed oldest-first to the context limit (`ContextLimit.for_reply/3`). A prompt
   # over the limit even without history is refused before any request: the reply ends with an error and
-  # no job is queued.
+  # no job is queued. The `generation.truncation` setting (`reply_length/1`) may raise the response
+  # limit sent, and the history is trimmed to leave that much free.
   @impl true
   def handle_continue(:start, state) do
     all = Messages.list_messages(state.chat)
@@ -198,7 +201,8 @@ defmodule Mythweaver.Generation.Server do
   end
 
   defp start_reply(state, messages, reply) do
-    context_limit = ContextLimit.for_reply(state.scope, state.model)
+    {response, _truncation} = reply_length = reply_length(state)
+    context_limit = ContextLimit.for_reply(state.scope, state.model, response: response)
     tag_graph = Mythweaver.Tags.graph(state.chat.user_id)
 
     # Its decision details are stored in the prompt snapshot: the initiator's language.
@@ -224,6 +228,7 @@ defmodule Mythweaver.Generation.Server do
     state = %{
       state
       | tools: tools,
+        reply_length: reply_length,
         tool_rounds: if(tools == [], do: 0, else: Settings.get(state.scope, "generation.tool_rounds"))
     }
 
@@ -268,6 +273,7 @@ defmodule Mythweaver.Generation.Server do
       |> Attachments.inline_attachments(state.model)
       |> StopStrings.put(state.model, StopStrings.for_reply(state.scope, state.chat, state.character))
       |> Map.put(:thinking, state.prompt.thinking)
+      |> put_reply_length(state.reply_length)
 
     input =
       if state.tools == [], do: input, else: Map.put(input, :tools, Enum.map(state.tools, &Generation.Tool.wire/1))
@@ -300,6 +306,37 @@ defmodule Mythweaver.Generation.Server do
          applied_injection_ids: for(%{status: :applied, id: id} <- built.injections, do: id),
          own_name: OwnName.pattern(state.scope, state.character)
      }}
+  end
+
+  # The response limit the request sends (nil: the model's own) and its `AI` `:truncation`. A refine
+  # never trims: its edits format must arrive whole. Finish the sentence without Response tokens has
+  # no soft limit, so it trims like Trim.
+  defp reply_length(%{mode: {:refine, _}}), do: {nil, nil}
+
+  defp reply_length(state) do
+    values = Settings.get_many(state.scope, ["generation.truncation", "generation.truncation_overshoot"])
+    soft = state.model.sampler && state.model.sampler.max_tokens
+
+    case {values["generation.truncation"], soft} do
+      {:smart, soft} when is_integer(soft) ->
+        {soft + ceil(soft * values["generation.truncation_overshoot"] / 100), {:smart, soft}}
+
+      {mode, _soft} when mode in [:smart, :trim] ->
+        {nil, :trim}
+
+      _hard ->
+        {nil, nil}
+    end
+  end
+
+  # `StopStrings.put/3` may already have set `:sampler` (text mode). Tool rounds reuse this input.
+  defp put_reply_length(input, {response, truncation}) do
+    input =
+      if response,
+        do: Map.update(input, :sampler, %{max_tokens: response}, &Map.put(&1, :max_tokens, response)),
+        else: input
+
+    if truncation, do: Map.put(input, :truncation, truncation), else: input
   end
 
   # One completion request of the reply: the first, or the next after a tool round.

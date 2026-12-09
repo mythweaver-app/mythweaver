@@ -16,6 +16,10 @@ defmodule Mythweaver.AI.SamplerParams do
   own fields; when neither the connection nor the link has a dialect, nothing is sent for it. The
   translated keys live in the `extra_body` layer, so they beat `extra`: to override a dialect key, set
   it in a model, connection, or link `extra_body`, not here.
+
+  `thinking_tokens` caps reasoning inside `max_tokens`, which stays the total for reasoning plus
+  reply. It is sent only when a thinking level is set (a dialect's `body/2` is only called with a
+  non-nil effort); OpenAI's `reasoning_effort` has no budget field, so that dialect ignores it.
   """
 
   use Ecto.Schema
@@ -58,6 +62,7 @@ defmodule Mythweaver.AI.SamplerParams do
     :sampler_order,
     :logit_bias,
     :thinking,
+    :thinking_tokens,
     :extra
   ]
 
@@ -105,6 +110,7 @@ defmodule Mythweaver.AI.SamplerParams do
     field :sampler_order, {:array, Ecto.Enum}, values: @default_sampler_order, default: []
     field :logit_bias, :map, default: %{}
     field :thinking, Ecto.Enum, values: @thinking_levels
+    field :thinking_tokens, :integer
     field :extra, :map, default: %{}
   end
 
@@ -132,6 +138,7 @@ defmodule Mythweaver.AI.SamplerParams do
     )
     |> validate_number(:repetition_penalty_range, greater_than_or_equal_to: 0)
     |> validate_number(:max_tokens, greater_than: 0)
+    |> validate_number(:thinking_tokens, greater_than: 0)
     |> validate_number(:top_n_sigma, greater_than_or_equal_to: 0.0)
     |> validate_number(:dry_multiplier, greater_than_or_equal_to: 0.0)
     |> validate_number(:dry_base, greater_than_or_equal_to: 1.0)
@@ -154,6 +161,7 @@ defmodule Mythweaver.AI.SamplerParams do
     end)
     |> validate_change(:logit_bias, &validate_logit_bias/2)
     |> validate_dynatemp()
+    |> validate_thinking_tokens()
     |> ScalarMap.validate(:extra)
   end
 
@@ -199,6 +207,22 @@ defmodule Mythweaver.AI.SamplerParams do
     end
   end
 
+  defp validate_thinking_tokens(changeset) do
+    max = get_field(changeset, :max_tokens)
+    thinking = get_field(changeset, :thinking_tokens)
+
+    if is_integer(max) and is_integer(thinking) and thinking >= max,
+      do: add_error(changeset, :thinking_tokens, dgettext_noop("errors", "must be less than the response tokens")),
+      else: changeset
+  end
+
+  @doc "The reasoning cap a request sends: `thinking_tokens`, kept below `max_tokens` (floor 1); nil without one."
+  @spec thinking_budget(%__MODULE__{}) :: pos_integer() | nil
+  def thinking_budget(%__MODULE__{thinking_tokens: n, max_tokens: max}) when is_integer(n) and is_integer(max),
+    do: max(min(n, max - 1), 1)
+
+  def thinking_budget(%__MODULE__{thinking_tokens: n}), do: n
+
   @doc "llama.cpp's built-in sampler order (`common/common.h`); the starting point for a custom order."
   def default_sampler_order, do: @default_sampler_order
 
@@ -237,13 +261,14 @@ defmodule Mythweaver.AI.SamplerParams do
   @doc """
   The set typed fields as an atom-keyed map, for a sampler dialect to name on the wire.
 
-  `extra` and `thinking` are excluded (the adapter and the thinking dialect handle them), and unset
-  values (`nil`, `[]`, `%{}`) are absent. A zero or `false` is a real instruction and is kept.
+  `extra`, `thinking` and `thinking_tokens` are excluded (the adapter and the thinking dialect handle
+  them), and unset values (`nil`, `[]`, `%{}`) are absent. A zero or `false` is a real instruction
+  and is kept.
   """
   def set_values(%__MODULE__{} = params) do
     params
     |> Map.from_struct()
-    |> Map.drop([:extra, :thinking])
+    |> Map.drop([:extra, :thinking, :thinking_tokens])
     |> Map.reject(fn {_field, value} -> value in [nil, [], %{}] end)
   end
 end

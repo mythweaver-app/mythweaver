@@ -652,11 +652,12 @@ defmodule MythweaverWeb.AIModelLive do
     )
   end
 
-  # Keys on `sampler.max_tokens`, the wire limit. An unset limit (server default) never warns.
+  # Keys on `sampler.max_tokens`, the wire limit. An unset limit (server default) never warns, nor
+  # does a set Thinking tokens, which caps the reasoning.
   defp thinking_budget_warning?(changeset) do
     Ecto.Changeset.get_field(changeset, :supports_thinking) == true and
       match?(
-        %SamplerParams{max_tokens: n} when is_integer(n) and n < @thinking_token_floor,
+        %SamplerParams{max_tokens: n, thinking_tokens: nil} when is_integer(n) and n < @thinking_token_floor,
         Ecto.Changeset.get_field(changeset, :sampler)
       )
   end
@@ -1014,13 +1015,20 @@ defmodule MythweaverWeb.AIModelLive do
 
   defp thinking_warning do
     gettext_comment(
-      "Warning under Supports thinking when the response token limit is low. Response tokens and Extra request body are field names."
+      "Warning under Supports thinking when the response token limit is low. Response tokens and Thinking tokens are field names."
     )
 
     dgettext(
       "ai",
-      "Thinking tokens come out of Response tokens. Below %{token_floor} a thinking model can spend them all reasoning and reply with nothing. Raise Response tokens, or cap reasoning in Extra request body (llama.cpp: thinking_budget_tokens).",
+      "Thinking tokens come out of Response tokens. Below %{token_floor} a thinking model can spend them all reasoning and reply with nothing. Raise Response tokens, or set Thinking tokens to cap the reasoning.",
       token_floor: Format.number(@thinking_token_floor)
+    )
+  end
+
+  defp thinking_tokens_hint do
+    dgettext(
+      "ai",
+      "The most of Response tokens a thinking model may spend reasoning, so the rest is left for the reply. Sent only when Thinking is set to a level: llama.cpp gets it as its reasoning budget and OpenRouter as its reasoning limit; OpenAI's reasoning_effort ignores it. Empty: llama.cpp derives a budget from the level, and other backends decide."
     )
   end
 
@@ -1077,7 +1085,7 @@ defmodule MythweaverWeb.AIModelLive do
     rich(
       dgettext(
         "ai",
-        "The most tokens one reply may generate, sent as %{request_key}: the backend cuts the reply off there. Lower it to keep replies short, quicker and cheaper, and to leave a model less room to ramble or write other characters' turns; raise it if replies end mid-sentence. A thinking model spends its reasoning from the same budget, so give it room. Empty lets the backend decide, which can mean thousands of tokens.",
+        "The most tokens one reply may generate, sent as %{request_key}: the backend cuts the reply off there, and Settings decides whether a cut reply is trimmed to a full sentence. Reasoning counts toward it; Thinking tokens caps how much. Lower it to keep replies short, quicker and cheaper; raise it if replies end mid-sentence. Empty lets the backend decide, which can mean thousands of tokens. Background work sets its own limits instead: memory jobs use their memory profile's Max tokens, compaction sizes its limit from the entry, descriptions use Caption max tokens, and expression ratings allow 1,024.",
         request_key: code("max_tokens")
       )
     )
@@ -1553,7 +1561,7 @@ defmodule MythweaverWeb.AIModelLive do
                   <:hint>
                     {dgettext(
                       "ai",
-                      "How many tokens the model can read at once, prompt and reply together. Recorded for reference: prompts are not yet trimmed to fit it."
+                      "How many tokens the model can read at once, prompt and reply together. A chat reply's oldest history is left out so its prompt and Response tokens fit; Max context in Settings can set a lower limit."
                     )}
                   </:hint>
                 </.input>
@@ -2711,6 +2719,25 @@ defmodule MythweaverWeb.AIModelLive do
                         >
                           <:hint>
                             {thinking_hint()}
+                          </:hint>
+                        </.input>
+                      </:field>
+                      <:field>
+                        <.input
+                          field={sampler[:thinking_tokens]}
+                          type="number"
+                          min="1"
+                          label={
+                            dpgettext(
+                              "ai",
+                              "field label: most tokens a reply may spend reasoning",
+                              "Thinking tokens"
+                            )
+                          }
+                          id="ai-model-form-sampler-thinking_tokens"
+                        >
+                          <:hint>
+                            {thinking_tokens_hint()}
                           </:hint>
                         </.input>
                       </:field>

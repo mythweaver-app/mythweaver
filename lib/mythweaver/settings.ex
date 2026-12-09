@@ -126,7 +126,7 @@ defmodule Mythweaver.Settings do
                  dpgettext_noop(
                    "settings",
                    "setting description: generation.max_context",
-                   "Most tokens a reply's prompt may use, its response tokens included; the oldest chat history is left out to fit. The smaller of this and the model's context window applies. 0 uses the model's context window alone; a model with neither is never trimmed. A model with no response tokens set keeps 1024 free for the reply."
+                   "Most tokens a reply's prompt may use, its response tokens included; the oldest chat history is left out to fit. The smaller of this and the model's context window applies. 0 uses the model's context window alone; a model with neither is never trimmed. A model with no response tokens set keeps 1024 free for the reply. With Finish the sentence, the overshoot is kept free too."
                  ),
                type: :integer,
                default: 0,
@@ -144,6 +144,51 @@ defmodule Mythweaver.Settings do
                  ),
                type: :integer,
                default: 10,
+               min: 1,
+               max: 100,
+               levels: [:site, :user]
+             }}
+          ]
+        },
+        %{
+          id: "reply_length",
+          label: dpgettext_noop("settings", "settings section heading: models.reply_length", "Reply length"),
+          settings: [
+            {"generation.truncation",
+             %{
+               label: dpgettext_noop("settings", "setting name: generation.truncation", "When a reply runs long"),
+               description:
+                 dpgettext_noop(
+                   "settings",
+                   "setting description: generation.truncation",
+                   "What happens when a chat reply reaches its model's Response tokens. Cut off keeps the reply as the backend ended it, even mid-sentence. Trim drops the unfinished sentence at the end. Finish the sentence treats Response tokens as a soft limit: past it, the reply ends at its next sentence end, running at most Overshoot further; a reply that still runs out is trimmed. Reasoning counts toward the limit. Only chat replies follow this: refines, memory jobs, descriptions, expression ratings and Chat with Mythweaver always stop at their own limit."
+                 ),
+               type: :select,
+               default: :hard,
+               options: [
+                 {:hard, dpgettext_noop("settings", "setting option: generation.truncation", "Cut off")},
+                 {:trim,
+                  dpgettext_noop("settings", "setting option: generation.truncation", "Trim to the last sentence")},
+                 {:smart, dpgettext_noop("settings", "setting option: generation.truncation", "Finish the sentence")}
+               ],
+               levels: [:site, :user]
+             }},
+            {"generation.truncation_overshoot",
+             %{
+               label:
+                 dpgettext_noop(
+                   "settings",
+                   "setting name: generation.truncation_overshoot",
+                   "Overshoot (% of response tokens)"
+                 ),
+               description:
+                 dpgettext_noop(
+                   "settings",
+                   "setting description: generation.truncation_overshoot",
+                   "With Finish the sentence, how far past Response tokens a reply may run to reach a sentence end, as a percentage of Response tokens. The prompt keeps that much more room free in the context."
+                 ),
+               type: :integer,
+               default: 25,
                min: 1,
                max: 100,
                levels: [:site, :user]

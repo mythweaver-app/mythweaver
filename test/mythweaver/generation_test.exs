@@ -2096,6 +2096,45 @@ defmodule Mythweaver.GenerationTest do
     end
   end
 
+  describe "reply length" do
+    setup %{scope: scope} do
+      {:ok, _} = AI.update_model(scope, linked_model!(scope), %{sampler: %{max_tokens: 100}})
+      global_prompt!(scope)
+      test = self()
+
+      Req.Test.stub(Mythweaver.AI, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        send(test, {:body, Jason.decode!(raw)})
+        conn = Plug.Conn.send_chunked(conn, 200)
+
+        Enum.reduce(@chat_frames, conn, fn frame, conn ->
+          {:ok, conn} = Plug.Conn.chunk(conn, frame)
+          conn
+        end)
+      end)
+
+      :ok
+    end
+
+    defp sent_max_tokens(scope, chat, bot) do
+      generate_and_finish(scope, chat, bot)
+      assert_receive {:body, body}
+      body["max_tokens"]
+    end
+
+    test "Cut off sends the model's response tokens", %{scope: scope, chat: chat, bot: bot} do
+      assert sent_max_tokens(scope, chat, bot) == 100
+    end
+
+    test "Finish the sentence sends response tokens plus the overshoot", %{scope: scope, chat: chat, bot: bot} do
+      :ok = Mythweaver.Settings.put(scope, :user, "generation.truncation", :smart)
+      assert sent_max_tokens(scope, chat, bot) == 125
+
+      :ok = Mythweaver.Settings.put(scope, :user, "generation.truncation_overshoot", 50)
+      assert sent_max_tokens(scope, chat, bot) == 150
+    end
+  end
+
   describe "tool calling" do
     setup %{scope: scope, chat: chat} do
       {:ok, model} = AI.update_model(scope, linked_model!(scope), %{supports_tools: true})

@@ -794,6 +794,40 @@ defmodule Mythweaver.AI.Adapters.OpenAICompatibleTest do
       assert completion.text == "pong"
     end
 
+    test "a soft limit ends the reply at the first sentence end past it", %{scope: scope} do
+      stub_chunks([
+        ~s(data: {"choices":[{"index":0,"delta":{"content":"One two. "}}]}\n\n),
+        ~s(data: {"choices":[{"index":0,"delta":{"content":"Three four five six. Seven"}}]}\n\n),
+        ~s(data: {"choices":[{"index":0,"delta":{"content":" eight."}}]}\n\n),
+        ~s(data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n),
+        "data: [DONE]\n\n"
+      ])
+
+      request = %{chat_request() | truncation: {:smart, 5, &length(String.split(&1))}}
+
+      assert {:ok, completion} = OpenAICompatible.stream(provider!(scope), request, event_collector())
+      assert completion.text == "One two. Three four five six."
+      assert completion.finish_reason == "stop"
+
+      deltas = for %StreamEvent.Delta{text: text} <- collected_events(), do: text
+      refute Enum.any?(deltas, &String.contains?(&1, "Seven"))
+    end
+
+    test "trim cuts a length-stopped reply back to its last sentence end", %{scope: scope} do
+      frames = [
+        ~s(data: {"choices":[{"index":0,"delta":{"content":"One. Two"}}]}\n\n),
+        ~s(data: {"choices":[{"index":0,"delta":{},"finish_reason":"length"}]}\n\n),
+        "data: [DONE]\n\n"
+      ]
+
+      stub_chunks(frames)
+      request = %{chat_request() | truncation: :trim}
+      assert {:ok, %{text: "One."}} = OpenAICompatible.stream(provider!(scope), request, event_collector())
+
+      stub_chunks(frames)
+      assert {:ok, %{text: "One. Two"}} = OpenAICompatible.stream(provider!(scope), chat_request(), event_collector())
+    end
+
     test "sends the streaming keys, and extra_body cannot switch streaming off", %{scope: scope} do
       test_pid = self()
 

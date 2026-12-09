@@ -21,7 +21,9 @@ defmodule Mythweaver.Attachments.Workers.Caption do
   has no chat, the `images.avatar_caption_prompt` setting's. With no prompt it is the built-in
   instruction alone. Audio, video and documents always get their kind's built-in instruction
   (`AI.Model.default_description_prompt/1`). The model's own sampler applies, capped at its
-  `caption_max_tokens`.
+  `caption_max_tokens`. A chat image's prompt keeps the newest chat history that fits the model's
+  context limit with that cap and the image's estimated tokens kept free (`ContextLimit.for_reply/3`);
+  a prompt that overflows even so is sent as is, and the provider's error explains.
   """
 
   @behaviour Mythweaver.Jobs.Worker
@@ -41,6 +43,7 @@ defmodule Mythweaver.Attachments.Workers.Caption do
   alias Mythweaver.Lore.Activation
   alias Mythweaver.Prompts
   alias Mythweaver.Prompts.Builder
+  alias Mythweaver.Prompts.ContextLimit
   alias Mythweaver.Prompts.Prompt
   alias Mythweaver.Repo
   alias Mythweaver.Settings
@@ -106,10 +109,10 @@ defmodule Mythweaver.Attachments.Workers.Caption do
     do: {%{messages: [%Request.Message{role: :user, content: Model.default_description_prompt(kind)}]}, nil}
 
   # `:protected` carries the build's scrub pairs to `Mythweaver.Jobs.Runner` (`Jobs.Worker`).
-  defp text_input(scope, spend, params, model, _image) do
+  defp text_input(scope, spend, params, model, image) do
     with id when is_binary(id) <- prompt_id(spend, params, model),
          %Prompt{purpose: :caption} = prompt <- Prompts.get_prompt(spend, id) do
-      context = context(scope, params, model)
+      context = context(scope, params, model, image)
       built = Builder.build(prompt, context)
 
       case Builder.render_segments(built.segments, model, context) do
@@ -136,15 +139,25 @@ defmodule Mythweaver.Attachments.Workers.Caption do
 
   # Template writes are never committed, and lore resolves read-only: describing an image changes
   # nothing about the chat.
-  defp context(scope, %{"chat_id" => chat_id} = params, model) when is_binary(chat_id) do
+  defp context(scope, %{"chat_id" => chat_id} = params, model, image) when is_binary(chat_id) do
     case Chats.get_chat(chat_id) do
-      %Chat{} = chat -> Builder.context(scope, chat, model: model, character: character(scope, params))
-      nil -> context(scope, Map.delete(params, "chat_id"), model)
+      %Chat{} = chat ->
+        # The image is attached after the build, so its estimated cost joins the reply's reserve.
+        context_limit =
+          ContextLimit.for_reply(scope, model,
+            response: model.caption_max_tokens,
+            fixed: Attachments.image_tokens(image, model.image_detail)
+          )
+
+        Builder.context(scope, chat, model: model, character: character(scope, params), context_limit: context_limit)
+
+      nil ->
+        context(scope, Map.delete(params, "chat_id"), model, image)
     end
   end
 
   # No chat (an avatar): the prompt still renders, with no history, lore or injections.
-  defp context(scope, params, model) do
+  defp context(scope, params, model, _image) do
     Builder.context(scope, %Chat{participants: [], player_character: nil},
       model: model,
       character: character(scope, params),

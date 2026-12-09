@@ -317,12 +317,6 @@ msgstr "Mit jeder Anfrage ein JSON-Schema senden, für Backends, die response_fo
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format
-msgctxt "setting description: generation.max_context"
-msgid "Most tokens a reply's prompt may use, its response tokens included; the oldest chat history is left out to fit. The smaller of this and the model's context window applies. 0 uses the model's context window alone; a model with neither is never trimmed. A model with no response tokens set keeps 1024 free for the reply."
-msgstr "Höchstzahl an Tokens, die der Prompt einer Antwort einschließlich der Antwort-Tokens nutzen darf; der älteste Chatverlauf wird weggelassen, damit er passt. Es gilt der kleinere Wert von diesem und dem Kontextfenster des Modells. 0 verwendet nur das Kontextfenster des Modells; ein Modell ohne beides wird nie gekürzt. Ein Modell ohne festgelegte Antwort-Tokens hält 1024 für die Antwort frei."
-
-#: lib/mythweaver/settings.ex
-#, elixir-autogen, elixir-format
 msgctxt "setting description: generation.names_as_stop_strings"
 msgid "End a reply where it starts another participant's line: a line beginning with their name and a colon, such as \"Bob:\". Text-completion models are also sent the names as stop strings."
 msgstr "Eine Antwort dort beenden, wo sie die Zeile eines anderen Teilnehmers beginnt: eine Zeile, die mit dessen Namen und einem Doppelpunkt anfängt, etwa \"Bob:\". Textvervollständigungsmodelle erhalten die Namen außerdem als Stoppzeichenfolgen."
@@ -1908,3 +1902,57 @@ msgstr "Nachrichtentext"
 msgctxt "setting description: appearance.smart_justification"
 msgid "Justifies chat message text to both edges. Line breaks are chosen for each whole paragraph and words are hyphenated in the app's language, so the spacing stays even. When off, message text has a ragged right edge."
 msgstr "Setzt Chatnachrichten im Blocksatz bis an beide Ränder. Die Zeilenumbrüche werden für jeden Absatz als Ganzes gewählt und Wörter in der Sprache der App getrennt, damit die Abstände gleichmäßig bleiben. Ausgeschaltet hat der Nachrichtentext einen Flatterrand rechts."
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "setting description: generation.max_context"
+msgid "Most tokens a reply's prompt may use, its response tokens included; the oldest chat history is left out to fit. The smaller of this and the model's context window applies. 0 uses the model's context window alone; a model with neither is never trimmed. A model with no response tokens set keeps 1024 free for the reply. With Finish the sentence, the overshoot is kept free too."
+msgstr "Die meisten Tokens, die der Prompt einer Antwort verwenden darf, Antwort-Tokens eingeschlossen; der älteste Chatverlauf wird weggelassen, damit er hineinpasst. Es gilt der kleinere Wert von diesem und dem Kontextfenster des Modells. 0 verwendet nur das Kontextfenster des Modells; ein Modell ohne beides wird nie gekürzt. Ein Modell ohne festgelegte Antwort-Tokens hält 1024 für die Antwort frei. Mit Satz zu Ende schreiben wird auch der Überhang freigehalten."
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "setting description: generation.truncation"
+msgid "What happens when a chat reply reaches its model's Response tokens. Cut off keeps the reply as the backend ended it, even mid-sentence. Trim drops the unfinished sentence at the end. Finish the sentence treats Response tokens as a soft limit: past it, the reply ends at its next sentence end, running at most Overshoot further; a reply that still runs out is trimmed. Reasoning counts toward the limit. Only chat replies follow this: refines, memory jobs, descriptions, expression ratings and Chat with Mythweaver always stop at their own limit."
+msgstr "Was passiert, wenn eine Chat-Antwort die Antwort-Tokens ihres Modells erreicht. Abschneiden behält die Antwort so, wie das Backend sie beendet hat, auch mitten im Satz. Kürzen entfernt den unvollendeten Satz am Ende. Satz zu Ende schreiben behandelt die Antwort-Tokens als weiche Grenze: Danach endet die Antwort am nächsten Satzende und läuft höchstens um den Überhang weiter; eine Antwort, der trotzdem die Tokens ausgehen, wird gekürzt. Das Nachdenken zählt zur Grenze. Nur Chat-Antworten richten sich danach: Überarbeitungen, Memory-Jobs, Beschreibungen, Ausdrucksbewertungen und Mit Mythweaver chatten stoppen immer an ihrer eigenen Grenze."
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "setting description: generation.truncation_overshoot"
+msgid "With Finish the sentence, how far past Response tokens a reply may run to reach a sentence end, as a percentage of Response tokens. The prompt keeps that much more room free in the context."
+msgstr "Mit Satz zu Ende schreiben: wie weit eine Antwort über die Antwort-Tokens hinauslaufen darf, um ein Satzende zu erreichen, in Prozent der Antwort-Tokens. Der Prompt hält entsprechend mehr Platz im Kontext frei."
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "setting name: generation.truncation"
+msgid "When a reply runs long"
+msgstr "Wenn eine Antwort zu lang wird"
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "setting name: generation.truncation_overshoot"
+msgid "Overshoot (% of response tokens)"
+msgstr "Überhang (% der Antwort-Tokens)"
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "setting option: generation.truncation"
+msgid "Cut off"
+msgstr "Abschneiden"
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "setting option: generation.truncation"
+msgid "Finish the sentence"
+msgstr "Satz zu Ende schreiben"
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "setting option: generation.truncation"
+msgid "Trim to the last sentence"
+msgstr "Auf den letzten Satz kürzen"
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings section heading: models.reply_length"
+msgid "Reply length"
+msgstr "Antwortlänge"
