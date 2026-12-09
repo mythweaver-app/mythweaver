@@ -22,7 +22,12 @@ defmodule MythweaverWeb.CommandPalette.Suggestions do
   alias Mythweaver.Tags.Tag
   alias Mythweaver.Variables
 
-  @type candidate :: %{value: String.t(), label: String.t(), detail: String.t() | nil}
+  @type candidate :: %{
+          required(:value) => String.t(),
+          required(:label) => String.t(),
+          required(:detail) => String.t() | nil,
+          optional(:muted?) => boolean()
+        }
 
   @message_limit 200
 
@@ -37,9 +42,9 @@ defmodule MythweaverWeb.CommandPalette.Suggestions do
   # Every participant, the player included (as the rail's reply buttons, `mw.generation.generate`
   # and `Mythweaver.Scripts.Command.cast_args/4` accept); `:bot` leaves the player out. Unmuted
   # first, each group in the participants panel's order; `panel_order?` (toggle mute) keeps muted
-  # ones in place.
+  # ones in place and carries `muted?` for the palette's mute icon instead of the "Muted" badge.
   def candidates(%Scope{}, %{type: :bot, panel_order?: true}, chat),
-    do: Enum.map(Chat.bots(chat), &participant(&1, chat))
+    do: Enum.map(Chat.bots(chat), &mute_candidate(&1, chat))
 
   def candidates(%Scope{}, %{type: :participant}, chat),
     do: chat.participants |> unmuted_first() |> Enum.map(&participant(&1, chat))
@@ -136,6 +141,8 @@ defmodule MythweaverWeb.CommandPalette.Suggestions do
 
     item(p.character_id, p.character.name, detail)
   end
+
+  defp mute_candidate(p, chat), do: p |> participant(chat) |> Map.merge(%{detail: nil, muted?: p.muted})
 
   defp tag_owner(%Tag{user_id: nil}),
     do: dpgettext("commands", "badge: palette suggestion detail, a site-wide tag", "Site")

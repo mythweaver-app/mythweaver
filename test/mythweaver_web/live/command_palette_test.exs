@@ -129,6 +129,117 @@ defmodule MythweaverWeb.CommandPaletteTest do
     assert_order.([c, b, a])
   end
 
+  describe "multiple picks" do
+    setup %{scope: scope, user: user} do
+      [player, a, b] = for name <- ~w(Player A B), do: character!(scope, name)
+
+      {:ok, chat} =
+        Chats.create_chat(Scope.for_user(user), %{
+          name: "chat-#{System.unique_integer([:positive])}",
+          participants: for(ch <- [player, a, b], do: %{character_id: ch.id}),
+          player_character_id: player.id
+        })
+
+      %{chat: Chats.get_chat!(chat.id), a: a, b: b}
+    end
+
+    defp muted?(chat, character),
+      do: Enum.find(Chats.get_chat!(chat.id).participants, &(&1.character_id == character.id)).muted
+
+    defp open_toggle_mute(view) do
+      open(view)
+      query(view, "toggle mute")
+      view |> element("[data-command-id='chat.toggle_mute']") |> render_click()
+    end
+
+    test "toggle mute flips each marked participant; a click unmarks once marking",
+         %{scope: scope, conn: conn, chat: chat, a: a, b: b} do
+      by_char = Map.new(chat.participants, &{&1.character_id, &1})
+      {:ok, _} = Chats.update_participant(scope, by_char[b.id], %{muted: true})
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+
+      open_toggle_mute(view)
+      assert has_element?(view, "#command-palette-suggestion-0", a.name)
+      assert has_element?(view, "#command-palette-suggestion-0 .command-palette-pick-mute")
+      key(view, " ")
+      assert has_element?(view, "#command-palette-suggestion-0[data-picked]")
+      assert has_element?(view, "#command-palette-dialog")
+
+      key(view, "ArrowDown")
+      key(view, " ")
+      assert has_element?(view, "#command-palette-suggestion-1[data-picked]")
+
+      view |> element("#command-palette-suggestion-0") |> render_click()
+      refute has_element?(view, "#command-palette-suggestion-0[data-picked]")
+      assert has_element?(view, "#command-palette-dialog")
+      key(view, " ")
+
+      key(view, "Enter")
+      refute has_element?(view, "#command-palette-dialog")
+      assert muted?(chat, a)
+      refute muted?(chat, b)
+    end
+
+    test "Enter with nothing marked toggles the highlighted participant", %{conn: conn, chat: chat, a: a, b: b} do
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+
+      open_toggle_mute(view)
+      key(view, "Enter")
+      refute has_element?(view, "#command-palette-dialog")
+      assert muted?(chat, a)
+      refute muted?(chat, b)
+    end
+
+    test "generate reply queues marked speakers in mark order and numbers them",
+         %{scope: scope, conn: conn, chat: chat, a: a, b: b} = context do
+      Req.Test.set_req_test_to_shared(context)
+      {:ok, model} = AI.create_model(scope, %{name: "Gemma", api_model_id: "gemma-4"})
+
+      {:ok, provider} =
+        AI.create_provider(scope, %{name: "Local", adapter: :openai_compatible, base_url: "http://x/v1"})
+
+      {:ok, _} = AI.link_model(scope, provider, model)
+      {:ok, prompt} = Prompts.create_prompt(scope, %{name: "Default"})
+      {:ok, block} = Prompts.create_block(scope, %{name: "Sys", content: "Be brief."})
+      {:ok, _} = Prompts.add_block(scope, prompt, block)
+      {:ok, _} = Prompts.bind_prompt(scope, prompt, :global)
+
+      Req.Test.stub(Mythweaver.AI, fn conn ->
+        frame = Jason.encode!(%{"choices" => [%{"index" => 0, "delta" => %{"content" => "pong"}}]})
+        conn = Plug.Conn.send_chunked(conn, 200)
+
+        Enum.reduce(["data: #{frame}\n\n", "data: [DONE]\n\n"], conn, fn chunk, conn ->
+          {:ok, conn} = Plug.Conn.chunk(conn, chunk)
+          conn
+        end)
+      end)
+
+      :ok = Messages.subscribe(chat)
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+
+      open(view)
+      query(view, "generate reply")
+      key(view, "Enter")
+      assert has_element?(view, "#command-palette-suggestion-1", a.name)
+      assert has_element?(view, "#command-palette-suggestion-2", b.name)
+
+      key(view, "ArrowDown")
+      key(view, "ArrowDown")
+      key(view, " ")
+      key(view, "ArrowUp")
+      key(view, " ")
+      assert has_element?(view, "#command-palette-suggestion-2 .command-palette-pick-order", "1")
+      assert has_element?(view, "#command-palette-suggestion-1 .command-palette-pick-order", "2")
+
+      key(view, "Enter")
+      assert_receive {:generation_finished, _id}, 2_000
+      assert_receive {:generation_finished, _id}, 2_000
+
+      {messages, _more?} = Messages.list_messages_page(scope, chat, limit: 10)
+      assert messages |> Enum.sort_by(& &1.position) |> Enum.map(& &1.author_character_id) == [b.id, a.id]
+    end
+  end
+
   test "recent commands come first, marked", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/characters/new")
 

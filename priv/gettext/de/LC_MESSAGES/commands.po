@@ -1071,3 +1071,16 @@ msgid "%{swipe_count} swipe"
 msgid_plural "%{swipe_count} swipes"
 msgstr[0] "%{swipe_count} Variante"
 msgstr[1] "%{swipe_count} Varianten"
+
+#: lib/mythweaver_web/components/command_palette.ex
+#, elixir-autogen, elixir-format
+msgctxt "keyboard key: space"
+msgid "space"
+msgstr "Leertaste"
+
+#. %{space_key} is the Space key's name in a <kbd> chip.
+#: lib/mythweaver_web/components/command_palette.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: palette footer, the key that marks a suggestion without running"
+msgid "Select %{space_key}"
+msgstr "Auswählen %{space_key}"

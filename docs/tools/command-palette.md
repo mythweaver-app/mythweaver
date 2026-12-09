@@ -14,9 +14,19 @@ The command palette lets you reach any screen and run most chat actions from the
 4. If the command needs parameters, the palette asks for each one in turn. Suggestions appear under the focused field; use **↑**/**↓** to pick one and **Tab** to move to the next field. Optional parameters are labeled *(optional)*. Press **Enter** to run the command.
 5. Press **Esc** to go back from the parameters to the command list, or to close the palette.
 
-The footer shows the keys: **Run enter**, **Back esc** and **Next tab**.
+The footer shows the keys: **Run enter**, **Back esc** and **Next tab**, plus **Select space** on a parameter that takes several characters.
 
 The palette remembers your last 20 commands in this browser and lists them first.
+
+### To pick several characters
+
+`chat: generate reply` and `chat: toggle mute` can act on several characters at once.
+
+1. Highlight a character with **↑**/**↓** and press **Space** to mark it. Press **Space** again to unmark it. Marking clears any filter text you typed, so the whole list is back for the next mark.
+2. Once something is marked, clicking a row marks or unmarks it instead of running the command.
+3. Press **Enter** to run the command on every marked character. With nothing marked, **Enter** runs it on the highlighted one.
+
+For `chat: generate reply`, each marked row shows its place in the order you marked it, and the replies are queued in that order. For `chat: toggle mute`, each row shows the speaker icon the character will have after you press **Enter**; nothing changes until then.
 
 ### Parameter types
 
@@ -75,7 +85,7 @@ These appear only while a role-play chat is open (not in a conversation with Myt
 |---|---|
 | `chat: new` | Start a new chat. |
 | `chat: settings`, `chat: memory`, `chat: variables`, `chat: injections`, `chat: turn queue` | Open that panel of the current chat. |
-| `chat: generate reply` | Ask a character to reply; **Speaker** picks which one. |
+| `chat: generate reply` | Ask a character to reply; **Speaker** picks which one. Mark several to queue their replies in the order you marked them. |
 | `chat: regenerate last reply`, `chat: continue last reply` | Regenerate or continue the last reply. |
 | `chat: rewrite last reply with the composer text` | Refine the last reply using what you typed in the composer as the instruction. |
 | `chat: stop generation` | Stop the reply in progress. |
@@ -86,7 +96,7 @@ These appear only while a role-play chat is open (not in a conversation with Myt
 | `chat: delete message`, `chat: toggle message visibility` | Delete a message, or hide it from the AI (or show it again). |
 | `chat: play as` | Choose which **Character** you play. |
 | `chat: add participants` | Add characters to the chat. |
-| `chat: toggle mute`, `chat: toggle mute shown characters` | Mute or unmute a **Participant**, or every character currently shown. |
+| `chat: toggle mute`, `chat: toggle mute shown characters` | Mute or unmute a **Participant** (mark several to flip each one: muted ones are unmuted and the rest muted), or every character currently shown. |
 | `chat: toggle muted participants`, `chat: show muted participants`, `chat: hide muted participants` | Show or hide muted participants in the participant list. |
 | `chat: set expression of last message`, `chat: classify last message's expression again` | Set the last message's expression by hand, or run the classifier again. |
 | `chat: change outfit` | Switch a **Character**'s outfit. |

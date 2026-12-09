@@ -240,12 +240,16 @@ defmodule MythweaverWeb.CommandPalette.Commands do
         "chat.generate",
         dpgettext("commands", "command palette entry (area: action)", "chat: generate reply"),
         [
-          ref(
-            :participant,
-            dpgettext("commands", "field label: parameter of the palette command chat: generate reply", "Speaker")
+          Map.put(
+            ref(
+              :participant,
+              dpgettext("commands", "field label: parameter of the palette command chat: generate reply", "Speaker")
+            ),
+            :multiple,
+            :order
           )
         ],
-        fn %{"item" => v}, _chat -> {:chat_event, "generate_reply", %{"character_id" => v}} end
+        fn %{"item" => ids}, _chat -> {:chat_event, "generate_reply", %{"character_ids" => ids}} end
       ),
       chat_command(
         "chat.regenerate",
@@ -405,19 +409,18 @@ defmodule MythweaverWeb.CommandPalette.Commands do
         "chat.toggle_mute",
         dpgettext("commands", "command palette entry (area: action)", "chat: toggle mute"),
         [
-          Map.put(
+          Map.merge(
             ref(
               :bot,
               dpgettext("commands", "field label: parameter of the palette command chat: toggle mute", "Participant")
             ),
-            :panel_order?,
-            true
+            %{panel_order?: true, multiple: :mute}
           )
         ],
-        fn %{"item" => v}, chat ->
-          case Enum.find(chat.participants, &(&1.character_id == v)) do
-            nil -> not_participant()
-            participant -> {:chat_event, "toggle_mute", %{"id" => participant.id}}
+        fn %{"item" => ids}, chat ->
+          case for(id <- ids, p = Enum.find(chat.participants, &(&1.character_id == id)), p != nil, do: p.id) do
+            [] -> not_participant()
+            participant_ids -> {:chat_event, "toggle_mute", %{"ids" => participant_ids}}
           end
         end
       ),

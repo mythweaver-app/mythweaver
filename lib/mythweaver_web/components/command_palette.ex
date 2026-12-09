@@ -143,10 +143,16 @@ defmodule MythweaverWeb.CommandPalette do
 
   def handle_event("args", _params, socket), do: {:noreply, socket}
 
+  # Once a multiple field holds marks, a click marks too instead of running.
   def handle_event("pick", %{"index" => index}, socket) do
     case index(index, length(socket.assigns.suggestions)) do
-      nil -> {:noreply, socket}
-      i -> {:noreply, socket |> assign(suggestion: i) |> accept() |> advance()}
+      nil ->
+        {:noreply, socket}
+
+      i ->
+        if picking?(socket),
+          do: {:noreply, toggle_pick(socket, i)},
+          else: {:noreply, socket |> assign(suggestion: i) |> accept() |> advance()}
     end
   end
 
@@ -177,7 +183,7 @@ defmodule MythweaverWeb.CommandPalette do
   defp key(:args, "Tab", true, socket), do: focus(socket, max(socket.assigns.focused - 1, 0))
 
   defp key(:args, "Enter", _shift, socket) do
-    socket = if acceptable?(socket), do: accept(socket), else: socket
+    socket = if acceptable?(socket) and not picking?(socket), do: accept(socket), else: socket
     advance(socket)
   end
 
@@ -187,6 +193,8 @@ defmodule MythweaverWeb.CommandPalette do
     |> assign(mode: :list, command: nil, fields: [], focused: 0, candidates: %{}, suggestions: [], suggestion: 0)
     |> push_event("command_palette:focus", %{id: "command-palette-input"})
   end
+
+  defp key(:args, " ", _shift, socket), do: toggle_pick(socket, socket.assigns.suggestion)
 
   defp key(_mode, _key, _shift, socket), do: socket
 
@@ -202,6 +210,40 @@ defmodule MythweaverWeb.CommandPalette do
   end
 
   defp index(_value, _count), do: nil
+
+  # Marks or unmarks suggestion `i` in a multiple field, oldest mark first. Typed filter text is
+  # cleared so the whole list is back for the next mark.
+  defp toggle_pick(socket, i) do
+    %{fields: fields, focused: focused, suggestions: suggestions} = socket.assigns
+
+    case {Enum.at(fields, focused), Enum.at(suggestions, i)} do
+      {%{param: %{multiple: _}, picks: picks} = field, %{value: value}} ->
+        picks = if value in picks, do: List.delete(picks, value), else: picks ++ [value]
+        filtered? = String.trim(field.text) != ""
+        field = %{field | picks: picks, error: nil}
+        field = if filtered?, do: %{field | text: "", value: nil}, else: field
+        socket = assign(socket, fields: List.replace_at(fields, focused, field), suggestion: i)
+
+        if filtered?,
+          do:
+            socket
+            |> refilter()
+            |> push_event("command_palette:value", %{id: "command-palette-arg-#{focused}", value: ""}),
+          else: socket
+
+      _ ->
+        socket
+    end
+  end
+
+  defp picking?(socket) do
+    case Enum.at(socket.assigns.fields, socket.assigns.focused) do
+      %{picks: [_ | _]} -> true
+      _ -> false
+    end
+  end
+
+  defp focused_field(fields, focused), do: Enum.at(fields, focused)
 
   defp close(socket), do: socket |> discard_uploads() |> assign(@closed)
 
@@ -298,7 +340,7 @@ defmodule MythweaverWeb.CommandPalette do
         socket |> assign(command: command) |> execute(%{})
 
       %{command: command} ->
-        fields = Enum.map(command.params, &%{param: &1, text: "", value: nil, error: nil})
+        fields = Enum.map(command.params, &%{param: &1, text: "", value: nil, error: nil, picks: []})
 
         socket
         |> assign(mode: :args, command: command, fields: fields, candidates: %{})
@@ -380,7 +422,11 @@ defmodule MythweaverWeb.CommandPalette do
 
   defp advance(socket) do
     %{fields: fields, focused: focused} = socket.assigns
-    blank = for {field, i} <- Enum.with_index(fields), String.trim(field.text) == "", do: {field, i}
+
+    blank =
+      for {field, i} <- Enum.with_index(fields),
+          String.trim(field.text) == "" and Map.get(field, :picks, []) == [],
+          do: {field, i}
 
     case Enum.find(blank, fn {_field, i} -> i > focused end) ||
            Enum.find(blank, fn {field, _i} -> not field.param.optional? end) do
@@ -415,7 +461,16 @@ defmodule MythweaverWeb.CommandPalette do
   defp failure({:error, message}), do: message
   defp failure({:ok, _}), do: nil
 
-  defp resolve(field, candidates, uploading?) do
+  defp resolve(%{param: %{multiple: _}, picks: [_ | _] = picks}, _candidates, _uploading?), do: {:ok, picks}
+
+  # A multiple field is never optional, so a lone value is never `nil`.
+  defp resolve(%{param: %{multiple: _}} = field, candidates, uploading?) do
+    with {:ok, value} <- resolve_one(field, candidates, uploading?), do: {:ok, List.wrap(value)}
+  end
+
+  defp resolve(field, candidates, uploading?), do: resolve_one(field, candidates, uploading?)
+
+  defp resolve_one(field, candidates, uploading?) do
     text = String.trim(field.text)
 
     cond do
@@ -617,8 +672,42 @@ defmodule MythweaverWeb.CommandPalette do
     )
   end
 
+  defp select_hint do
+    gettext_comment("%{space_key} is the Space key's name in a <kbd> chip.")
+
+    rich(
+      dpgettext(
+        "commands",
+        "tooltip: palette footer, the key that marks a suggestion without running",
+        "Select %{space_key}",
+        space_key: kbd(dpgettext("commands", "keyboard key: space", "space"))
+      )
+    )
+  end
+
+  # The 1-based place of `value` among the marks, or `nil` when unmarked.
+  defp pick_number(picks, value) do
+    case Enum.find_index(picks, &(&1 == value)) do
+      nil -> nil
+      i -> Mythweaver.Format.number(i + 1)
+    end
+  end
+
+  # The focused field's `multiple` kind and marks; none in list mode.
+  defp multiple_assigns(%{mode: :args, fields: fields, focused: focused}) do
+    case focused_field(fields, focused) do
+      %{param: %{multiple: multiple}, picks: picks} -> [multiple: multiple, picks: picks]
+      _ -> [multiple: nil, picks: []]
+    end
+  end
+
+  defp multiple_assigns(_assigns), do: [multiple: nil, picks: []]
+
   @impl true
   def render(assigns) do
+    Iconex.hint(:lucide, ~w[volume-2 volume-x])
+    assigns = assign(assigns, multiple_assigns(assigns))
+
     ~H"""
     <style :type={MythweaverWeb.ColocatedScopedCSS} lower-bound="none">
       /* Every marked element is a scope root here, so the component root is named outright. */
@@ -727,6 +816,33 @@ defmodule MythweaverWeb.CommandPalette do
 
       .command-palette-command {
         border-block-end: 1px solid var(--border);
+      }
+
+      .command-palette-pick-order {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        inline-size: 1.5em;
+        block-size: 1.5em;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-round);
+        font-size: var(--font-size-00);
+      }
+
+      .command-palette-pick-order--picked {
+        background: var(--primary);
+        color: var(--primary-foreground);
+        border-color: var(--primary);
+      }
+
+      .command-palette-pick-mute {
+        display: inline-flex;
+        flex: none;
+      }
+
+      .command-palette-row[data-picked] .command-palette-pick-mute {
+        color: var(--primary-accent);
       }
 
       .command-palette-command p {
@@ -926,6 +1042,7 @@ defmodule MythweaverWeb.CommandPalette do
                     placeholder={hint(field.param)}
                     errors={List.wrap(field.error)}
                     autocomplete="off"
+                    data-multiple={Map.has_key?(field.param, :multiple)}
                     phx-focus="focus_field"
                     phx-value-index={i}
                     phx-target={@myself}
@@ -954,10 +1071,28 @@ defmodule MythweaverWeb.CommandPalette do
                     class="command-palette-row"
                     role="option"
                     aria-selected={"#{i == @suggestion}"}
+                    data-picked={suggestion.value in @picks}
                     phx-click="pick"
                     phx-value-index={i}
                     phx-target={@myself}
                   >
+                    <span
+                      :if={@multiple == :order}
+                      class={[
+                        "command-palette-pick-order",
+                        suggestion.value in @picks && "command-palette-pick-order--picked"
+                      ]}
+                    >
+                      {pick_number(@picks, suggestion.value)}
+                    </span>
+                    <span :if={@multiple == :mute} class="command-palette-pick-mute">
+                      <.lucide name={
+                        if(suggestion.muted? != suggestion.value in @picks,
+                          do: "volume-x",
+                          else: "volume-2"
+                        )
+                      } />
+                    </span>
                     <span class="command-palette-title" phx-no-format><%= for {text, matched?} <- suggestion.segments do %><%= if matched? do %><span class="command-palette-match">{text}</span><% else %>{text}<% end %><% end %></span>
                     <span :if={suggestion.detail} class="command-palette-detail">{suggestion.detail}</span>
                   </li>
@@ -977,6 +1112,7 @@ defmodule MythweaverWeb.CommandPalette do
             <footer class="command-palette-footer">
               <span>{back_hint()}</span>
               <span>{next_hint()}</span>
+              <span :if={@multiple}>{select_hint()}</span>
               <span>{run_hint()}</span>
             </footer>
           <% end %>
@@ -1076,7 +1212,9 @@ defmodule MythweaverWeb.CommandPalette do
             });
 
             this.el.addEventListener("keydown", (e) => {
-              if (e.isComposing || !KEYS.includes(e.key)) return;
+              // Space marks a suggestion in a multiple field; the filter ignores spaces anyway.
+              const space = e.key === " " && e.target.matches?.("[data-multiple]");
+              if (e.isComposing || !(KEYS.includes(e.key) || space)) return;
               e.preventDefault();
               e.stopPropagation();
 

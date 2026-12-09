@@ -4,7 +4,10 @@ defmodule MythweaverWeb.CommandPalette.Command do
   may also use `:bot` (a participant other than the player; `panel_order?: true` lists bots in the
   participants panel's order instead of moving muted ones last), `:image` (an image the palette
   uploads; its value is the stored attachment's id), `:ai_provider`, `:prompt_outlet`,
-  `:global_variable`, `:memory_profile`, `:side_prompt` and `:tag`. `run` takes the values by param
+  `:global_variable`, `:memory_profile`, `:side_prompt` and `:tag`. A built-in param with
+  `multiple: :order | :mute` takes several suggestions (Space marks one, Enter runs): `:order`
+  numbers the marked rows in the order they were marked, `:mute` shows each row's mute state after
+  the run; `run` then gets a list of ids under that param's name. `run` takes the values by param
   name (ids for entities, `nil` when blank) and the open chat, and returns what the palette does:
 
     * `{:navigate, path}`

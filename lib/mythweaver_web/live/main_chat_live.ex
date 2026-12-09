@@ -647,20 +647,33 @@ defmodule MythweaverWeb.MainChatLive do
     end
   end
 
-  # Only a participant of the open chat can be asked to reply.
-  def handle_event("generate_reply", %{"character_id" => character_id}, socket) do
-    chat = socket.assigns.selected_chat
+  # Only a participant of the open chat can be asked to reply. Several ids (the palette's marks)
+  # queue in that order, each with the composer guide; replies queued before a refusal stay queued.
+  def handle_event("generate_reply", %{"character_id" => character_id}, socket),
+    do: handle_event("generate_reply", %{"character_ids" => [character_id]}, socket)
 
-    with %{} <- chat,
-         %{character: character} <- Enum.find(chat.participants, &(&1.character_id == character_id)) do
-      case Generation.generate(socket.assigns.current_scope, chat, character, guide_opts(socket)) do
-        :ok -> {:noreply, spend_guide(socket)}
-        {:error, reason} -> {:noreply, put_flash(socket, :error, AssistantChat.generation_error(reason))}
-      end
-    else
-      _ -> {:noreply, socket}
-    end
+  def handle_event("generate_reply", %{"character_ids" => ids}, %{assigns: %{selected_chat: %{} = chat}} = socket)
+      when is_list(ids) do
+    scope = socket.assigns.current_scope
+    opts = guide_opts(socket)
+
+    characters =
+      for id <- ids, %{character: character} <- [Enum.find(chat.participants, &(&1.character_id == id))], do: character
+
+    {started?, error} =
+      Enum.reduce_while(characters, {false, nil}, fn character, {started?, nil} ->
+        case Generation.generate(scope, chat, character, opts) do
+          :ok -> {:cont, {true, nil}}
+          {:error, reason} -> {:halt, {started?, reason}}
+        end
+      end)
+
+    socket = if started?, do: spend_guide(socket), else: socket
+
+    {:noreply, if(error, do: put_flash(socket, :error, AssistantChat.generation_error(error)), else: socket)}
   end
+
+  def handle_event("generate_reply", _params, socket), do: {:noreply, socket}
 
   def handle_event("regenerate", %{"message_id" => message_id}, socket),
     do: generate_for_message(socket, message_id, &Generation.regenerate(&1, &2, &3, guide_opts(socket)))
@@ -737,6 +750,33 @@ defmodule MythweaverWeb.MainChatLive do
         end
     end
   end
+
+  # The palette's marks: each named participant flips, muted ones unmuted and the rest muted.
+  def handle_event("toggle_mute", %{"ids" => ids}, %{assigns: %{selected_chat: %{} = chat}} = socket)
+      when is_list(ids) do
+    scope = socket.assigns.current_scope
+    targets = for id <- ids, p = chat_participant(socket, id), p != nil, do: p
+    {to_mute, to_unmute} = Enum.split_with(targets, &(not &1.muted))
+
+    result =
+      Enum.reduce_while([{to_mute, true}, {to_unmute, false}], {:ok, chat}, fn
+        {[], _muted?}, acc ->
+          {:cont, acc}
+
+        {group, muted?}, _acc ->
+          case Chats.set_participants_muted(scope, chat, Enum.map(group, & &1.id), muted?) do
+            {:ok, updated} -> {:cont, {:ok, updated}}
+            error -> {:halt, error}
+          end
+      end)
+
+    case result do
+      {:ok, updated} -> {:noreply, assign(socket, selected_chat: updated)}
+      {:error, :unauthorized} -> {:noreply, flash_unauthorized(socket)}
+    end
+  end
+
+  def handle_event("toggle_mute", %{"ids" => _ids}, socket), do: {:noreply, socket}
 
   # Mutes the shown bots when any is unmuted, else unmutes them.
   def handle_event("toggle_mute_all", _params, socket) do
