@@ -831,13 +831,24 @@ defmodule Mythweaver.Messages do
     messages
   end
 
-  # The snapshot preload selects only ids, so the transcript knows which swipes can be inspected
-  # without loading their payloads.
+  # The snapshot preload carries ids, `context` and each section's name, source, tokens and
+  # `estimated` flag (no content) for the footer's prompt preview, without loading the payloads; the
+  # inspector modal loads the full row through `get_prompt_snapshot/2`.
   defp bodies_query do
     from(b in MessageBody,
       order_by: [asc: b.inserted_at, asc: b.id],
       preload: [
-        prompt_snapshot: ^from(s in PromptSnapshot, select: struct(s, [:id, :message_body_id])),
+        prompt_snapshot:
+          ^from(s in PromptSnapshot,
+            select: struct(s, [:id, :message_body_id, :context]),
+            select_merge: %{
+              sections:
+                fragment(
+                  "ARRAY(SELECT jsonb_build_object('block_name', e->'block_name', 'source', e->'source', 'tokens', e->'tokens', 'estimated', e->'estimated') FROM unnest(?) WITH ORDINALITY AS t(e, n) ORDER BY n)",
+                  s.sections
+                )
+            }
+          ),
         guide_attachments: [],
         expression_sprite: :attachment
       ]

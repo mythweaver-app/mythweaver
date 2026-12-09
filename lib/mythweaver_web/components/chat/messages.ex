@@ -42,6 +42,7 @@ defmodule MythweaverWeb.Chat.Messages do
   alias Mythweaver.Messages.Message
   alias Mythweaver.Messages.PromptSnapshot
   alias MythweaverWeb.Chat.Access
+  alias MythweaverWeb.Chat.PromptInspector
 
   attr :chat, :any, default: nil
   attr :messages, :any, required: true
@@ -413,6 +414,97 @@ defmodule MythweaverWeb.Chat.Messages do
       .chat-message-emotions-empty {
         margin: 0;
         color: var(--muted-foreground);
+      }
+
+      /* The inspect button's hover preview of the prompt's size, built like the emotion breakdown.
+         `anchor-scope` keeps each row's preview tethered to its own button. */
+      .chat-message-swipes {
+        anchor-scope: --chat-message-prompt;
+      }
+
+      .chat-message-swipe--inspect {
+        anchor-name: --chat-message-prompt;
+        interest-delay-start: 0.15s;
+        interest-delay-end: 0.2s;
+      }
+
+      .chat-message-prompt-preview {
+        margin: var(--size-1);
+        inline-size: min(22rem, calc(100vw - 2 * var(--size-2)));
+        padding: var(--size-2) var(--size-3);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-2);
+        background: var(--surface-8);
+        color: var(--foreground);
+        box-shadow: var(--elevation-md);
+        font-size: 0.8rem;
+        line-height: 1.4;
+      }
+
+      .chat-message-prompt-preview:popover-open {
+        display: flex;
+        flex-direction: column;
+        gap: var(--size-2);
+      }
+
+      @supports (anchor-name: --a) {
+        .chat-message-prompt-preview {
+          inset: auto;
+          position-anchor: --chat-message-prompt;
+          position-area: block-start span-inline-end;
+          position-try-fallbacks:
+            flip-block,
+            flip-inline,
+            flip-block flip-inline;
+        }
+      }
+
+      .chat-message-prompt-preview-chart {
+        font-size: 0.75rem;
+      }
+
+      .chat-message-prompt-preview-title {
+        margin: 0;
+        color: var(--muted-foreground);
+      }
+
+      .chat-message-prompt-preview-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        grid-template-columns: minmax(0, max-content) minmax(4rem, 1fr) max-content;
+        align-items: center;
+        gap: var(--size-1) var(--size-2);
+      }
+
+      .chat-message-prompt-preview-list li {
+        display: contents;
+      }
+
+      .chat-message-prompt-preview-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .chat-message-prompt-preview-bar {
+        block-size: 0.4rem;
+        border-radius: var(--radius-round);
+        background: var(--surface-3);
+        overflow: hidden;
+      }
+
+      .chat-message-prompt-preview-bar span {
+        display: block;
+        block-size: 100%;
+        inline-size: var(--pct);
+        background: var(--chart-color);
+      }
+
+      .chat-message-prompt-preview-tokens {
+        font-variant-numeric: tabular-nums;
+        text-align: end;
       }
 
       /* Grid stretch makes the post at least as tall as the aside; the footer sits at its bottom. */
@@ -2822,10 +2914,11 @@ defmodule MythweaverWeb.Chat.Messages do
                   <button
                     :if={row.snapshot? and @access.inspect?}
                     type="button"
-                    class="chat-message-swipe"
+                    class="chat-message-swipe chat-message-swipe--inspect"
                     id={"prompt-inspector-#{message.id}"}
                     data-radial-item
                     data-radial-slot="10"
+                    interestfor={row.prompt_preview && "prompt-preview-#{message.id}"}
                     phx-click="open_prompt_inspector"
                     phx-value-message_id={message.id}
                     aria-label={
@@ -2835,16 +2928,61 @@ defmodule MythweaverWeb.Chat.Messages do
                         "Inspect prompt"
                       )
                     }
-                    title={
-                      dpgettext(
-                        "chat",
-                        "tooltip: inspect the prompt this reply was sent",
-                        "Inspect prompt"
-                      )
-                    }
                   >
                     <.lucide name="scan-search" />
                   </button>
+                  <%!-- `popover="hint"`, so showing it on hover closes no open `auto` popover; a
+                     click opens the inspector instead. --%>
+                  <div
+                    :if={row.snapshot? and @access.inspect? and row.prompt_preview}
+                    id={"prompt-preview-#{message.id}"}
+                    class="chat-message-prompt-preview"
+                    popover="hint"
+                    aria-label={
+                      dpgettext(
+                        "chat",
+                        "aria label: a reply's prompt size breakdown",
+                        "Prompt breakdown"
+                      )
+                    }
+                  >
+                    <PromptInspector.prompt_chart
+                      id={"prompt-preview-#{message.id}-chart"}
+                      class="chat-message-prompt-preview-chart"
+                      chart={row.prompt_preview.chart}
+                      chart_total={row.prompt_preview.chart_total}
+                      caption={row.prompt_preview.caption}
+                      popups={false}
+                    />
+                    <p class="chat-message-prompt-preview-title">
+                      {dpgettext(
+                        "chat",
+                        "heading: prompt breakdown tooltip, the largest sections",
+                        "Largest sections"
+                      )}
+                    </p>
+                    <ol class="chat-message-prompt-preview-list">
+                      <li
+                        :for={section <- row.prompt_preview.top}
+                        id={"prompt-preview-#{message.id}-#{section.key}"}
+                      >
+                        <span class="chat-message-prompt-preview-label">{section.label}</span>
+                        <span class="chat-message-prompt-preview-bar"><span style={
+                          "--pct: #{Float.round(section.share * 100, 1)}%; --chart-color: var(--chart-#{section.color})"
+                        }></span></span>
+                        <span class="chat-message-prompt-preview-tokens">
+                          {dpngettext(
+                            "chat",
+                            "status: tokens of a prompt section in the breakdown tooltip",
+                            "%{token_count} token",
+                            "%{token_count} tokens",
+                            section.tokens,
+                            token_count: Format.number(section.tokens)
+                          )}
+                        </span>
+                      </li>
+                    </ol>
+                  </div>
                 </div>
 
                 <%!--
@@ -3731,8 +3869,10 @@ defmodule MythweaverWeb.Chat.Messages do
       tool_calls: (body && body.tool_calls) || [],
       reasoning_open?: generating? and content in [nil, ""],
       error: body && body.error,
-      # `bodies_query/0` preloads only the snapshot's id; a body built in memory has it unloaded.
+      # `bodies_query/0` preloads the snapshot's ids, context and section sizes; a body built in
+      # memory has it unloaded.
       snapshot?: match?(%{prompt_snapshot: %PromptSnapshot{}}, body),
+      prompt_preview: PromptInspector.preview(body),
       stats: message_stats(body),
       swipe_count: count,
       # Bodies are ordered oldest first (`bodies_query/0`), so the last is the newest swipe.

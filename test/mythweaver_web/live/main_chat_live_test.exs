@@ -3325,6 +3325,29 @@ defmodule MythweaverWeb.MainChatLiveTest do
       [other] = Messages.list_messages(second_chat)
       {:ok, view, _html} = live(conn, ~p"/chats/#{second_chat.id}")
       refute has_element?(view, "#prompt-inspector-#{other.id}")
+      refute has_element?(view, "#prompt-preview-#{other.id}")
+    end
+
+    test "the button's hover preview shows the context bar and the largest sections",
+         %{conn: conn, chat: chat, message: message} do
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+      preview = "#prompt-preview-#{message.id}"
+
+      assert has_element?(view, "#{preview}[popover]")
+      assert has_element?(view, "#prompt-inspector-#{message.id}[interestfor='prompt-preview-#{message.id}']")
+      assert has_element?(view, "#{preview}-chart-section-1[style*='--tokens: 5']")
+      refute has_element?(view, "#{preview}-chart-section-1-popup")
+      assert has_element?(view, "#{preview}-chart-caption", "≈8 tokens across 2 sections")
+      assert has_element?(view, "#{preview}-section-1", "5 tokens")
+
+      ids =
+        view
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#{preview} li")
+        |> Enum.map(&(&1 |> LazyHTML.attribute("id") |> List.first()))
+
+      assert ids == ["prompt-preview-#{message.id}-section-1", "prompt-preview-#{message.id}-section-0"]
     end
 
     test "itemizes sections, showing hidden lore to an admin", %{conn: conn, chat: chat, message: message} do

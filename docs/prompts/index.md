@@ -119,6 +119,8 @@ A preview runs the same build as a real reply, with two differences: lore timing
 
 The prompt inspector shows exactly what a generated reply sent. To open it, select the **Inspect prompt** button in a generated message's footer (it is also in the message's menu). It describes the generation of the message's current swipe, and appears only on messages that kept a record of their prompt.
 
+To check a reply's prompt size without opening the inspector, hover over or focus the **Inspect prompt** button. A preview shows the context bar and, below it, the five largest sections with their token counts.
+
 The top of the inspector summarizes the request:
 
 | Field | What it shows |

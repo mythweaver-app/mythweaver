@@ -3655,12 +3655,6 @@ msgstr "Conversación con Mythweaver"
 
 #: lib/mythweaver_web/components/chat/messages.ex
 #, elixir-autogen, elixir-format
-msgctxt "tooltip: inspect the prompt this reply was sent"
-msgid "Inspect prompt"
-msgstr "Inspeccionar prompt"
-
-#: lib/mythweaver_web/components/chat/messages.ex
-#, elixir-autogen, elixir-format
 msgctxt "tooltip: merge this message into the one before"
 msgid "Merge into previous message"
 msgstr "Combinar con el mensaje anterior"
@@ -4339,3 +4333,23 @@ msgstr ""
 msgctxt "tooltip: icon button that picks a new passage for the note"
 msgid "Select a different passage"
 msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: a reply's prompt size breakdown"
+msgid "Prompt breakdown"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: prompt breakdown tooltip, the largest sections"
+msgid "Largest sections"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "status: tokens of a prompt section in the breakdown tooltip"
+msgid "%{token_count} token"
+msgid_plural "%{token_count} tokens"
+msgstr[0] ""
+msgstr[1] ""

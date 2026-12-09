@@ -20,6 +20,7 @@ defmodule MythweaverWeb.Chat.PromptInspector do
   alias Mythweaver.Attachments
   alias Mythweaver.Format
   alias Mythweaver.Lore.Settings
+  alias Mythweaver.Messages.PromptSnapshot
 
   @doc "The inspector's views in tab order, as `{view, label}`."
   def views do
@@ -41,7 +42,7 @@ defmodule MythweaverWeb.Chat.PromptInspector do
     sum = Enum.reduce(sections, 0, &(&1["tokens"] + &2))
     estimated? = Enum.any?(sections, & &1["estimated"])
     cached = cached_tokens(snapshot.response)
-    chart = chart(sections, sum, body, snapshot.context)
+    chart = chart(sections, sum, body.prompt_tokens, snapshot.context)
 
     assigns =
       assign(assigns,
@@ -257,111 +258,9 @@ defmodule MythweaverWeb.Chat.PromptInspector do
         overflow-wrap: anywhere;
       }
 
-      /* The reset (`assets/css/reset.css`) centers a `figure`'s items, which would shrink the bar
-         to nothing. */
-      .prompt-chart {
-        margin: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: var(--size-1);
-      }
-
-      .prompt-chart-bar {
-        display: flex;
-        block-size: 0.75rem;
-        border: 1px solid var(--border-grey);
-        border-radius: var(--radius-2);
-        background: var(--surface-2);
-        overflow: hidden;
-      }
-
-      /* Grown by token count from a zero basis, so the segments split the bar exactly in proportion.
-         Each is the anchor for its own popup; `anchor-scope` keeps the shared name per segment. */
-      .prompt-chart-segment {
-        flex: var(--tokens) 0 0;
-        min-inline-size: 0;
-        background: var(--chart-color);
-        anchor-name: --prompt-segment;
-        anchor-scope: --prompt-segment;
-      }
-
-      /* An outline, not `filter`: a filter would make the segment the popup's containing block, so
-         the bar's `overflow: hidden` would clip it. */
-      .prompt-chart-segment:is(:hover, :focus) {
-        outline: 1px solid var(--foreground);
-        outline-offset: -1px;
-      }
-
-      /* A hairline between neighbors, drawn inside so it takes no width from the proportions. */
-      .prompt-chart-segment + .prompt-chart-segment {
-        box-shadow: inset 1px 0 var(--background);
-      }
-
-      .prompt-chart-segment--overhead {
-        background: var(--muted-foreground);
-      }
-
-      .prompt-chart-segment--reserve {
-        background: repeating-linear-gradient(
-          45deg,
-          var(--surface-8) 0 4px,
-          transparent 4px 8px
-        );
-      }
-
-      /* `position: fixed` escapes the bar's `overflow: hidden`; it flips to stay on screen. */
-      .prompt-chart-popup {
-        display: none;
-        position: fixed;
-        position-anchor: --prompt-segment;
-        position-area: block-start center;
-        position-try-fallbacks:
-          flip-block,
-          block-start span-inline-end,
-          block-start span-inline-start;
-        z-index: 50;
-        margin: var(--size-1);
-        inline-size: max-content;
-        max-inline-size: min(36ch, calc(100vw - 2 * var(--size-2)));
-        padding: var(--size-1) var(--size-2);
-        border: 1px solid var(--border);
-        border-radius: var(--radius-2);
-        background: var(--surface-8);
-        color: var(--foreground);
-        box-shadow: var(--elevation-md);
-        font-size: 0.8rem;
-        line-height: 1.4;
-        pointer-events: none;
-      }
-
-      .prompt-chart-segment:is(:hover, :focus) > .prompt-chart-popup {
-        display: flex;
-        flex-direction: column;
-      }
-
-      .prompt-chart-popup strong {
-        font-weight: 600;
-      }
-
-      .prompt-chart-popup span {
-        color: var(--muted-foreground);
-      }
-
-      .prompt-chart figcaption {
-        font-size: 0.8rem;
-        color: var(--muted-foreground);
-      }
-
       .prompt-summary-share {
         font-weight: 400;
         color: var(--muted-foreground);
-      }
-
-      /* A tap focuses a segment (`tabindex="-1"`), which shows its popup on touch screens. */
-      .prompt-chart-segment:focus {
-        outline: 1px solid var(--foreground);
-        outline-offset: -1px;
       }
     </style>
 
@@ -453,36 +352,13 @@ defmodule MythweaverWeb.Chat.PromptInspector do
           </div>
         </dl>
 
-        <figure :if={@chart != []} id="prompt-chart" class="prompt-chart">
-          <div class="prompt-chart-bar" aria-hidden="true">
-            <span
-              :for={segment <- @chart}
-              id={segment.id}
-              class={["prompt-chart-segment", "prompt-chart-segment--#{segment.kind}"]}
-              tabindex="-1"
-              style={segment_style(segment)}
-            >
-              <span id={"#{segment.id}-popup"} class="prompt-chart-popup">
-                <strong>{segment.label}</strong>
-                <span>
-                  {dpngettext(
-                    "chat",
-                    "tooltip: tokens of a prompt chart segment and its share",
-                    "%{token_count} token · %{token_share}",
-                    "%{token_count} tokens · %{token_share}",
-                    segment.tokens,
-                    token_count: Format.number(segment.tokens),
-                    token_share:
-                      Format.percent(if(@chart_total > 0, do: segment.tokens / @chart_total, else: 0),
-                        max_fractional_digits: 1
-                      )
-                  )}
-                </span>
-              </span>
-            </span>
-          </div>
-          <figcaption id="prompt-chart-caption">{@chart_caption}</figcaption>
-        </figure>
+        <.prompt_chart
+          :if={@chart != []}
+          id="prompt-chart"
+          chart={@chart}
+          chart_total={@chart_total}
+          caption={@chart_caption}
+        />
 
         <nav
           class="prompt-views"
@@ -782,6 +658,188 @@ defmodule MythweaverWeb.Chat.PromptInspector do
     """
   end
 
+  @doc """
+  The footer tooltip's data for a body whose `prompt_snapshot` is loaded: the chart, its total and
+  caption, and the 5 largest sections. nil without a snapshot or chart.
+  """
+  def preview(%{prompt_snapshot: %PromptSnapshot{sections: sections, context: context}, prompt_tokens: prompt_tokens}) do
+    sum = Enum.reduce(sections, 0, &(&1["tokens"] + &2))
+    estimated? = Enum.any?(sections, & &1["estimated"])
+
+    case chart(sections, sum, prompt_tokens, context) do
+      [] ->
+        nil
+
+      chart ->
+        top =
+          chart
+          |> Enum.filter(&(&1.kind == :section))
+          |> Enum.sort_by(&{-&1.tokens, &1.key})
+          |> Enum.take(5)
+          |> Enum.map(fn segment ->
+            segment
+            |> Map.take([:key, :label, :tokens, :color])
+            |> Map.put(:share, if(sum > 0, do: segment.tokens / sum, else: 0))
+          end)
+
+        %{
+          chart: chart,
+          chart_total: chart |> Enum.map(& &1.tokens) |> Enum.sum(),
+          caption: chart_caption(chart, sum, estimated?, context),
+          top: top
+        }
+    end
+  end
+
+  def preview(_body), do: nil
+
+  @doc """
+  The context bar: `chart`'s segments side by side in proportion to their tokens, then `caption`.
+  Segments are `<id>-<key>`, their popups `<id>-<key>-popup` (only with `popups`), the caption
+  `<id>-caption`. `class` is a layout hook only.
+  """
+  attr :id, :string, required: true
+  attr :chart, :list, required: true
+  attr :chart_total, :integer, required: true
+  attr :caption, :string, required: true
+  attr :popups, :boolean, default: true
+  attr :class, :string, default: nil
+
+  def prompt_chart(assigns) do
+    ~H"""
+    <style :type={MythweaverWeb.ColocatedScopedCSS}>
+      /* The reset (`assets/css/reset.css`) centers a `figure`'s items, which would shrink the bar
+         to nothing. */
+      figure:scope {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--size-1);
+      }
+
+      /* `em`, so a caller's smaller font shrinks the bar with it. */
+      .prompt-chart-bar {
+        display: flex;
+        block-size: 0.75em;
+        border: 1px solid var(--border-grey);
+        border-radius: var(--radius-2);
+        background: var(--surface-2);
+        overflow: hidden;
+      }
+
+      /* Grown by token count from a zero basis, so the segments split the bar exactly in proportion.
+         Each is the anchor for its own popup; `anchor-scope` keeps the shared name per segment. */
+      .prompt-chart-segment {
+        flex: var(--tokens) 0 0;
+        min-inline-size: 0;
+        background: var(--chart-color);
+        anchor-name: --prompt-segment;
+        anchor-scope: --prompt-segment;
+      }
+
+      /* An outline, not `filter`: a filter would make the segment the popup's containing block, so
+         the bar's `overflow: hidden` would clip it. A tap focuses a segment (`tabindex="-1"`), which
+         shows its popup on touch screens. */
+      .prompt-chart-segment:is(:hover, :focus) {
+        outline: 1px solid var(--foreground);
+        outline-offset: -1px;
+      }
+
+      /* A hairline between neighbors, drawn inside so it takes no width from the proportions. */
+      .prompt-chart-segment + .prompt-chart-segment {
+        box-shadow: inset 1px 0 var(--background);
+      }
+
+      .prompt-chart-segment--overhead {
+        background: var(--muted-foreground);
+      }
+
+      .prompt-chart-segment--reserve {
+        background: repeating-linear-gradient(
+          45deg,
+          var(--surface-8) 0 4px,
+          transparent 4px 8px
+        );
+      }
+
+      /* `position: fixed` escapes the bar's `overflow: hidden`; it flips to stay on screen. */
+      .prompt-chart-popup {
+        display: none;
+        position: fixed;
+        position-anchor: --prompt-segment;
+        position-area: block-start center;
+        position-try-fallbacks:
+          flip-block,
+          block-start span-inline-end,
+          block-start span-inline-start;
+        z-index: 50;
+        margin: var(--size-1);
+        inline-size: max-content;
+        max-inline-size: min(36ch, calc(100vw - 2 * var(--size-2)));
+        padding: var(--size-1) var(--size-2);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-2);
+        background: var(--surface-8);
+        color: var(--foreground);
+        box-shadow: var(--elevation-md);
+        font-size: 0.8rem;
+        line-height: 1.4;
+        pointer-events: none;
+      }
+
+      .prompt-chart-segment:is(:hover, :focus) > .prompt-chart-popup {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .prompt-chart-popup strong {
+        font-weight: 600;
+      }
+
+      .prompt-chart-popup span {
+        color: var(--muted-foreground);
+      }
+
+      figcaption {
+        font-size: 0.8rem;
+        color: var(--muted-foreground);
+      }
+    </style>
+
+    <figure id={@id} class={["prompt-chart", @class]}>
+      <div class="prompt-chart-bar" aria-hidden="true">
+        <span
+          :for={segment <- @chart}
+          id={"#{@id}-#{segment.key}"}
+          class={["prompt-chart-segment", "prompt-chart-segment--#{segment.kind}"]}
+          tabindex={@popups && "-1"}
+          style={segment_style(segment)}
+        >
+          <span :if={@popups} id={"#{@id}-#{segment.key}-popup"} class="prompt-chart-popup">
+            <strong>{segment.label}</strong>
+            <span>
+              {dpngettext(
+                "chat",
+                "tooltip: tokens of a prompt chart segment and its share",
+                "%{token_count} token · %{token_share}",
+                "%{token_count} tokens · %{token_share}",
+                segment.tokens,
+                token_count: Format.number(segment.tokens),
+                token_share:
+                  Format.percent(if(@chart_total > 0, do: segment.tokens / @chart_total, else: 0),
+                    max_fractional_digits: 1
+                  )
+              )}
+            </span>
+          </span>
+        </span>
+      </div>
+      <figcaption id={"#{@id}-caption"}>{@caption}</figcaption>
+    </figure>
+    """
+  end
+
   # A snapshot row's template errors (absent in older snapshots), ids `<id>-<n>`. Styled by the
   # `lower-bound="none"` block above, which reaches into this nested component.
   attr :id, :string, required: true
@@ -833,15 +891,15 @@ defmodule MythweaverWeb.Chat.PromptInspector do
     )
   end
 
-  # The context bar's segments, in order: each section with tokens (ids keep the section's index, so
+  # The context bar's segments, in order: each section with tokens (keys keep the section's index, so
   # `prompt-chart-section-N` matches `prompt-section-N`), the template overhead, then with a context
   # limit the reply's reserve.
-  defp chart(sections, sum, body, context) do
+  defp chart(sections, sum, prompt_tokens, context) do
     section_segments =
       for {%{"tokens" => tokens} = section, i} <- Enum.with_index(sections),
           is_integer(tokens) and tokens > 0 do
         %{
-          id: "prompt-chart-section-#{i}",
+          key: "section-#{i}",
           kind: :section,
           label: section["block_name"] || section["source"],
           tokens: tokens,
@@ -849,13 +907,13 @@ defmodule MythweaverWeb.Chat.PromptInspector do
         }
       end
 
-    overhead = (body.prompt_tokens || 0) - sum
+    overhead = (prompt_tokens || 0) - sum
 
     overhead_segments =
       if overhead > 0,
         do: [
           %{
-            id: "prompt-chart-overhead",
+            key: "overhead",
             kind: :overhead,
             label: dpgettext("chat", "field label: prompt tokens outside the sections", "Template overhead"),
             tokens: overhead,
@@ -870,7 +928,7 @@ defmodule MythweaverWeb.Chat.PromptInspector do
   defp reserve_segments(%{"reserve" => reserve}) when is_integer(reserve) and reserve > 0,
     do: [
       %{
-        id: "prompt-chart-reserve",
+        key: "reserve",
         kind: :reserve,
         label: dpgettext("chat", "tooltip: context tokens kept free for the reply", "Reserved for the reply"),
         tokens: reserve,
