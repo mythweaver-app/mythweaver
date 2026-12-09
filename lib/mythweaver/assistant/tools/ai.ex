@@ -204,7 +204,7 @@ defmodule Mythweaver.Assistant.Tools.AI do
       ),
       Batch.items("create_links",
         description:
-          "Link models to connections so each can be served through it; a model and connection must have the same owner.",
+          "Link models to connections so each can be served through it; a model and connection must have the same owner, except that a personal connection may also link site models you may use.",
         verb: "Link",
         noun: links,
         item:
@@ -303,7 +303,7 @@ defmodule Mythweaver.Assistant.Tools.AI do
   defp create_link(scope, item) do
     with {:ok, provider} <- fetch_provider(scope, item, "provider_id"),
          {:ok, model_id} <- Args.uuid(item, "model_id"),
-         {:ok, model} <- found(AI.get_editable_model(scope, model_id)) do
+         {:ok, model} <- found(AI.get_linkable_model(scope, provider, model_id)) do
       scope |> AI.link_model(provider, model, Args.attrs(item, @link_keys)) |> Args.wrap(&link_full/1)
     end
   end

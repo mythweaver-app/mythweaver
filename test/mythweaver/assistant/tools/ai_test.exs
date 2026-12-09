@@ -230,12 +230,20 @@ defmodule Mythweaver.Assistant.Tools.AITest do
       assert AI.get_editable_model(scope, model.id)
     end
 
-    test "create_links refuses a model and connection of different owners", %{scope: scope} do
+    test "create_links links a site model to a personal connection, not a personal model to a site one",
+         %{scope: scope} do
       {:ok, personal} = AI.create_provider(scope, %{name: "Mine", base_url: "http://x/v1"})
-      {:ok, model} = AI.create_model(scope, %{name: "Site M", api_model_id: "m"}, site: true)
+      {:ok, site} = AI.create_provider(scope, %{name: "Site", base_url: "http://x/v1"}, site: true)
+      {:ok, site_model} = AI.create_model(scope, %{name: "Site M", api_model_id: "m"}, site: true)
+      {:ok, own_model} = AI.create_model(scope, %{name: "Own M", api_model_id: "m"})
 
-      assert {:error, %{"failed" => [%{"error" => "You are not allowed to do that."}]}} =
-               run!(scope, "create_links", %{"items" => [%{"provider_id" => personal.id, "model_id" => model.id}]})
+      assert {:ok, %{"done" => [%{"model_id" => site_model_id}]}} =
+               run!(scope, "create_links", %{"items" => [%{"provider_id" => personal.id, "model_id" => site_model.id}]})
+
+      assert site_model_id == site_model.id
+
+      assert {:error, %{"failed" => [%{"error" => "Not found."}]}} =
+               run!(scope, "create_links", %{"items" => [%{"provider_id" => site.id, "model_id" => own_model.id}]})
     end
 
     test "test_link runs a capped completion, reports an embedding's vector length, and refuses another user",

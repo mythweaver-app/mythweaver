@@ -1052,11 +1052,60 @@ defmodule Mythweaver.AITest do
       assert {:error, :unauthorized} = AI.update_model(ctx.user, ctx.site_model, %{name: "Mine now"})
     end
 
-    test "a link only joins a model and a connection with the same owner", ctx do
-      assert {:error, :unauthorized} = AI.link_model(ctx.user, ctx.own_provider, ctx.site_model)
+    test "a personal connection links its owner's models and the site models they may run and read", ctx do
+      hidden = model!(ctx.admin, "Hidden", %{site_visibility: :runtime_only}, site: true)
+      theirs = model!(scope!(%{role: :user}), "Theirs")
+
+      assert {:ok, _} = AI.link_model(ctx.user, ctx.own_provider, ctx.site_model)
       assert {:error, :unauthorized} = AI.link_model(ctx.admin, ctx.site_provider, ctx.own_model)
+      assert {:error, :unauthorized} = AI.link_model(ctx.user, ctx.own_provider, hidden)
+      assert {:error, :unauthorized} = AI.link_model(ctx.user, ctx.own_provider, theirs)
       assert {:ok, _} = AI.link_model(ctx.user, ctx.own_provider, ctx.own_model)
-      assert AI.link_model_options(ctx.own_provider) == [{"Site", ctx.own_model.id}]
+
+      assert AI.link_model_options(ctx.user, ctx.own_provider) ==
+               {[{"Site", ctx.own_model.id}], [{"Site", ctx.site_model.id}]}
+
+      assert AI.link_model_options(ctx.admin, ctx.site_provider) ==
+               {[{"Hidden", hidden.id}, {"Site", ctx.site_model.id}], []}
+    end
+
+    test "a user's run of a site model tries their own connections before the site's", ctx do
+      site = provider!(ctx.admin, "Site first", %{priority: 1}, site: true)
+      {:ok, _} = AI.link_model(ctx.admin, site, ctx.site_model)
+      {:ok, own} = AI.update_provider(ctx.user, ctx.own_provider, %{priority: 5})
+      {:ok, _} = AI.link_model(ctx.user, own, ctx.site_model)
+
+      assert {:ok, %{provider_id: own_id}} = AI.next_provider_model(ctx.site_model, ctx.user.user.id)
+      assert own_id == own.id
+
+      assert {:ok, %{provider: %{user_id: nil}}} =
+               AI.next_provider_model(ctx.site_model, ctx.user.user.id, except_provider_ids: [own.id])
+
+      assert {:ok, %{provider: %{user_id: nil}}} = AI.next_provider_model(ctx.site_model, ctx.admin.user.id)
+    end
+
+    test "a personal copy of a site model takes the user's own links with it", ctx do
+      {:ok, site_model} = AI.update_model(ctx.admin, ctx.site_model, %{sampler: %{temperature: 0.4}})
+      {:ok, own_link} = AI.link_model(ctx.user, ctx.own_provider, site_model, %{weight: 3})
+
+      assert {:ok, copy} = AI.copy_model(ctx.user, site_model, %{"context_window" => "4096"})
+      assert copy.user_id == ctx.user.user.id
+      assert copy.name == "Site 2"
+      assert copy.context_window == 4096
+      assert copy.api_model_id == site_model.api_model_id
+      assert copy.sampler.temperature == 0.4
+
+      assert %{ai_model_id: copy_id, weight: 3} = Repo.reload!(own_link)
+      assert copy_id == copy.id
+
+      assert [%{ai_model_id: site_id}] =
+               Repo.all(from(pm in ProviderModel, where: pm.provider_id == ^ctx.site_provider.id))
+
+      assert site_id == site_model.id
+      assert Repo.reload!(site_model).context_window == site_model.context_window
+
+      hidden = model!(ctx.admin, "Hidden", %{site_visibility: :runtime_only}, site: true)
+      assert {:error, :unauthorized} = AI.copy_model(ctx.user, hidden, %{})
     end
 
     test "a site model cannot name a personal captioner", ctx do

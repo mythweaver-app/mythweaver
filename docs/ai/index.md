@@ -38,7 +38,7 @@ Every connection and model belongs either to the site or to one user.
 - A **site** connection or model is there for every user allowed to use the site's AI. Only site managers edit it.
 - A **personal** connection or model is yours alone. No other user sees it or runs it, administrators included, so nobody can read your API key. Site managers see a **personal** badge on their own personal rows, to tell them apart from the site's.
 
-A link only joins a model and a connection with the same owner. A site model never runs on your personal key, and your personal model never spends the site's. The one exception is a model someone shares with you in a mode where you supply your own key: you may link it to your own connection. See [Sharing and the catalog](../chats/sharing.md).
+A link joins a model and a connection with the same owner, with two exceptions. You may link the site models you may run to your own connection, so they run on your key; see [Connections](connections.md#to-link-an-existing-model). You may also link a model someone shares with you in a mode where you supply your own key; see [Sharing and the catalog](../chats/sharing.md). Your personal model never spends the site's key.
 
 When you may create both kinds, a new connection or model form starts with an **Owner** choice: **Personal (only me)** or **Site (every user)**.
 

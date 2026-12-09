@@ -23,13 +23,15 @@ defmodule Mythweaver.AI do
   A connection or model with `user_id` nil is the site's: holders of `"site.ai.manage"` manage it,
   and holders of `"ai.site_models.use"` (or `"site.ai.manage"`) run the site's models. One with a
   `user_id` is that user's own, created when it holds `"ai.connections.create"`: only they see, edit
-  or run it (site managers included, so nobody reads another user's key). A link joins a model and
-  a connection with the same owner, so a site model never routes onto a personal key and a
-  personal model never spends a site one, with one exception: a model shared in `:own_key` mode
-  (`Mythweaver.Sharing`) may be linked to the subscriber's own connection (`link_model/4`).
-  Selection is still per run (`next_provider_model/3`): only the run owner's connections, the
-  site's when they may run site models, and the model owner's for an `:owner_key` share whose owner
-  holds `"sharing.ai.owner_key"`.
+  or run it (site managers included, so nobody reads another user's key). A link normally joins a
+  model and a connection with the same owner, and a personal model never spends a site key. There
+  are two exceptions (`link_model/4`). A subscriber may link a model shared in `:own_key` mode
+  (`Mythweaver.Sharing`) to their own connection. A personal connection may also link the site
+  models its owner may run and read; runtime-only ones need `"site.hidden.view"`. A user who wants
+  different settings on such a site model saves a personal copy (`copy_model/4`).
+  Selection is still per run (`next_provider_model/3`). The candidates are the run owner's own
+  connections, tried first; the site's, when they may run site models; and the model owner's, for an
+  `:owner_key` share whose owner holds `"sharing.ai.owner_key"`.
 
   Editable (`list_providers/1`, `get_provider/2`, `list_editable_models/1`): your own, plus the
   site's for a site manager, plus models shared with you as an editor. Usable (`list_models/1`,
@@ -74,7 +76,9 @@ defmodule Mythweaver.AI do
   alias Mythweaver.Prompts.Prompt
   alias Mythweaver.Repo
   alias Mythweaver.Settings
+  alias Mythweaver.Sharing.Clone
   alias Mythweaver.Sharing.Share
+  alias Mythweaver.Sharing.Visibility
 
   ## Ownership (`Mythweaver.Ownership`)
 
@@ -377,7 +381,7 @@ defmodule Mythweaver.AI do
 
     with {:ok, owner} <- new_owner(scope, opts),
          :ok <- Quota.check_new_row(scope, owner, "quota.ai_models", Model) do
-      changeset = new_model_changeset(owner, attrs)
+      changeset = new_model_changeset(%Model{user_id: owner}, attrs)
 
       scope
       |> Gate.run(changeset, {__MODULE__, :create_model, [attrs, opts]}, [followups: followups], fn ->
@@ -387,11 +391,94 @@ defmodule Mythweaver.AI do
     end
   end
 
-  defp new_model_changeset(owner, attrs) do
-    %Model{user_id: owner}
+  defp new_model_changeset(%Model{} = base, attrs) do
+    base
     |> Model.changeset(attrs)
     |> validate_caption_model()
     |> validate_caption_prompt()
+  end
+
+  @doc """
+  Whether `scope`'s user may save a personal copy of site model `model` (`copy_model/4`): one they
+  may run and read (not runtime-only unless they hold `"site.hidden.view"`).
+  """
+  @spec copyable?(Scope.t(), Model.t()) :: boolean()
+  def copyable?(%Scope{user: %{}} = scope, %Model{user_id: nil, frozen_listing_id: nil} = model),
+    do: usable?(scope, model) and not Visibility.content_hidden_for?(scope, model)
+
+  def copyable?(_scope, _model), do: false
+
+  @doc "A site model `scope` may copy (`copyable?/2`), or nil."
+  @spec get_copyable_model(Scope.t(), Ecto.UUID.t()) :: Model.t() | nil
+  def get_copyable_model(%Scope{} = scope, id) do
+    model = from(m in Model, where: m.id == ^id and is_nil(m.user_id)) |> usable(scope) |> one_model()
+    if model && copyable?(scope, model), do: model
+  end
+
+  @doc """
+  The unsaved personal copy of `source` for `scope`'s user: every setting but its identity, owner
+  and `site_visibility`, named like `source` with the next free number among the user's models.
+  """
+  @spec new_copy(Scope.t(), Model.t()) :: Model.t()
+  def new_copy(%Scope{user: %{id: uid}}, %Model{} = source) do
+    fields =
+      Enum.uniq(Model.__schema__(:fields) ++ Model.__schema__(:embeds)) --
+        [:id, :user_id, :frozen_listing_id, :mirror_of_id, :site_visibility, :inserted_at, :updated_at]
+
+    Model
+    |> struct(Map.take(source, fields))
+    |> Map.merge(%{user_id: uid, name: Clone.next_copy_name(Model, source.name, uid)})
+  end
+
+  @doc """
+  Saves `scope`'s user a personal copy of site model `source` with `attrs` applied (`new_copy/2`),
+  and moves the links from the user's own connections to `source` onto the copy. Each link keeps
+  its settings. The user's chats, participants, memory profiles and settings still name `source`
+  until the user picks the copy. Needs `copyable?/2` and `"ai.connections.create"`.
+  """
+  @spec copy_model(Scope.t(), Model.t(), map(), keyword()) ::
+          {:ok, Model.t()}
+          | {:held, Hold.t()}
+          | {:error, Ecto.Changeset.t() | :unauthorized | :quota_exceeded | :hold_limit}
+  def copy_model(%Scope{} = scope, %Model{} = source, attrs, opts \\ []) do
+    {followups, _opts} = Keyword.pop(opts, :followups, [])
+
+    with true <- (copyable?(scope, source) and Scope.can?(scope, "ai.connections.create")) || {:error, :unauthorized},
+         :ok <- Quota.check_new_row(scope, scope.user.id, "quota.ai_models", Model) do
+      changeset = scope |> new_copy(source) |> new_model_changeset(attrs)
+
+      scope
+      |> Gate.run(changeset, {__MODULE__, :copy_model, [{:row, Model, source.id}, attrs]}, [followups: followups], fn ->
+        Repo.transaction(fn ->
+          case Repo.insert(changeset) do
+            {:ok, copy} ->
+              move_own_links(scope.user.id, source.id, copy.id)
+              copy
+
+            {:error, changeset} ->
+              Repo.rollback(changeset)
+          end
+        end)
+      end)
+      |> admission_changed()
+      |> Changes.notify(:ai)
+    end
+  end
+
+  # Selects the ids first and then runs a plain UPDATE on them, avoiding a joined UPDATE, as
+  # `Transfer.by_ids/1` does. The copy is new, so the `(ai_model_id, provider_id)` unique index
+  # cannot conflict.
+  defp move_own_links(uid, source_id, copy_id) do
+    ids =
+      Repo.all(
+        from(pm in ProviderModel,
+          join: p in assoc(pm, :provider),
+          where: pm.ai_model_id == ^source_id and p.user_id == ^uid,
+          select: pm.id
+        )
+      )
+
+    Repo.update_all(from(pm in ProviderModel, where: pm.id in ^ids), set: [ai_model_id: copy_id])
   end
 
   @doc """
@@ -692,13 +779,17 @@ defmodule Mythweaver.AI do
   """
   # Two set reads for the whole page rather than a lookup per row. `api_model_id` is the join key, not
   # `name`: the wire id is what the provider and the local row must agree on, and a user is free to
-  # rename a local model. Only the provider owner's models count: those are the only ones it may link.
-  def annotate_discovered(%Scope{}, %Provider{} = provider, entries) do
+  # rename a local model. Only models `provider` may link count (`linkable_models/2`). Own models
+  # sort after site ones, so when both share a wire id `Map.new/1` keeps the own one.
+  def annotate_discovered(%Scope{} = scope, %Provider{} = provider, entries) do
     wire_ids = Enum.map(entries, & &1.id)
 
     local =
-      from(m in Model, where: m.api_model_id in ^wire_ids, select: {m.api_model_id, m.id})
-      |> same_owner(provider.user_id)
+      from(m in linkable_models(scope, provider),
+        where: m.api_model_id in ^wire_ids,
+        order_by: [asc: fragment("CASE WHEN ? IS NULL THEN 0 ELSE 1 END", m.user_id)],
+        select: {m.api_model_id, m.id}
+      )
       |> Repo.all()
       |> Map.new()
 
@@ -776,7 +867,7 @@ defmodule Mythweaver.AI do
         # Identity pair merged last so an advertised key can never shadow `name` or `api_model_id`.
         model_attrs = Map.merge(attrs, %{"name" => name, "api_model_id" => wire_id})
 
-        with {:ok, model} <- provider.user_id |> new_model_changeset(model_attrs) |> Repo.insert(),
+        with {:ok, model} <- %Model{user_id: provider.user_id} |> new_model_changeset(model_attrs) |> Repo.insert(),
              {:ok, _link} <- link_model(scope, provider, model) do
           model
         else
@@ -791,17 +882,15 @@ defmodule Mythweaver.AI do
 
   @doc """
   Links an already-local model to `provider` by the model's id, for a discovered entry this app
-  already knows. `{:error, :not_found}` when the id does not resolve: a stale page whose model was
-  deleted in another tab must not raise.
+  already knows. The model must be one `get_linkable_model/3` returns: the provider owner's own or,
+  for a personal connection, a site model the scope may run and read. Returns `{:error, :not_found}`
+  when the id does not resolve, so a stale page whose model was deleted in another tab does not raise.
   """
   @spec link_discovered_model(Scope.t(), Provider.t(), Ecto.UUID.t()) ::
           {:ok, ProviderModel.t()} | {:error, Ecto.Changeset.t() | :not_found | :unauthorized}
   def link_discovered_model(%Scope{} = scope, %Provider{} = provider, model_id) do
     with :ok <- authorize_edit(scope, provider) do
-      from(m in Model, where: m.id == ^model_id)
-      |> same_owner(provider.user_id)
-      |> one_model()
-      |> case do
+      case get_linkable_model(scope, provider, model_id) do
         nil -> {:error, :not_found}
         model -> link_model(scope, provider, model)
       end
@@ -810,28 +899,77 @@ defmodule Mythweaver.AI do
 
   defp same_owner(query, owner_id), do: Ownership.owned_exactly(query, owner_id)
 
-  @doc "`{name, id}` select options for the models `provider` may serve: those with its owner."
-  def link_model_options(%Provider{} = provider) do
-    from(m in Model, order_by: [asc: m.name], select: {m.name, m.id})
-    |> same_owner(provider.user_id)
-    |> Repo.all()
+  @doc """
+  `{name, id}` select options for the models `provider` may serve, as `{own, site}`. `own` is the
+  provider owner's models. `site` is the site models a personal connection may also serve, and `[]`
+  for a site connection.
+  """
+  @spec link_model_options(Scope.t(), Provider.t()) :: {[{String.t(), Ecto.UUID.t()}], [{String.t(), Ecto.UUID.t()}]}
+  def link_model_options(%Scope{} = scope, %Provider{} = provider) do
+    own =
+      from(m in Model, order_by: [asc: m.name], select: {m.name, m.id})
+      |> same_owner(provider.user_id)
+      |> Repo.all()
+
+    site =
+      case provider do
+        %Provider{user_id: nil} ->
+          []
+
+        %Provider{} ->
+          from(m in linkable_models(scope, provider),
+            where: is_nil(m.user_id),
+            order_by: [asc: m.name],
+            select: {m.name, m.id}
+          )
+          |> Repo.all()
+      end
+
+    {own, site}
+  end
+
+  @doc """
+  A model `provider` may serve, or nil: its owner's own, or for a personal connection also the site
+  models `scope` may run and read.
+  """
+  @spec get_linkable_model(Scope.t(), Provider.t(), Ecto.UUID.t()) :: Model.t() | nil
+  def get_linkable_model(%Scope{} = scope, %Provider{} = provider, id),
+    do: linkable_models(scope, provider) |> where([m], m.id == ^id) |> one_model()
+
+  # The models `provider` may link. A site connection links site models. A personal connection links
+  # its owner's own models, except catalog mirrors (shared models also keep their own path), plus the
+  # site models `scope` may run. Runtime-only site models also need `"site.hidden.view"`.
+  defp linkable_models(%Scope{}, %Provider{user_id: nil}), do: same_owner(Model, nil)
+
+  defp linkable_models(%Scope{} = scope, %Provider{user_id: owner}) do
+    view_hidden? = Visibility.view_hidden?(scope)
+
+    from(m in Model)
+    |> usable(scope)
+    |> where(
+      [m],
+      (m.user_id == ^owner and is_nil(m.frozen_listing_id)) or
+        (is_nil(m.user_id) and (^view_hidden? or m.site_visibility == :readable))
+    )
   end
 
   ## Links
 
   @doc """
-  Links a model to a provider with the same owner (both the site's, or both one user's), so a site
-  model never routes onto a personal key. The one exception crosses owners: a user may link their
-  own connection to a model shared with them in `:own_key` mode (`Mythweaver.Sharing`); the link is
-  theirs, as its provider is. A duplicate surfaces as the unique-constraint changeset error rather
-  than a raise, so a UI can show it on the form.
+  Links a model to a provider with the same owner (both the site's, or both one user's), so a
+  personal model never spends a site key. Two exceptions cross owners. A user may link their own
+  connection to a model shared with them in `:own_key` mode (`Mythweaver.Sharing`), or to a site
+  model they may run and read (`usable?/2`; a runtime-only one needs `"site.hidden.view"`). Either
+  way the link belongs to the connection's owner. A duplicate returns the unique-constraint
+  changeset error instead of raising, so a UI can show it on the form.
   """
   @spec link_model(Scope.t(), Provider.t(), Model.t(), map()) ::
           {:ok, ProviderModel.t()} | {:error, Ecto.Changeset.t() | :unauthorized}
   def link_model(%Scope{} = scope, %Provider{} = provider, %Model{} = model, attrs \\ %{}) do
     with :ok <- authorize_edit(scope, provider),
          true <-
-           model.user_id == provider.user_id || own_key_link?(scope, provider, model) || {:error, :unauthorized} do
+           model.user_id == provider.user_id || own_key_link?(scope, provider, model) ||
+             site_link?(scope, provider, model) || {:error, :unauthorized} do
       attrs
       |> Map.new(fn {k, v} -> {to_string(k), v} end)
       |> Map.merge(%{"provider_id" => provider.id, "ai_model_id" => model.id})
@@ -855,6 +993,11 @@ defmodule Mythweaver.AI do
   end
 
   defp own_key_link?(_scope, _provider, _model), do: false
+
+  defp site_link?(%Scope{user: %{id: uid}} = scope, %Provider{user_id: uid}, %Model{user_id: nil} = model),
+    do: usable?(scope, model) and not Visibility.content_hidden_for?(scope, model)
+
+  defp site_link?(_scope, _provider, _model), do: false
 
   @spec update_link(Scope.t(), ProviderModel.t(), map()) ::
           {:ok, ProviderModel.t()} | {:error, Ecto.Changeset.t() | :unauthorized}
@@ -925,9 +1068,11 @@ defmodule Mythweaver.AI do
   @doc """
   Picks the next enabled link for `model` and records the use, or `{:error, :no_provider}`.
 
-  Ordering: provider `priority` first, so weighting distributes traffic *within* a priority tier and
-  a priority-1 connection is always preferred while enabled ("free before paid"). Then
-  `selection_deadline`, which is the total order inside a tier. Then `id`, which keeps the order
+  Ordering: the run owner's own connections come first. A site model linked to a user's own
+  connection runs there, and falls back to the site's links only when every own link is busy,
+  disabled or absent. Then provider `priority`, so weighting distributes traffic *within* a
+  priority tier and a priority-1 connection is always preferred while enabled ("free before paid").
+  Then `selection_deadline`, which is the total order inside a tier. Then `id`, which keeps the order
   total on the exact deadline ties equal weights produce constantly, so selection is deterministic
   rather than dependent on physical row order.
 
@@ -1037,6 +1182,15 @@ defmodule Mythweaver.AI do
       end
 
     query = where(next_link_query(model, except), [_pm, p], p.user_id in ^owners or (^site? and is_nil(p.user_id)))
+
+    query =
+      if run_owner,
+        do:
+          prepend_order_by(query, [_pm, p],
+            asc: fragment("CASE WHEN ? = ? THEN 0 ELSE 1 END", p.user_id, type(^run_owner, Ecto.UUID))
+          ),
+        else: query
+
     {query, failure}
   end
 

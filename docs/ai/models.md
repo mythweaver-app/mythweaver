@@ -23,6 +23,21 @@ To add one by hand:
 
 Open the connection the model is linked to, open the model's row under **Model connections** and click **Send test message**. Mythweaver sends one short "Hi" through that link and shows the start of the reply. See [Connections](connections.md#to-test-a-linked-model).
 
+## To customize a site model
+
+You can't change a site model unless you manage the site's AI, but you can save your own copy of one with different settings.
+
+1. Open your connection at `/ai/providers`, open the site model's row under **Model connections** and click **Customize model**.
+2. Change the fields you want. The form starts from the site model's settings and names the copy after it, for example "Gemma 2".
+3. Click **Save as copy**.
+
+The copy is your own model, listed at `/ai/models`. The links from your own connections to the site model move to the copy and keep their settings. The site's connections keep serving the site model.
+
+> [!NOTE]
+> Your chats, the models picked for chat participants, memory settings and **Default model** keep using the site model. Pick the copy in each place where you want it.
+
+You can't copy a site model set to **Only names (runtime-only)** unless you may see hidden content.
+
 ## Completion modes
 
 **Completion mode** says what the model is for.

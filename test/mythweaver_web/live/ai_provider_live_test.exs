@@ -424,6 +424,26 @@ defmodule MythweaverWeb.AIProviderLiveTest do
       refute has_element?(view, "#ai-links-#{link.id}")
       assert has_element?(view, "#ai-links-empty")
     end
+
+    test "a user links a site model to their own connection and is offered a copy of it", %{scope: admin} do
+      {:ok, site} = AI.create_model(admin, %{name: "Site Gemma", api_model_id: "gemma"}, site: true)
+      user = register_user!(%{role: :user})
+      scope = Scope.for_user(user)
+      provider = provider!(scope, "Mine")
+
+      {:ok, view, _html} = live(log_in_user(build_conn(), user), ~p"/ai/providers/#{provider.id}/edit")
+
+      assert has_element?(view, "#ai-link-form-ai_model_id optgroup option[value='#{site.id}']")
+
+      view
+      |> form("#ai-link-form", provider_model: %{ai_model_id: site.id})
+      |> render_submit()
+
+      assert [link] = AI.get_provider!(provider.id).provider_models
+      assert link.ai_model_id == site.id
+      assert has_element?(view, "#ai-links-site-#{link.id}")
+      assert view |> element("#edit-ai-link-model-#{link.id}") |> render() =~ "Customize model"
+    end
   end
 
   describe "discovery" do

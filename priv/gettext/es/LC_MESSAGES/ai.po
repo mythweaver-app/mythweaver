@@ -2904,3 +2904,39 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "The model can call tools (functions). A chat-mode model with it may use tools in replies when tool calling is on, in Settings or the chat's own settings."
 msgstr ""
+
+#. Notice atop a site AI model's form for a user who may not edit it.
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "This is a site model, so you can't change it. Saving creates your own copy with your changes, and your connections' links to the site model move to the copy. Your chats keep the site model until you pick the copy."
+msgstr "Este es un modelo del sitio, así que no puedes cambiarlo. Al guardar se crea tu propia copia con tus cambios, y los enlaces de tus conexiones al modelo del sitio pasan a la copia. Tus chats siguen usando el modelo del sitio hasta que elijas la copia."
+
+#: lib/mythweaver_web/live/ai_provider_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "badge: a site AI model linked to a personal connection"
+msgid "site"
+msgstr "sitio"
+
+#: lib/mythweaver_web/live/ai_provider_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "button: open a site AI model to save a personal copy of it"
+msgid "Customize model"
+msgstr "Personalizar modelo"
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "button: save a personal copy of a site AI model"
+msgid "Save as copy"
+msgstr "Guardar como copia"
+
+#: lib/mythweaver_web/live/ai_provider_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "option group: site AI models in the link picker"
+msgid "Site models"
+msgstr "Modelos del sitio"
+
+#: lib/mythweaver_web/live/ai_provider_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "option group: the user's own AI models in the link picker"
+msgid "My models"
+msgstr "Mis modelos"

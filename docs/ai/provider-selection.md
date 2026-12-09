@@ -59,6 +59,10 @@ After six replies the tally is exactly 3, 2 and 1, and after twelve it is 6, 4 a
 
 Now add a fourth connection, Free, at priority 1, and link the model to it. Free takes every reply while it and its link are enabled; Local, Backup and Paid get none. Switch Free off and the three priority-2 connections pick up where their 3:2:1 split left off.
 
+## Your own connections first
+
+When you link a site model to your own connection, your replies with that model use your connections before any of the site's, whatever their **Priority**. Priority and weight still order your own connections among themselves. The site's connections serve your reply only when none of yours can: each is switched off, unlinked, or already running as many generations as its **Max concurrent generations** allows. Your connections serve only your replies; other users' replies with the same model use their own connections first, then the site's.
+
 ## Fallback
 
 A connection or link that is switched off drops out of the rotation, and the next tier takes over:

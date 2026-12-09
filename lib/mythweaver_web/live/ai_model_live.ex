@@ -111,6 +111,8 @@ defmodule MythweaverWeb.AIModelLive do
        page_title: dpgettext("ai", "page title: AI model editor", "AI models"),
        form: nil,
        editing_model: nil,
+       copy_source: nil,
+       copy_base: nil,
        stop_sequences_input: "",
        sampler_extra_json: "{}",
        dry_sequence_breakers_input: "",
@@ -145,6 +147,8 @@ defmodule MythweaverWeb.AIModelLive do
     |> assign(
       form: nil,
       editing_model: nil,
+      copy_source: nil,
+      copy_base: nil,
       selected_id: nil,
       transfer: nil,
       hf_lookup: :idle,
@@ -154,7 +158,7 @@ defmodule MythweaverWeb.AIModelLive do
   end
 
   defp apply_action(socket, :new, _params) do
-    socket = assign(socket, new_owner: "personal", transfer: nil)
+    socket = assign(socket, new_owner: "personal", transfer: nil, copy_source: nil, copy_base: nil)
 
     socket
     |> assign_editor(%Model{}, new_owner(socket))
@@ -162,18 +166,37 @@ defmodule MythweaverWeb.AIModelLive do
   end
 
   defp apply_action(socket, :edit, %{"id" => id}) do
-    case AI.get_editable_model(socket.assigns.current_scope, id) do
+    scope = socket.assigns.current_scope
+
+    case AI.get_editable_model(scope, id) do
       nil ->
-        socket
-        |> put_flash(:error, not_found_flash())
-        |> push_patch(to: ~p"/ai/models")
+        case AI.get_copyable_model(scope, id) do
+          nil ->
+            socket
+            |> put_flash(:error, not_found_flash())
+            |> push_patch(to: ~p"/ai/models")
+
+          source ->
+            assign_copy(socket, source)
+        end
 
       model ->
         socket
-        |> assign(transfer: nil)
+        |> assign(transfer: nil, copy_source: nil, copy_base: nil)
         |> assign_editor(model, model.user_id)
         |> stream_models()
     end
+  end
+
+  # A site model the user may run but not edit opens as the unsaved personal copy that Save creates
+  # (`AI.copy_model/4`).
+  defp assign_copy(socket, %Model{} = source) do
+    base = AI.new_copy(socket.assigns.current_scope, source)
+
+    socket
+    |> assign(copy_source: source, copy_base: base, new_owner: "personal", transfer: nil)
+    |> assign_editor(base, socket.assigns.current_scope.user.id)
+    |> stream_models()
   end
 
   # The form for `model` (an unsaved `%Model{}` for the new form), its fieldless inputs' text and its
@@ -226,11 +249,28 @@ defmodule MythweaverWeb.AIModelLive do
       end,
       force: :tags in kinds,
       gone: ~p"/ai/models",
-      gone_message:
-        (
-          gettext_comment("Flash shown when the AI model open in the editor was deleted or moved by someone else.")
-          dgettext("ai", "The AI model was deleted or moved elsewhere.")
-        )
+      gone_message: gone_flash()
+    )
+    |> LiveSync.sync_open(:copy_source,
+      fetch: &AI.get_copyable_model(scope, &1),
+      clean?: LiveSync.clean?(socket.assigns.form),
+      reload: fn s, fresh -> assign_copy(s, fresh) end,
+      gone: ~p"/ai/models",
+      gone_message: gone_flash()
+    )
+  end
+
+  defp gone_flash do
+    gettext_comment("Flash shown when the AI model open in the editor was deleted or moved by someone else.")
+    dgettext("ai", "The AI model was deleted or moved elsewhere.")
+  end
+
+  defp copy_notice do
+    gettext_comment("Notice atop a site AI model's form for a user who may not edit it.")
+
+    dgettext(
+      "ai",
+      "This is a site model, so you can't change it. Saving creates your own copy with your changes, and your connections' links to the site model move to the copy. Your chats keep the site model until you pick the copy."
     )
   end
 
@@ -540,14 +580,19 @@ defmodule MythweaverWeb.AIModelLive do
   end
 
   defp save_model(socket, attrs, params) do
-    result =
-      case socket.assigns.editing_model do
-        nil ->
-          opts = [site: socket.assigns.new_owner == "site"]
-          AI.create_model(socket.assigns.current_scope, attrs, [followups: tag_followups(socket, :item, opts)] ++ opts)
+    scope = socket.assigns.current_scope
 
-        model ->
-          AI.update_model(socket.assigns.current_scope, model, attrs)
+    result =
+      case {socket.assigns.editing_model, socket.assigns.copy_source} do
+        {nil, %Model{} = source} ->
+          AI.copy_model(scope, source, attrs, followups: tag_followups(socket, :item, []))
+
+        {nil, nil} ->
+          opts = [site: socket.assigns.new_owner == "site"]
+          AI.create_model(scope, attrs, [followups: tag_followups(socket, :item, opts)] ++ opts)
+
+        {model, _} ->
+          AI.update_model(scope, model, attrs)
       end
 
     case result do
@@ -616,11 +661,13 @@ defmodule MythweaverWeb.AIModelLive do
       )
   end
 
-  defp target_model(socket), do: socket.assigns.editing_model || %Model{user_id: new_owner(socket)}
+  defp target_model(socket),
+    do: socket.assigns.editing_model || socket.assigns.copy_base || %Model{user_id: new_owner(socket)}
 
   # A changed Owner on the new form changes which caption models it may pick and whether it shows
   # site tags.
-  defp put_owner_choice(%{assigns: %{editing_model: nil, new_owner: old}} = socket, choice) when choice != old do
+  defp put_owner_choice(%{assigns: %{editing_model: nil, copy_source: nil, new_owner: old}} = socket, choice)
+       when choice != old do
     socket = assign(socket, new_owner: choice)
 
     owner = new_owner(socket)
@@ -1166,6 +1213,12 @@ defmodule MythweaverWeb.AIModelLive do
         color: var(--destructive);
       }
 
+      .ai-model-copy-notice {
+        margin: 0;
+        font-size: 0.85rem;
+        color: var(--muted-foreground);
+      }
+
       .ai-model-form-tokenizer {
         display: flex;
         align-items: flex-end;
@@ -1321,9 +1374,11 @@ defmodule MythweaverWeb.AIModelLive do
           </.pane_placeholder>
           <div :if={@live_action != :index} class="ai-model-editor-body">
             <.panel_header sticky>
-              {if @editing_model,
-                do: @editing_model.name,
-                else: dpgettext("ai", "heading: form creating an AI model", "New model")}
+              {cond do
+                @editing_model -> @editing_model.name
+                @copy_source -> @copy_source.name
+                true -> dpgettext("ai", "heading: form creating an AI model", "New model")
+              end}
               <:actions :if={@editing_model}>
                 <.pane_export
                   id="export-ai-model"
@@ -1357,8 +1412,14 @@ defmodule MythweaverWeb.AIModelLive do
                 phx-change="validate"
                 phx-submit="save"
               >
+                <p :if={@copy_source} id="ai-model-copy-notice" class="ai-model-copy-notice">
+                  {copy_notice()}
+                </p>
                 <AIOwnership.owner_select
-                  :if={is_nil(@editing_model) and AI.owner_choice?(@current_scope)}
+                  :if={
+                    is_nil(@editing_model) and is_nil(@copy_source) and
+                      AI.owner_choice?(@current_scope)
+                  }
                   id="ai-model-form-owner"
                   value={@new_owner}
                   kind={:model}
@@ -2723,14 +2784,23 @@ defmodule MythweaverWeb.AIModelLive do
 
                 <.form_actions>
                   <.button patch={
-                    if @editing_model,
-                      do: ~p"/ai/models/#{@editing_model.id}/edit",
-                      else: ~p"/ai/models"
+                    cond do
+                      @editing_model -> ~p"/ai/models/#{@editing_model.id}/edit"
+                      @copy_source -> ~p"/ai/models/#{@copy_source.id}/edit"
+                      true -> ~p"/ai/models"
+                    end
                   }>
                     {dpgettext("ai", "button: discard edits to the AI model form", "Cancel")}
                   </.button>
                   <.button type="submit" variant="primary">
-                    {dpgettext("ai", "button: save the AI model form", "Save")}
+                    {if @copy_source,
+                      do:
+                        dpgettext(
+                          "ai",
+                          "button: save a personal copy of a site AI model",
+                          "Save as copy"
+                        ),
+                      else: dpgettext("ai", "button: save the AI model form", "Save")}
                   </.button>
                 </.form_actions>
               </.form>

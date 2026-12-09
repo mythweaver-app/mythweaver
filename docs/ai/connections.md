@@ -45,7 +45,7 @@ Click **Refresh** to list the models again. A model created this way belongs to 
 1. Open the connection.
 2. Under **Model connections**, pick the model in **Model** and click **Link**.
 
-You can only link a model with the same owner as the connection (site to site, personal to personal). If you have no models yet, the section offers **New model** instead.
+A site connection links only site models. Your own connection links your own models and, under **Site models** in the picker, the site models you may run. A site model set to **Only names (runtime-only)** isn't offered unless you may see hidden content. A site model linked to your own connection shows a **site** badge on its row. Your replies with that model use your connection first; see [Priority and weight](provider-selection.md#your-own-connections-first). If you have no models yet, the section offers **New model** instead.
 
 ## To change a link
 
@@ -64,7 +64,7 @@ The row's buttons:
 
 | Button | What it does |
 |---|---|
-| **Edit model** | Opens the model in **Models**. |
+| **Edit model** | Opens the model in **Models**. On a site model you may not edit, the button reads **Customize model** and opens a copy you can save as your own. See [Models](models.md#to-customize-a-site-model). |
 | **Send test message** | Sends the saved link a short test request. See below. |
 | **Disable** / **Enable** | Switches the link off or on. |
 | **Unlink** | Removes the link. The model itself stays. |

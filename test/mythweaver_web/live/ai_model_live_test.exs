@@ -391,6 +391,25 @@ defmodule MythweaverWeb.AIModelLiveTest do
     assert reloaded.context_window == 32_768
   end
 
+  test "a user saves a site model they can't edit as their own copy", %{scope: admin} do
+    {:ok, site} = AI.create_model(admin, %{name: "Site Gemma", api_model_id: "gemma", context_window: 8192}, site: true)
+    user = register_user!(%{role: :user})
+
+    {:ok, view, _html} = live(log_in_user(build_conn(), user), ~p"/ai/models/#{site.id}/edit")
+
+    assert has_element?(view, "#ai-model-copy-notice")
+    assert view |> element("#ai-model-form button[type=submit]") |> render() =~ "Save as copy"
+    refute has_element?(view, "#delete-ai-model")
+
+    view |> form("#ai-model-form", model: %{context_window: "4096"}) |> render_submit()
+
+    assert [copy] = AI.list_editable_models(Scope.for_user(user))
+    assert_patch(view, "/ai/models/#{copy.id}/edit")
+    assert copy.user_id == user.id
+    assert copy.context_window == 4096
+    assert AI.get_model!(site.id).context_window == 8192
+  end
+
   describe "Sharing panel" do
     test "the owner invites an own-key subscriber; My connection needs the permission", %{
       scope: scope,

@@ -708,7 +708,9 @@ defmodule MythweaverWeb.AIProviderLive do
   # `link_model/3` seeds `selection_deadline` from the chosen model's active siblings, so it needs the
   # model row rather than just its id.
   defp create_link(socket, params) do
-    case AI.get_editable_model(socket.assigns.current_scope, params["ai_model_id"]) do
+    scope = socket.assigns.current_scope
+
+    case AI.get_linkable_model(scope, socket.assigns.editing_provider, params["ai_model_id"]) do
       nil ->
         {:noreply, put_flash(socket, :error, pick_model_flash())}
 
@@ -816,7 +818,7 @@ defmodule MythweaverWeb.AIProviderLive do
       links: links,
       link_forms: forms,
       link_body_json: bodies,
-      model_options: AI.link_model_options(provider)
+      model_options: link_options(AI.link_model_options(socket.assigns.current_scope, provider))
     )
   end
 
@@ -826,6 +828,24 @@ defmodule MythweaverWeb.AIProviderLive do
       new_link_body_json: "{}"
     )
   end
+
+  # A personal connection's picker groups the user's own models apart from the site's.
+  defp link_options({own, []}), do: own
+
+  defp link_options({own, site}) do
+    Enum.reject(
+      [
+        {dpgettext("ai", "option group: the user's own AI models in the link picker", "My models"), own},
+        {dpgettext("ai", "option group: site AI models in the link picker", "Site models"), site}
+      ],
+      &match?({_, []}, &1)
+    )
+  end
+
+  defp site_model_on_personal?(provider, link), do: is_nil(link.model.user_id) and not is_nil(provider.user_id)
+
+  # A site model the user may not edit opens in copy mode (`AIModelLive`).
+  defp customize?(scope, link), do: is_nil(link.model.user_id) and not Scope.can?(scope, "site.ai.manage")
 
   ## Discovery and test messages
 
@@ -1781,6 +1801,16 @@ defmodule MythweaverWeb.AIProviderLive do
                     <.badge :if={link.api_model_id_override not in [nil, ""]}>
                       {dpgettext("ai", "badge: a model link overrides the API model id", "override")}
                     </.badge>
+                    <.badge
+                      :if={site_model_on_personal?(@editing_provider, link)}
+                      id={"ai-links-site-#{link.id}"}
+                    >
+                      {dpgettext(
+                        "ai",
+                        "badge: a site AI model linked to a personal connection",
+                        "site"
+                      )}
+                    </.badge>
                   </:summary_extra>
 
                   <.form
@@ -1814,8 +1844,17 @@ defmodule MythweaverWeb.AIProviderLive do
                         id={"edit-ai-link-model-#{link.id}"}
                         navigate={~p"/ai/models/#{link.ai_model_id}/edit"}
                       >
-                        <.lucide name="pencil" />
-                        {dpgettext("ai", "button: open the linked AI model's editor", "Edit model")}
+                        <%= if customize?(@current_scope, link) do %>
+                          <.lucide name="copy" />
+                          {dpgettext(
+                            "ai",
+                            "button: open a site AI model to save a personal copy of it",
+                            "Customize model"
+                          )}
+                        <% else %>
+                          <.lucide name="pencil" />
+                          {dpgettext("ai", "button: open the linked AI model's editor", "Edit model")}
+                        <% end %>
                       </.button>
                       <.button
                         id={"test-ai-link-#{link.id}"}
