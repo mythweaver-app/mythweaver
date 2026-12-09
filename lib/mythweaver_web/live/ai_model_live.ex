@@ -2806,38 +2806,39 @@ defmodule MythweaverWeb.AIModelLive do
               </.form>
             </.pane_section>
 
-            <.form
-              :if={@model_group_ids}
-              for={%{}}
-              as={:groups}
-              id="ai-model-groups-form"
-              phx-submit="save_model_groups"
-            >
-              <.input
-                name="groups[ids][]"
-                type="select"
-                multiple
-                label={
-                  dpgettext(
-                    "ai",
-                    "field label: groups allowed to run a site AI model",
-                    "Who may use it"
-                  )
-                }
-                options={@group_options}
-                value={@model_group_ids}
-                id="ai-model-groups-form-ids"
+            <.pane_section :if={@model_group_ids} id="ai-model-groups">
+              <.form
+                for={%{}}
+                as={:groups}
+                id="ai-model-groups-form"
+                phx-submit="save_model_groups"
               >
-                <:hint>
-                  {dgettext("ai", "Leave empty for everyone allowed to use site models.")}
-                </:hint>
-              </.input>
-              <.form_actions>
-                <.button type="submit" variant="primary">
-                  {dpgettext("ai", "button: save which groups may use a site AI model", "Save")}
-                </.button>
-              </.form_actions>
-            </.form>
+                <.input
+                  name="groups[ids][]"
+                  type="select"
+                  multiple
+                  label={
+                    dpgettext(
+                      "ai",
+                      "field label: groups allowed to run a site AI model",
+                      "Who may use it"
+                    )
+                  }
+                  options={@group_options}
+                  value={@model_group_ids}
+                  id="ai-model-groups-form-ids"
+                >
+                  <:hint>
+                    {dgettext("ai", "Leave empty for everyone allowed to use site models.")}
+                  </:hint>
+                </.input>
+                <.form_actions>
+                  <.button type="submit" variant="primary">
+                    {dpgettext("ai", "button: save which groups may use a site AI model", "Save")}
+                  </.button>
+                </.form_actions>
+              </.form>
+            </.pane_section>
 
             <.hf_compare :if={@hf_compare} compare={@hf_compare} />
             <.live_component
