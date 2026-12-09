@@ -190,6 +190,38 @@ defmodule MythweaverWeb.CommandPaletteTest do
       refute muted?(chat, b)
     end
 
+    test "Space marks without clearing the filter or moving the highlight; Shift-Space doesn't mark",
+         %{scope: scope, conn: conn, user: user} do
+      [player, mara, mina] = for name <- ~w(Player Mara Mina), do: character!(scope, name)
+
+      {:ok, chat} =
+        Chats.create_chat(Scope.for_user(user), %{
+          name: "chat-#{System.unique_integer([:positive])}",
+          participants: for(ch <- [player, mara, mina], do: %{character_id: ch.id}),
+          player_character_id: player.id
+        })
+
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+      open_toggle_mute(view)
+      type_arg(view, 0, "m")
+      assert has_element?(view, "#command-palette-suggestion-1", mina.name)
+
+      key(view, "ArrowDown")
+      key(view, " ")
+      assert has_element?(view, "#command-palette-suggestion-1[data-picked][aria-selected='true']", mina.name)
+      assert has_element?(view, "#command-palette-arg-0[value='m']")
+      assert has_element?(view, "#command-palette-suggestion-0", mara.name)
+
+      key(view, "ArrowUp")
+      key(view, " ", true)
+      refute has_element?(view, "#command-palette-suggestion-0[data-picked]")
+
+      key(view, "Enter")
+      refute has_element?(view, "#command-palette-dialog")
+      assert muted?(chat, mina)
+      refute muted?(chat, mara)
+    end
+
     test "generate reply queues marked speakers in mark order and numbers them",
          %{scope: scope, conn: conn, chat: chat, a: a, b: b} = context do
       Req.Test.set_req_test_to_shared(context)

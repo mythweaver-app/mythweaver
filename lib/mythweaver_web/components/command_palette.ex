@@ -194,7 +194,7 @@ defmodule MythweaverWeb.CommandPalette do
     |> push_event("command_palette:focus", %{id: "command-palette-input"})
   end
 
-  defp key(:args, " ", _shift, socket), do: toggle_pick(socket, socket.assigns.suggestion)
+  defp key(:args, " ", false, socket), do: toggle_pick(socket, socket.assigns.suggestion)
 
   defp key(_mode, _key, _shift, socket), do: socket
 
@@ -211,25 +211,16 @@ defmodule MythweaverWeb.CommandPalette do
 
   defp index(_value, _count), do: nil
 
-  # Marks or unmarks suggestion `i` in a multiple field, oldest mark first. Typed filter text is
-  # cleared so the whole list is back for the next mark.
+  # Marks or unmarks suggestion `i` in a multiple field, oldest mark first. The typed filter and
+  # the highlighted row stay as they are.
   defp toggle_pick(socket, i) do
     %{fields: fields, focused: focused, suggestions: suggestions} = socket.assigns
 
     case {Enum.at(fields, focused), Enum.at(suggestions, i)} do
       {%{param: %{multiple: _}, picks: picks} = field, %{value: value}} ->
         picks = if value in picks, do: List.delete(picks, value), else: picks ++ [value]
-        filtered? = String.trim(field.text) != ""
         field = %{field | picks: picks, error: nil}
-        field = if filtered?, do: %{field | text: "", value: nil}, else: field
-        socket = assign(socket, fields: List.replace_at(fields, focused, field), suggestion: i)
-
-        if filtered?,
-          do:
-            socket
-            |> refilter()
-            |> push_event("command_palette:value", %{id: "command-palette-arg-#{focused}", value: ""}),
-          else: socket
+        assign(socket, fields: List.replace_at(fields, focused, field), suggestion: i)
 
       _ ->
         socket
@@ -1212,8 +1203,9 @@ defmodule MythweaverWeb.CommandPalette do
             });
 
             this.el.addEventListener("keydown", (e) => {
-              // Space marks a suggestion in a multiple field; the filter ignores spaces anyway.
-              const space = e.key === " " && e.target.matches?.("[data-multiple]");
+              // Space marks a suggestion in a multiple field; Shift-Space types a space.
+              const space =
+                e.key === " " && !e.shiftKey && e.target.matches?.("[data-multiple]");
               if (e.isComposing || !(KEYS.includes(e.key) || space)) return;
               e.preventDefault();
               e.stopPropagation();

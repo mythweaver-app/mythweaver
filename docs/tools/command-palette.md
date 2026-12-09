@@ -22,7 +22,7 @@ The palette remembers your last 20 commands in this browser and lists them first
 
 `chat: generate reply` and `chat: toggle mute` can act on several characters at once.
 
-1. Highlight a character with **↑**/**↓** and press **Space** to mark it. Press **Space** again to unmark it. Marking clears any filter text you typed, so the whole list is back for the next mark.
+1. Highlight a character with **↑**/**↓** and press **Space** to mark it. Press **Space** again to unmark it. Marking keeps your filter text and the highlighted row. To type a space in the filter, press **Shift-Space**.
 2. Once something is marked, clicking a row marks or unmarks it instead of running the command.
 3. Press **Enter** to run the command on every marked character. With nothing marked, **Enter** runs it on the highlighted one.
 
