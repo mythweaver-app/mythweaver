@@ -1859,31 +1859,31 @@ msgstr "Formato regional"
 #, elixir-autogen, elixir-format
 msgctxt "setting description: generation.tool_calling"
 msgid "Lets a reply call tools while it is written: roll dice, read and set chat variables, search the chat's lore, and run your Tool scripts. Only chat-mode models that support tools use them, and only for new replies and regenerations. Each tool round is one more request. A chat's own Tool calling setting overrides this."
-msgstr ""
+msgstr "Permite que una respuesta llame a herramientas mientras se escribe: tirar dados, leer y definir variables del chat, buscar en el lore del chat y ejecutar tus scripts de herramienta. Solo los modelos en modo chat que admiten herramientas las usan, y solo para respuestas nuevas y regeneraciones. Cada ronda de herramientas es una solicitud más. El ajuste Llamadas a herramientas propio de un chat tiene prioridad."
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format
 msgctxt "setting description: generation.tool_rounds"
 msgid "Most rounds of tool calls one reply may make. After the last one the model is asked once more with tools off, so the reply always ends in text."
-msgstr ""
+msgstr "Máximo de rondas de llamadas a herramientas que puede hacer una respuesta. Tras la última, se consulta al modelo una vez más sin herramientas, así que la respuesta siempre termina en texto."
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format
 msgctxt "setting name: generation.tool_calling"
 msgid "Let characters use tools"
-msgstr ""
+msgstr "Permitir que los personajes usen herramientas"
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format
 msgctxt "setting name: generation.tool_rounds"
 msgid "Tool rounds per reply"
-msgstr ""
+msgstr "Rondas de herramientas por respuesta"
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format
 msgctxt "settings section heading: models.tools"
 msgid "Tool calling"
-msgstr ""
+msgstr "Llamadas a herramientas"
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format

@@ -622,16 +622,16 @@ msgstr "Mensajes n.º %{first_message}–n.º %{last_message}"
 #: lib/mythweaver/jobs.ex
 #, elixir-autogen, elixir-format
 msgid "The connection ended the stream with an error."
-msgstr ""
+msgstr "La conexión cerró la transmisión con un error."
 
 #. The provider's own error text (English, verbatim) follows the colon.
 #: lib/mythweaver/jobs.ex
 #, elixir-autogen, elixir-format
 msgid "The connection ended the stream with an error: %{provider_error}"
-msgstr ""
+msgstr "La conexión cerró la transmisión con un error: %{provider_error}"
 
 #: lib/mythweaver_web/client_strings.ex
 #, elixir-autogen, elixir-format
 msgctxt "status: generation job waiting in the AI provider's own queue, with its place in line"
 msgid "Provider queue #%{queue_position}"
-msgstr ""
+msgstr "Cola del proveedor #%{queue_position}"

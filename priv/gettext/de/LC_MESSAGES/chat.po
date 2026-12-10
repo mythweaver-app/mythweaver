@@ -4240,116 +4240,116 @@ msgstr "Für Vektor-Lore eingebettet"
 #, elixir-autogen, elixir-format
 msgid "%{failed_count} of %{edit_count} edit could not be applied."
 msgid_plural "%{failed_count} of %{edit_count} edits could not be applied."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%{failed_count} von %{edit_count} Änderung konnte nicht angewendet werden."
+msgstr[1] "%{failed_count} von %{edit_count} Änderungen konnten nicht angewendet werden."
 
 #. Shown when a refine was discarded because none of the model's find-and-replace edits matched the message.
 #: lib/mythweaver/generation/server.ex
 #, elixir-autogen, elixir-format
 msgid "None of the edits to %{character_name}'s message could be applied."
-msgstr ""
+msgstr "Keine der Änderungen an der Nachricht von %{character_name} konnte angewendet werden."
 
 #: lib/mythweaver_web/components/chat/chat_settings.ex
 #, elixir-autogen, elixir-format
 msgctxt "field label: whether replies in this chat may call tools"
 msgid "Tool calling"
-msgstr ""
+msgstr "Tool-Aufrufe"
 
 #: lib/mythweaver_web/components/chat/messages.ex
 #, elixir-autogen, elixir-format
 msgctxt "heading: tools a character's reply used"
 msgid "Used %{tool_count} tool"
 msgid_plural "Used %{tool_count} tools"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%{tool_count} Tool verwendet"
+msgstr[1] "%{tool_count} Tools verwendet"
 
 #: lib/mythweaver_web/components/chat/chat_settings.ex
 #, elixir-autogen, elixir-format
 msgctxt "option: chat tool calling"
 msgid "Off"
-msgstr ""
+msgstr "Aus"
 
 #: lib/mythweaver_web/components/chat/chat_settings.ex
 #, elixir-autogen, elixir-format
 msgctxt "option: chat tool calling"
 msgid "On"
-msgstr ""
+msgstr "Ein"
 
 #: lib/mythweaver_web/components/chat/chat_settings.ex
 #, elixir-autogen, elixir-format
 msgctxt "option: chat tool calling"
 msgid "Use my setting"
-msgstr ""
+msgstr "Meine Einstellung verwenden"
 
 #: lib/mythweaver_web/components/chat/messages.ex
 #, elixir-autogen, elixir-format
 msgctxt "status: a tool call cut off before it finished"
 msgid "Interrupted"
-msgstr ""
+msgstr "Unterbrochen"
 
 #: lib/mythweaver_web/components/chat/messages.ex
 #, elixir-autogen, elixir-format
 msgctxt "status: a tool call still running"
 msgid "Running…"
-msgstr ""
+msgstr "Läuft…"
 
 #: lib/mythweaver_web/components/chat/messages.ex
 #, elixir-autogen, elixir-format
 msgctxt "status: a tool call that failed"
 msgid "Failed"
-msgstr ""
+msgstr "Fehlgeschlagen"
 
 #: lib/mythweaver_web/components/chat/message_annotations.ex
 #, elixir-autogen, elixir-format
 msgid "Select the new passage in the message."
-msgstr ""
+msgstr "Wähle den neuen Abschnitt in der Nachricht aus."
 
 #: lib/mythweaver_web/components/chat/message_annotations.ex
 #, elixir-autogen, elixir-format
 msgctxt "aria label: icon button that edits this rewrite note"
 msgid "Edit note"
-msgstr ""
+msgstr "Notiz bearbeiten"
 
 #: lib/mythweaver_web/components/chat/message_annotations.ex
 #, elixir-autogen, elixir-format
 msgctxt "aria label: icon button that picks a new passage for the note"
 msgid "Select a different passage"
-msgstr ""
+msgstr "Anderen Abschnitt auswählen"
 
 #: lib/mythweaver_web/components/chat/message_annotations.ex
 #, elixir-autogen, elixir-format
 msgctxt "button: stop picking a new passage for the note"
 msgid "Cancel"
-msgstr ""
+msgstr "Abbrechen"
 
 #: lib/mythweaver_web/components/chat/message_annotations.ex
 #, elixir-autogen, elixir-format
 msgctxt "tooltip: icon button that edits this rewrite note"
 msgid "Edit note"
-msgstr ""
+msgstr "Notiz bearbeiten"
 
 #: lib/mythweaver_web/components/chat/message_annotations.ex
 #, elixir-autogen, elixir-format
 msgctxt "tooltip: icon button that picks a new passage for the note"
 msgid "Select a different passage"
-msgstr ""
+msgstr "Anderen Abschnitt auswählen"
 
 #: lib/mythweaver_web/components/chat/messages.ex
 #, elixir-autogen, elixir-format
 msgctxt "aria label: a reply's prompt size breakdown"
 msgid "Prompt breakdown"
-msgstr ""
+msgstr "Prompt-Aufschlüsselung"
 
 #: lib/mythweaver_web/components/chat/messages.ex
 #, elixir-autogen, elixir-format
 msgctxt "heading: prompt breakdown tooltip, the largest sections"
 msgid "Largest sections"
-msgstr ""
+msgstr "Größte Abschnitte"
 
 #: lib/mythweaver_web/components/chat/messages.ex
 #, elixir-autogen, elixir-format
 msgctxt "status: tokens of a prompt section in the breakdown tooltip"
 msgid "%{token_count} token"
 msgid_plural "%{token_count} tokens"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%{token_count} Token"
+msgstr[1] "%{token_count} Token"

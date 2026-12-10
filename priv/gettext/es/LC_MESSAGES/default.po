@@ -2220,4 +2220,4 @@ msgstr "Chat sin título"
 #, elixir-autogen, elixir-format
 msgctxt "option: script trigger"
 msgid "Model tool"
-msgstr ""
+msgstr "Herramienta del modelo"

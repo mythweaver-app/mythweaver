@@ -1199,27 +1199,27 @@ msgstr "no tienes permiso para hacer eso"
 #: lib/mythweaver/scripts/script.ex
 #, elixir-autogen, elixir-format
 msgid "a tool needs a description: the model reads it to decide when to call the tool"
-msgstr ""
+msgstr "una herramienta necesita una descripción: el modelo la lee para decidir cuándo llamarla"
 
 #: lib/mythweaver/scripts/script.ex
 #, elixir-autogen, elixir-format
 msgid "a tool's name may use only letters, digits, _ and -, up to 64 characters"
-msgstr ""
+msgstr "el nombre de una herramienta solo puede contener letras, dígitos, _ y -, hasta 64 caracteres"
 
 #: lib/mythweaver/scripts/script.ex
 #, elixir-autogen, elixir-format
 msgid "is the name of a built-in tool"
-msgstr ""
+msgstr "es el nombre de una herramienta integrada"
 
 #: lib/mythweaver/scripts.ex
 #, elixir-autogen, elixir-format
 msgid "must return a string, a number, a boolean, a table or nil."
-msgstr ""
+msgstr "debe devolver una cadena, un número, un booleano, una tabla o nil."
 
 #: lib/mythweaver/scripts/command.ex
 #, elixir-autogen, elixir-format
 msgid "tool parameter \"%{parameter_name}\" must be string, integer, number, boolean or \"a\"|\"b\" choices"
-msgstr ""
+msgstr "el parámetro de herramienta \"%{parameter_name}\" debe ser string, integer, number, boolean u opciones \"a\"|\"b\""
 
 #: lib/mythweaver/ai/sampler_params.ex
 #, elixir-autogen, elixir-format

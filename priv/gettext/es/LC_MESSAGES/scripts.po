@@ -1274,37 +1274,37 @@ msgstr "La cadena s con todos los metacaracteres de regex escapados, para buscar
 #: lib/mythweaver_web/live/script_live.ex
 #, elixir-autogen, elixir-format
 msgid "Offered to chat models as a tool named after this script, when tool calling is on. Describe it and its inputs with --- and ---@param lines at the top. A test run reads the sample text as the JSON arguments."
-msgstr ""
+msgstr "Se ofrece a los modelos de chat como una herramienta con el nombre de este script cuando las llamadas a herramientas están activadas. Descríbelo a él y a sus entradas con líneas --- y ---@param al principio. Una ejecución de prueba lee el texto de ejemplo como los argumentos JSON."
 
 #: lib/mythweaver/scripts/event_reference.ex
 #, elixir-autogen, elixir-format
 msgid "Return a table, a string, a number or a boolean: the model reads it as the tool's result. nil returns an empty result. mw.generation.* and mw.memory.* are refused here."
-msgstr ""
+msgstr "Devuelve una tabla, una cadena, un número o un booleano: el modelo lo lee como el resultado de la herramienta. nil devuelve un resultado vacío. mw.generation.* y mw.memory.* se rechazan aquí."
 
 #: lib/mythweaver/scripts/event_reference.ex
 #, elixir-autogen, elixir-format
 msgid "Runs when a character's reply calls this script as a tool. The model sees the script's name, its header description and its ---@param lines (string, integer, number, boolean or choices). Only the chat owner's own and enabled site scripts are offered."
-msgstr ""
+msgstr "Se ejecuta cuando la respuesta de un personaje llama a este script como herramienta. El modelo ve el nombre del script, la descripción de su cabecera y sus líneas ---@param (string, integer, number, boolean u opciones). Solo se ofrecen los scripts propios del dueño del chat y los scripts del sitio activados."
 
 #: lib/mythweaver/scripts/event_reference.ex
 #, elixir-autogen, elixir-format
 msgid "The arguments the model sent, checked against the ---@param lines."
-msgstr ""
+msgstr "Los argumentos que envió el modelo, comprobados con las líneas ---@param."
 
 #: lib/mythweaver_web/live/script_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "badge: script trigger, a model tool"
 msgid "Tool"
-msgstr ""
+msgstr "Herramienta"
 
 #: lib/mythweaver/scripts/script.ex
 #, elixir-autogen, elixir-format
 msgctxt "option: event that runs a script"
 msgid "Model tool"
-msgstr ""
+msgstr "Herramienta del modelo"
 
 #: lib/mythweaver_web/live/script_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "status: tool script test result; the result the model reads follows"
 msgid "The model reads:"
-msgstr ""
+msgstr "El modelo lee:"

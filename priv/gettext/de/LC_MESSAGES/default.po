@@ -2220,4 +2220,4 @@ msgstr "Unbenannter Chat"
 #, elixir-autogen, elixir-format
 msgctxt "option: script trigger"
 msgid "Model tool"
-msgstr ""
+msgstr "Modell-Tool"

@@ -1859,31 +1859,31 @@ msgstr "Regionalformat"
 #, elixir-autogen, elixir-format
 msgctxt "setting description: generation.tool_calling"
 msgid "Lets a reply call tools while it is written: roll dice, read and set chat variables, search the chat's lore, and run your Tool scripts. Only chat-mode models that support tools use them, and only for new replies and regenerations. Each tool round is one more request. A chat's own Tool calling setting overrides this."
-msgstr ""
+msgstr "Lässt eine Antwort beim Schreiben Tools aufrufen: würfeln, Chat-Variablen lesen und setzen, die Lore des Chats durchsuchen und deine Tool-Skripte ausführen. Nur Modelle im Chat-Modus, die Tools unterstützen, nutzen sie, und nur für neue Antworten und Neugenerierungen. Jede Tool-Runde ist eine weitere Anfrage. Die eigene Einstellung „Tool-Aufrufe“ eines Chats hat Vorrang."
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format
 msgctxt "setting description: generation.tool_rounds"
 msgid "Most rounds of tool calls one reply may make. After the last one the model is asked once more with tools off, so the reply always ends in text."
-msgstr ""
+msgstr "Höchstzahl an Tool-Runden, die eine Antwort machen darf. Nach der letzten wird das Modell noch einmal ohne Tools gefragt, sodass die Antwort immer mit Text endet."
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format
 msgctxt "setting name: generation.tool_calling"
 msgid "Let characters use tools"
-msgstr ""
+msgstr "Charaktere Tools nutzen lassen"
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format
 msgctxt "setting name: generation.tool_rounds"
 msgid "Tool rounds per reply"
-msgstr ""
+msgstr "Tool-Runden pro Antwort"
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format
 msgctxt "settings section heading: models.tools"
 msgid "Tool calling"
-msgstr ""
+msgstr "Tool-Aufrufe"
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format

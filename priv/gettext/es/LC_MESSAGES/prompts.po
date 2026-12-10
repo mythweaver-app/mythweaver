@@ -1580,4 +1580,4 @@ msgstr "El {{user}} de SillyTavern: anchors.player.name."
 #, elixir-autogen, elixir-format
 msgctxt "tooltip: what a template anchor path holds"
 msgid "True when the responding model's Refine with edits setting is on, so the Refine block asks for find-and-replace edits instead of the whole message."
-msgstr ""
+msgstr "True cuando el ajuste Refinar con ediciones del modelo que responde está activado, de modo que el bloque Refinar pide ediciones de buscar y reemplazar en lugar del mensaje entero."

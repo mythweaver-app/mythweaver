@@ -2875,18 +2875,18 @@ msgstr "(modelo base de %{model_repo})"
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "Refine asks the model for find-and-replace edits and applies them to the message, instead of having it write the whole message again. Turn it off for a model that garbles the edits; it then rewrites the message in full."
-msgstr ""
+msgstr "Refinar con ediciones pide al modelo ediciones de buscar y reemplazar y las aplica al mensaje, en lugar de hacer que reescriba el mensaje entero. Desactívalo para un modelo que estropea las ediciones; entonces reescribe el mensaje completo."
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "field label: AI model refines a message by find-and-replace edits"
 msgid "Refine with edits"
-msgstr ""
+msgstr "Refinar con ediciones"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "The model can call tools (functions). A chat-mode model with it may use tools in replies when tool calling is on, in Settings or the chat's own settings."
-msgstr ""
+msgstr "El modelo puede llamar a herramientas (funciones). Un modelo en modo chat con esta opción puede usar herramientas en sus respuestas cuando las llamadas a herramientas están activadas, en Ajustes o en los ajustes del propio chat."
 
 #. Notice atop a site AI model's form for a user who may not edit it.
 #: lib/mythweaver_web/live/ai_model_live.ex
