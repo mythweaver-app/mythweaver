@@ -180,6 +180,8 @@ local function imageMerge(tags: String): Workflow.Job = new {
   permissions {
     contents = "read"
     packages = "write"
+    `id-token` = "write"
+    attestations = "write"
   }
   steps {
     (catalog.`actions/download-artifact@v6`) {
@@ -214,12 +216,25 @@ local function imageMerge(tags: String): Workflow.Job = new {
         """#
     }
     new {
+      id = "inspect"
       name = "Inspect image"
       env {
         ["IMAGE"] = image
         ["VERSION"] = context.steps.outputs("meta", "version")
       }
-      run = #"docker buildx imagetools inspect "$IMAGE:$VERSION""#
+      run = #"""
+        docker buildx imagetools inspect "$IMAGE:$VERSION"
+        echo "digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)" >> "$GITHUB_OUTPUT"
+        """#
+    }
+    new {
+      name = "Attest the image"
+      uses = "actions/attest@v4"
+      with {
+        ["subject-name"] = image
+        ["subject-digest"] = context.steps.outputs("inspect", "digest")
+        ["push-to-registry"] = true
+      }
     }
   }
 }

@@ -109,7 +109,9 @@ jobs:
   image-merge:
     needs: image-build
     permissions:
+      attestations: write
       contents: read
+      id-token: write
       packages: write
     runs-on: ubuntu-24.04
     steps:
@@ -144,7 +146,16 @@ jobs:
           $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
           $(printf "$IMAGE@sha256:%s " *)
     - name: Inspect image
+      id: inspect
       env:
         IMAGE: ghcr.io/mythweaver-app/mythweaver
         VERSION: ${{ steps.meta.outputs.version }}
-      run: docker buildx imagetools inspect "$IMAGE:$VERSION"
+      run: |-
+        docker buildx imagetools inspect "$IMAGE:$VERSION"
+        echo "digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)" >> "$GITHUB_OUTPUT"
+    - name: Attest the image
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+      with:
+        subject-name: ghcr.io/mythweaver-app/mythweaver
+        subject-digest: ${{ steps.inspect.outputs.digest }}
+        push-to-registry: true
