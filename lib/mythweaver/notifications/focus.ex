@@ -4,7 +4,8 @@ defmodule Mythweaver.Notifications.Focus do
 
   Each connected LiveView registers its process under the user's id (`MythweaverWeb.NotificationsHook`)
   and records what its page's `.Notifications` hook reports: whether the tab is visible and has focus.
-  An entry vanishes with its process. Per node: with several nodes a tab on another node is not seen.
+  An entry vanishes with its process; the registry drops it a moment later, so `focused?/1` skips dead
+  processes. Per node: with several nodes a tab on another node is not seen.
   """
 
   @doc "Registers the calling process as one of `user_id`'s pages, not yet focused."
@@ -20,7 +21,11 @@ defmodule Mythweaver.Notifications.Focus do
     :ok
   end
 
-  @doc "Whether any of `user_id`'s pages has focus."
+  @doc "Whether any of `user_id`'s live pages has focus."
   @spec focused?(Ecto.UUID.t()) :: boolean()
-  def focused?(user_id), do: Enum.any?(Registry.lookup(__MODULE__, user_id), fn {_pid, focused?} -> focused? end)
+  def focused?(user_id) do
+    # The registry drops a dead page's entry asynchronously, after its exit reaches the registry.
+    Registry.lookup(__MODULE__, user_id)
+    |> Enum.any?(fn {pid, focused?} -> focused? and Process.alive?(pid) end)
+  end
 end
