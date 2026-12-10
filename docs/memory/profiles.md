@@ -12,7 +12,20 @@ A memory profile is a reusable bundle of settings for memory work: which model w
 2. Enter a **Name**, pick a **Model** (or leave **Chat model**), and pick the prompts.
 3. Adjust the entry settings and select **Save**.
 
-To start from the built-in profile, open **Default** and use it as a model for your own.
+To start from an existing profile, such as the built-in **Default**, duplicate it.
+
+## To duplicate a profile
+
+1. Open the profile and select **Duplicate**.
+2. Edit the copy, which opens in the editor. Its name is the original's with a number added, such as "Default 2".
+
+The copy is yours, so you can point it at your own models and prompts. A copy of a site or shared profile shows **Cloned from** and the original's name under its header. It keeps every setting of the original except these:
+
+- It is never the default.
+- Any model or prompt that belongs to someone other than you or the site is left unset, and so is a model you may not run. A profile with no model uses **Chat model**.
+
+> [!NOTE]
+> A site profile can use only site models and prompts, so its **Model** and prompt lists show nothing else. To run a site profile on your own model, duplicate it and edit the copy.
 
 ## To make a profile the default
 

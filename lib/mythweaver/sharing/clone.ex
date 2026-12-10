@@ -522,7 +522,7 @@ defmodule Mythweaver.Sharing.Clone do
       end)
 
     model = row(AI.Model, profile.ai_model_id)
-    overrides = %{ai_model_id: model && AI.usable?(ctx.scope, model) && model.id, default: false}
+    overrides = %{ai_model_id: if(model && AI.usable?(ctx.scope, model), do: model.id), default: false}
     {copy, ctx} = insert_copy(:memory_profile, profile, Map.merge(Map.new(prompts), overrides), ctx)
     {copy.id, ctx}
   end

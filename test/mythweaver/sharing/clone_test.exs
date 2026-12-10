@@ -7,6 +7,8 @@ defmodule Mythweaver.Sharing.CloneTest do
   alias Mythweaver.Lore
   alias Mythweaver.Lore.BookCharacter
   alias Mythweaver.Lore.LoreBook
+  alias Mythweaver.Memory.Profile
+  alias Mythweaver.Permissions.Group
   alias Mythweaver.Sharing
   alias Mythweaver.Sharing.Clone
 
@@ -97,5 +99,21 @@ defmodule Mythweaver.Sharing.CloneTest do
 
     {:ok, _} = Characters.delete_character(owner, character)
     assert Attachments.read(copy_avatar) == {:ok, @png}
+  end
+
+  test "a cloned memory profile drops a site model the user may not run", %{reader: reader} do
+    admin = scope!()
+
+    {:ok, model} =
+      Mythweaver.AI.create_model(admin, %{name: "Site#{System.unique_integer([:positive])}", api_model_id: "m"},
+        site: true
+      )
+
+    group_attrs = %{name: "G#{System.unique_integer([:positive])}"}
+    group = Repo.insert!(Group.changeset(%Group{}, group_attrs))
+    :ok = Mythweaver.AI.set_model_groups(admin, model, [group.id])
+    {:ok, site_profile} = Mythweaver.Memory.create_profile(admin, %{name: "Shared", ai_model_id: model.id}, site: true)
+
+    assert {:ok, %Profile{ai_model_id: nil}} = Clone.clone(reader, site_profile)
   end
 end

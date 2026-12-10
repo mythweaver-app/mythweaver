@@ -83,6 +83,7 @@ defmodule Mythweaver.Memory do
   alias Mythweaver.Prompts.Anchor
   alias Mythweaver.Prompts.Prompt
   alias Mythweaver.Repo
+  alias Mythweaver.Sharing.Clone
   alias Mythweaver.Sharing.Visibility
 
   require Logger
@@ -299,13 +300,17 @@ defmodule Mythweaver.Memory do
   @doc "Creates a memory profile owned per `Ownership.new_owner/3`: `scope`'s own, or the site's with `site: true`."
   def create_profile(%Scope{} = scope, attrs \\ %{}, opts \\ []) do
     with {:ok, owner} <- Ownership.new_owner(scope, Profile, opts) do
-      %Profile{user_id: owner}
-      |> profile_changeset(attrs)
-      |> validate_references(ai_model_id: Model)
-      |> validate_profile_prompts()
-      |> Repo.insert()
-      |> Changes.notify(:memory)
+      insert_profile(%Profile{user_id: owner}, attrs)
     end
+  end
+
+  defp insert_profile(%Profile{} = profile, attrs) do
+    profile
+    |> profile_changeset(attrs)
+    |> validate_references(ai_model_id: Model)
+    |> validate_profile_prompts()
+    |> Repo.insert()
+    |> Changes.notify(:memory)
   end
 
   def update_profile(%Scope{} = scope, %Profile{} = profile, attrs) do
@@ -316,6 +321,47 @@ defmodule Mythweaver.Memory do
       |> validate_profile_prompts()
       |> Repo.update()
       |> Changes.notify(:memory)
+    end
+  end
+
+  @doc """
+  Copies `profile` into a new profile owned per `Ownership.new_owner/2` (the scope's own; the
+  site's only for a site manager without `"content.memory.create"`): every setting, named by
+  `Mythweaver.Sharing.Clone.next_copy_name/4`, never the default. A prompt or model the copy may not
+  reference (not the site's or the copy owner's), or a model `scope` may not run (`AI.usable?/2`), is
+  left unset. A copy of another owner's profile records it in `cloned_from_type`/`cloned_from_id`.
+  `{:error, :unauthorized}` when `scope` may not use `profile` or create profiles.
+  """
+  @spec duplicate_profile(Scope.t(), Profile.t()) :: {:ok, Profile.t()} | {:error, Ecto.Changeset.t() | :unauthorized}
+  def duplicate_profile(%Scope{} = scope, %Profile{} = profile) do
+    with true <- Ownership.usable?(scope, profile) || {:error, :unauthorized},
+         {:ok, owner} <- Ownership.new_owner(scope, Profile) do
+      fields = Keyword.keys(Profile.prompt_purposes())
+      ids = fields |> Enum.map(&Map.fetch!(profile, &1)) |> Enum.reject(&is_nil/1)
+      prompt_owners = Map.new(Repo.all(from(p in Prompt, where: p.id in ^ids, select: {p.id, p.user_id})))
+
+      # The rule `validate_references/2` enforces: the site's or the copy owner's.
+      prompt_ids =
+        Map.new(fields, fn field ->
+          id = Map.fetch!(profile, field)
+          {field, if(id && Map.get(prompt_owners, id, :missing) in [nil, owner], do: id)}
+        end)
+
+      model = profile.ai_model_id && Repo.get(Model, profile.ai_model_id)
+      model_id = if model && model.user_id in [nil, owner] && AI.usable?(scope, model), do: model.id
+
+      attrs =
+        profile
+        |> Map.take(Profile.__schema__(:fields))
+        |> Map.merge(prompt_ids)
+        |> Map.merge(%{name: Clone.next_copy_name(Profile, profile.name, owner), ai_model_id: model_id})
+
+      base =
+        if profile.user_id == owner,
+          do: %Profile{user_id: owner},
+          else: %Profile{user_id: owner, cloned_from_type: :memory_profile, cloned_from_id: profile.id}
+
+      insert_profile(base, attrs)
     end
   end
 

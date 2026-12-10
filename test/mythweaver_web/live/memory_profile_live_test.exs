@@ -4,6 +4,7 @@ defmodule MythweaverWeb.MemoryProfileLiveTest do
   import Phoenix.LiveViewTest
 
   alias Mythweaver.Accounts.Scope
+  alias Mythweaver.AI
   alias Mythweaver.Memory
   alias Mythweaver.Prompts
 
@@ -102,5 +103,43 @@ defmodule MythweaverWeb.MemoryProfileLiveTest do
     assert [%{name: "Mine"} = own] = Memory.list_profiles(scope)
     assert own.user_id == user.id
     assert {:error, {:live_redirect, %{to: "/memory/profiles"}}} = live(conn, ~p"/memory/profiles/#{site.id}/edit")
+  end
+
+  test "duplicates a site profile into an own copy", %{scope: scope, conn: conn} do
+    {:ok, site} = Memory.create_profile(scope, %{name: "Site"}, site: true)
+    {:ok, view, _html} = live(conn, ~p"/memory/profiles/#{site.id}/edit")
+
+    view |> element("#duplicate-memory-profile") |> render_click()
+
+    copy = Enum.find(Memory.list_profiles(scope), &(&1.name == "Site 2"))
+    assert copy.user_id == scope.user.id
+    assert_patch(view, ~p"/memory/profiles/#{copy.id}/edit")
+    assert has_element?(view, "#memory-profile-lineage")
+    assert has_element?(view, "#memory-profiles-#{copy.id}")
+  end
+
+  test "a site profile's model select lists only site models", %{scope: scope, conn: conn} do
+    {:ok, site_model} =
+      AI.create_model(scope, %{name: "Site#{System.unique_integer([:positive])}", api_model_id: "m"}, site: true)
+
+    {:ok, own_model} = AI.create_model(scope, %{name: "Own#{System.unique_integer([:positive])}", api_model_id: "m"})
+    {:ok, site} = Memory.create_profile(scope, %{name: "Site"}, site: true)
+    own = profile!(scope, "Own")
+    site_option = "#memory-profile-form-model option[value='#{site_model.id}']"
+    own_option = "#memory-profile-form-model option[value='#{own_model.id}']"
+
+    {:ok, view, _html} = live(conn, ~p"/memory/profiles/#{site.id}/edit")
+    assert has_element?(view, site_option)
+    refute has_element?(view, own_option)
+
+    {:ok, view, _html} = live(conn, ~p"/memory/profiles/#{own.id}/edit")
+    assert has_element?(view, site_option)
+    assert has_element?(view, own_option)
+
+    {:ok, view, _html} = live(conn, ~p"/memory/profiles/new")
+    assert has_element?(view, own_option)
+    view |> element("#memory-profile-form") |> render_change(%{"owner" => "site", "profile" => %{name: "X"}})
+    assert has_element?(view, site_option)
+    refute has_element?(view, own_option)
   end
 end

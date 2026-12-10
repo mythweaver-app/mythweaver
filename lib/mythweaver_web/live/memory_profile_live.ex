@@ -40,7 +40,8 @@ defmodule MythweaverWeb.MemoryProfileLive do
        editing_profile: nil,
        new_owner: "personal",
        selected_id: nil,
-       kept_options: %{}
+       kept_options: %{},
+       site_row?: false
      )
      |> assign_options()
      |> stream_configure(:memory_profiles, dom_id: &"memory-profiles-#{&1.id}")
@@ -50,9 +51,21 @@ defmodule MythweaverWeb.MemoryProfileLive do
      |> LiveSync.attach_editor([:memory, :ai, :prompts], &sync/2)}
   end
 
+  # A site row may reference only site models and prompts (`Memory`'s reference rule), so its
+  # selects list only those.
   defp assign_options(socket) do
-    scope = socket.assigns.current_scope
-    assign(socket, model_options: AI.model_options(scope), prompt_options: prompt_options(scope))
+    %{current_scope: scope, site_row?: site?} = socket.assigns
+
+    assign(socket,
+      model_options: for(m <- AI.list_models(scope), not site? or is_nil(m.user_id), do: {m.name, m.id}),
+      prompt_options: prompt_options(scope, site?)
+    )
+  end
+
+  defp put_site_row(socket, site?) do
+    if socket.assigns.site_row? == site?,
+      do: socket,
+      else: socket |> assign(site_row?: site?) |> assign_options()
   end
 
   defp sync(socket, kinds) do
@@ -78,14 +91,17 @@ defmodule MythweaverWeb.MemoryProfileLive do
   end
 
   # Each prompt select lists only prompts of its purpose; a purpose several fields share is read once.
-  defp prompt_options(scope) do
+  defp prompt_options(scope, site?) do
     purposes = Profile.prompt_purposes()
 
     by_purpose =
       purposes
       |> Keyword.values()
       |> Enum.uniq()
-      |> Map.new(fn purpose -> {purpose, Enum.map(Prompts.list_prompts(scope, purpose), &{&1.name, &1.id})} end)
+      |> Map.new(fn purpose ->
+        prompts = for p <- Prompts.list_prompts(scope, purpose), not site? or is_nil(p.user_id), do: {p.name, p.id}
+        {purpose, prompts}
+      end)
 
     Map.new(purposes, fn {field, purpose} -> {field, Map.fetch!(by_purpose, purpose)} end)
   end
@@ -139,6 +155,7 @@ defmodule MythweaverWeb.MemoryProfileLive do
       selected_id: nil,
       kept_options: %{}
     )
+    |> put_site_row(OwnerSelect.site_row?(nil, socket.assigns.current_scope, Profile, "personal"))
     |> stream_profiles()
   end
 
@@ -153,6 +170,8 @@ defmodule MythweaverWeb.MemoryProfileLive do
   end
 
   defp edit(socket, profile) do
+    socket = put_site_row(socket, is_nil(profile.user_id))
+
     socket
     |> assign(form: to_form(Memory.change_profile(profile)), editing_profile: profile, selected_id: profile.id)
     |> assign(kept_options: kept_options(socket, profile))
@@ -179,7 +198,15 @@ defmodule MythweaverWeb.MemoryProfileLive do
       |> Memory.change_profile(params)
       |> Map.put(:action, :validate)
 
-    {:noreply, assign(socket, form: to_form(changeset), new_owner: OwnerSelect.choice(all))}
+    choice = OwnerSelect.choice(all)
+    socket = assign(socket, form: to_form(changeset), new_owner: choice)
+
+    socket =
+      if socket.assigns.editing_profile,
+        do: socket,
+        else: put_site_row(socket, OwnerSelect.site_row?(nil, socket.assigns.current_scope, Profile, choice))
+
+    {:noreply, socket}
   end
 
   def handle_event("save", %{"profile" => params} = all, socket) do
@@ -218,6 +245,22 @@ defmodule MythweaverWeb.MemoryProfileLive do
      |> assign(editing_profile: profile)
      |> put_flash(:info, default_flash(profile.name))
      |> stream_profiles()}
+  end
+
+  def handle_event("duplicate", _params, %{assigns: %{editing_profile: %Profile{} = profile}} = socket) do
+    case Memory.duplicate_profile(socket.assigns.current_scope, profile) do
+      {:ok, copy} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, duplicated_flash(copy.name))
+         |> push_patch(to: ~p"/memory/profiles/#{copy.id}/edit")}
+
+      {:error, :unauthorized} ->
+        {:noreply, flash_unauthorized(socket)}
+
+      {:error, %Ecto.Changeset{}} ->
+        {:noreply, put_flash(socket, :error, duplicate_failed_flash(profile.name))}
+    end
   end
 
   def handle_event("delete", _params, %{assigns: %{editing_profile: %Profile{} = profile}} = socket) do
@@ -333,6 +376,23 @@ defmodule MythweaverWeb.MemoryProfileLive do
   defp saved_flash(name) do
     gettext_comment("Flash after a memory profile was saved.")
     dpgettext("memory", "status: a memory profile was saved", "%{profile_name} saved", profile_name: name)
+  end
+
+  defp duplicated_flash(name) do
+    gettext_comment("Flash after a memory profile was duplicated; the name is the copy's.")
+
+    dpgettext("memory", "status: a memory profile copy was created", "%{profile_name} created", profile_name: name)
+  end
+
+  defp duplicate_failed_flash(name) do
+    gettext_comment("Flash when duplicating a memory profile failed.")
+
+    dpgettext(
+      "memory",
+      "status: duplicating a memory profile failed",
+      "Could not duplicate %{profile_name}",
+      profile_name: name
+    )
   end
 
   defp save_failed_flash do
@@ -490,6 +550,15 @@ defmodule MythweaverWeb.MemoryProfileLive do
                   item={@editing_profile}
                   current_scope={@current_scope}
                 />
+                <.button
+                  :if={Ownership.can_create?(@current_scope, Profile)}
+                  size="sm"
+                  id="duplicate-memory-profile"
+                  phx-click="duplicate"
+                >
+                  <.lucide name="copy" />
+                  {dpgettext("memory", "button: duplicate the open memory profile", "Duplicate")}
+                </.button>
                 <.button
                   :if={!@editing_profile.default}
                   size="sm"

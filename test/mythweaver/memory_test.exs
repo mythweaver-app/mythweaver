@@ -12,6 +12,7 @@ defmodule Mythweaver.MemoryTest do
   alias Mythweaver.Memory.SidePrompts
   alias Mythweaver.Memory.Workers
   alias Mythweaver.Messages
+  alias Mythweaver.Permissions.Group
   alias Mythweaver.Prompts
 
   setup do
@@ -300,6 +301,62 @@ defmodule Mythweaver.MemoryTest do
     end
   end
 
+  describe "duplicate_profile/2" do
+    test "a site profile becomes the user's own copy, which takes a personal model", %{scope: admin} do
+      user = scope!(%{role: :user})
+      site_prompt = prompt!(admin, "Site memory", :memory, site: true)
+      site_model = site_model!(admin)
+
+      {:ok, site} =
+        Memory.create_profile(admin, %{name: "Shared", ai_model_id: site_model.id, memory_prompt_id: site_prompt.id},
+          site: true
+        )
+
+      assert {:ok, copy} = Memory.duplicate_profile(user, site)
+      assert copy.user_id == user.user.id
+      assert copy.name == "Shared 2"
+      refute copy.default
+      assert copy.memory_prompt_id == site_prompt.id
+      assert copy.ai_model_id == site_model.id
+      assert {copy.cloned_from_type, copy.cloned_from_id} == {:memory_profile, site.id}
+
+      {:ok, own_model} = AI.create_model(user, %{name: "Mine#{System.unique_integer([:positive])}", api_model_id: "m"})
+      own_id = own_model.id
+      assert {:ok, %{ai_model_id: ^own_id}} = Memory.update_profile(user, copy, %{ai_model_id: own_id})
+    end
+
+    test "a copy of an own profile records no source" do
+      user = scope!(%{role: :user})
+      {:ok, own} = Memory.create_profile(user, %{name: "Mine"})
+
+      assert {:ok, copy} = Memory.duplicate_profile(user, own)
+      assert copy.name == "Mine 2"
+      assert copy.cloned_from_type == nil
+    end
+
+    test "another user's private profile is refused" do
+      user = scope!(%{role: :user})
+      {:ok, theirs} = Memory.create_profile(scope!(%{role: :user}), %{name: "Theirs"})
+
+      assert {:error, :unauthorized} = Memory.duplicate_profile(user, theirs)
+    end
+
+    test "a site model the user may not run is left unset", %{scope: admin} do
+      user = scope!(%{role: :user})
+      site_prompt = prompt!(admin, "Site memory", :memory, site: true)
+      site_model = restricted_site_model!(admin)
+
+      {:ok, site} =
+        Memory.create_profile(admin, %{name: "Shared", ai_model_id: site_model.id, memory_prompt_id: site_prompt.id},
+          site: true
+        )
+
+      assert {:ok, copy} = Memory.duplicate_profile(user, site)
+      assert copy.ai_model_id == nil
+      assert copy.memory_prompt_id == site_prompt.id
+    end
+  end
+
   describe "import_records/3" do
     test "writes records for unrecorded members and wires consolidations, canonicals and sources", %{scope: scope} do
       chat = chat!(scope)
@@ -404,6 +461,22 @@ defmodule Mythweaver.MemoryTest do
   defp prompt!(scope, name, purpose, opts \\ []) do
     {:ok, prompt} = Prompts.create_prompt(scope, %{name: name, purpose: purpose}, opts)
     prompt
+  end
+
+  defp site_model!(admin) do
+    {:ok, model} =
+      AI.create_model(admin, %{name: "Site#{System.unique_integer([:positive])}", api_model_id: "m"}, site: true)
+
+    model
+  end
+
+  # A site model only members of a fresh group may run.
+  defp restricted_site_model!(admin) do
+    model = site_model!(admin)
+    attrs = %{name: "G#{System.unique_integer([:positive])}"}
+    group = Repo.insert!(Group.changeset(%Group{}, attrs))
+    :ok = AI.set_model_groups(admin, model, [group.id])
+    model
   end
 
   defp record!(scope, book, chat, kind, tier) do

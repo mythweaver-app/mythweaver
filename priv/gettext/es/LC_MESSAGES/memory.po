@@ -2870,3 +2870,23 @@ msgstr[1] "%{message_count} mensajes elegidos: %{message_numbers}"
 msgctxt "status: memory tiers that have enough entries to consolidate"
 msgid "Ready to consolidate: %{tier_names}"
 msgstr "Listo para consolidar: %{tier_names}"
+
+#: lib/mythweaver_web/live/memory_profile_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "button: duplicate the open memory profile"
+msgid "Duplicate"
+msgstr "Duplicar"
+
+#. Flash after a memory profile was duplicated; the name is the copy's.
+#: lib/mythweaver_web/live/memory_profile_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "status: a memory profile copy was created"
+msgid "%{profile_name} created"
+msgstr "%{profile_name} creado"
+
+#. Flash when duplicating a memory profile failed.
+#: lib/mythweaver_web/live/memory_profile_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "status: duplicating a memory profile failed"
+msgid "Could not duplicate %{profile_name}"
+msgstr "No se pudo duplicar %{profile_name}"
