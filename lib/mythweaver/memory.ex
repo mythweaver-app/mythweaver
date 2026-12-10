@@ -286,6 +286,10 @@ defmodule Mythweaver.Memory do
   @doc "The default profile for `scope`: its own default, else the site's, or nil."
   def default_profile(%Scope{user: user}), do: default_for(user && user.id)
 
+  @doc "The profile a chat with no profile picked uses (`profile_for/2`'s fallback): its owner's default, else the site's, or nil."
+  @spec chat_default_profile(Chat.t()) :: Profile.t() | nil
+  def chat_default_profile(%Chat{} = chat), do: default_for(owner_of(chat))
+
   # The owner's own default first, then the site's; never a shared profile's default flag.
   defp default_for(owner_id) do
     from(p in Profile,
@@ -421,7 +425,7 @@ defmodule Mythweaver.Memory do
     profile_id = Repo.one(from(s in ChatSettings, where: s.chat_id == ^chat_id, select: s.profile_id))
     owner_id = owner_of(chat)
 
-    case (profile_id && Repo.get(Ownership.for_owner(Profile, owner_id), profile_id)) || default_for(owner_id) do
+    case (profile_id && Repo.get(Ownership.for_owner(Profile, owner_id), profile_id)) || chat_default_profile(chat) do
       %Profile{} = profile -> {:ok, profile}
       nil -> {:error, :no_profile}
     end

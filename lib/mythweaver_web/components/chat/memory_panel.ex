@@ -787,7 +787,7 @@ defmodule MythweaverWeb.Chat.MemoryPanel do
             field={@panel.settings_form[:profile_id]}
             type="select"
             label={dpgettext("memory", "field label: memory profile of the chat", "Profile")}
-            prompt={dpgettext("memory", "option: use the default memory profile", "Default")}
+            prompt={default_profile_option(@panel.default_profile_name)}
             options={@panel.profile_options}
             id="memory-settings-profile"
             aria-describedby="memory-settings-profile-help"
@@ -1346,6 +1346,15 @@ defmodule MythweaverWeb.Chat.MemoryPanel do
 
   defp default_trigger_prompt(:tokens),
     do: dpgettext("memory", "option: use the default automatic memory trigger", "Default (Token threshold)")
+
+  defp default_profile_option(nil), do: dpgettext("memory", "option: use the default memory profile", "Default")
+
+  defp default_profile_option(name),
+    do:
+      dpgettext(
+        "memory",
+        "option: use the default memory profile, with the name of the profile it resolves to",
+        "Default (%{profile_name})", profile_name: name)
 
   defp auto_hide_options do
     [

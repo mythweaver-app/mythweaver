@@ -2890,3 +2890,9 @@ msgstr "%{profile_name} erstellt"
 msgctxt "status: duplicating a memory profile failed"
 msgid "Could not duplicate %{profile_name}"
 msgstr "%{profile_name} konnte nicht dupliziert werden"
+
+#: lib/mythweaver_web/components/chat/memory_panel.ex
+#, elixir-autogen, elixir-format
+msgctxt "option: use the default memory profile, with the name of the profile it resolves to"
+msgid "Default (%{profile_name})"
+msgstr "Standard (%{profile_name})"

@@ -97,7 +97,7 @@ The **Settings** tab holds **This chat's memory settings**. Select **Save settin
 | **Memory book** | The lore book this chat's memories are saved to. **Create automatically** makes one, bound to this chat, on the first save. |
 | **Lock this book to** a character | Solo chats only. Locks the memory book to the chat's character, so it follows the character into your other chats. See [Character books and locks](character-books.md). |
 | **Always present (silent witnesses)** | Characters present in every new memory besides whoever speaks: the memory names them, is filtered to them, and is copied into their character books. |
-| **Profile** | The memory profile this chat uses. **Default** uses your default memory profile. |
+| **Profile** | The memory profile this chat uses. **Default** uses the chat owner's default memory profile, or the site's default when the owner has none, and the option shows that profile's name in parentheses. |
 | **Create memories automatically** | Writes a memory of the newest scene whenever the trigger is reached. |
 | **Trigger** | **Every N messages** or **Token threshold**. The default follows `/settings/memory`. |
 | **Interval** | With the message trigger, how many new messages past the boundary (buffer not counted) make a memory. |

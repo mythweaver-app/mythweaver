@@ -4363,6 +4363,17 @@ defmodule MythweaverWeb.MainChatLiveTest do
       assert has_element?(view, "#{guarded}[data-saved]")
     end
 
+    test "the profile picker's blank option names the default profile it uses", %{scope: scope, conn: conn, chat: chat} do
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}/memory?tab=settings")
+      assert has_element?(view, "#memory-settings-profile option[value='']", "Default")
+
+      {:ok, profile} = Memory.create_profile(scope, %{name: "Terse"})
+      {:ok, _} = Memory.set_default_profile(scope, profile)
+
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}/memory?tab=settings")
+      assert has_element?(view, "#memory-settings-profile option[value='']", "Default (Terse)")
+    end
+
     test "a user's book pickers offer only books they may edit", %{scope: admin} do
       user = register_user!(%{role: :user})
       user_scope = Scope.for_user(user)

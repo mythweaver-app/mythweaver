@@ -1048,6 +1048,8 @@ defmodule MythweaverWeb.MainChatLive.MemoryPanel do
       # Each review form's last `phx-change` params (`memory_review_change`), by job id.
       review_edits: %{},
       profile_options: Enum.map(Memory.list_usable_profiles(scope), &{&1.name, &1.id}),
+      # Named in the picker's blank option, which a profile called "Default" would otherwise twin.
+      default_profile_name: with(%{name: name} <- Memory.chat_default_profile(chat), do: name),
       book_options: Enum.map(Memory.list_memory_books(scope), &{&1.name, &1.id}),
       participant_options:
         Enum.map(chat.participants, &{Chat.participant_name(chat, &1.character_id), &1.character_id}),
