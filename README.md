@@ -7,6 +7,11 @@ Mythweaver is a self-hosted app for AI role-play, in the vein of
 them lore books, memory and prompt templates, and connect any OpenAI-compatible model provider,
 local or hosted.
 
+<p align="center">
+  <a href="https://mythweaver-app.github.io/mythweaver/"><img alt="Docs" src="https://img.shields.io/badge/docs-purple?style=for-the-badge"></a>
+  <a href="https://github.com/mythweaver-app/mythweaver/releases/latest"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/mythweaver-app/mythweaver?style=for-the-badge&label=Latest&color=green"></a>
+</p>
+
 ## Install
 
 You need Docker with Docker Compose 2.23.1 or newer.
@@ -40,9 +45,7 @@ source), see [Installation](docs/administration/installation.md).
 
 ## Documentation & Support
 
-The published documentation site is coming soon. Until then, the pages are in [`docs/`](docs/);
-start with [Installation](docs/administration/installation.md) and
-[Environment variables](docs/administration/configuration.md).
+Detailed documentation is available at [mythweaver-app.github.io/mythweaver/](https://mythweaver-app.github.io/mythweaver/).
 
 Support is handled through Github Issues and through [Discord](https://discord.gg/mX3Ghk43dg).
 
