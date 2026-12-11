@@ -76,6 +76,15 @@ defmodule MythweaverWeb.MainChatLive.MembershipTest do
       render_click(view, "open_chat_variables", %{})
       render_click(view, "open_prompt_inspector", %{"message_id" => message.id})
       refute has_element?(view, "#prompt-inspector")
+
+      # The command palette offers the chat's controls to every role: a guest's are refused.
+      for event <-
+            ~w(toggle_auto_mode clear_queue resume_queue toggle_mute_all memory_show_highest memory_clear_highest) do
+        send(view.pid, {MythweaverWeb.CommandPalette, :chat_event, event, %{}})
+      end
+
+      render_click(view, "dequeue", %{"id" => "1"})
+      render_click(view, "memory_set_highest", %{"number" => "1"})
       assert render(view) =~ "Hello from the owner"
     end
 

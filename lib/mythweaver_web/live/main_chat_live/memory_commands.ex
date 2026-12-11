@@ -61,33 +61,42 @@ defmodule MythweaverWeb.MainChatLive.MemoryCommands do
   def handle_event("memory_disable_all_side_prompts", _params, socket), do: set_all_side_prompts(socket, false)
 
   def handle_event("memory_show_highest", _params, %{assigns: %{selected_chat: %{} = chat}} = socket) do
-    message =
-      case Memory.chat_settings(socket.assigns.current_scope, chat).highest_processed do
-        nil ->
-          dgettext("chat", "No messages have been processed.")
+    scope = socket.assigns.current_scope
 
-        position ->
-          processed_through_flash(position + 1)
-      end
+    if Mythweaver.Chats.authorize(scope, chat, :inspect) == :ok do
+      message =
+        case Memory.chat_settings(scope, chat).highest_processed do
+          nil ->
+            dgettext("chat", "No messages have been processed.")
 
-    {:noreply, put_flash(socket, :info, message)}
+          position ->
+            processed_through_flash(position + 1)
+        end
+
+      {:noreply, put_flash(socket, :info, message)}
+    else
+      {:noreply, flash_unauthorized(socket)}
+    end
   end
 
   def handle_event("memory_set_highest", %{"number" => number}, %{assigns: %{selected_chat: %{} = chat}} = socket) do
     case Integer.parse(to_string(number)) do
       {display, ""} when display in 1..2_147_483_647//1 ->
-        {:ok, _} = Memory.set_highest_processed(socket.assigns.current_scope, chat, display - 1)
-
-        {:noreply, socket |> MemoryPanel.reload() |> put_flash(:info, processed_through_flash(display))}
+        {:noreply, set_highest(socket, chat, display - 1, processed_through_flash(display))}
 
       _ ->
         {:noreply, socket}
     end
   end
 
-  def handle_event("memory_clear_highest", _params, %{assigns: %{selected_chat: %{} = chat}} = socket) do
-    {:ok, _} = Memory.set_highest_processed(socket.assigns.current_scope, chat, nil)
-    {:noreply, socket |> MemoryPanel.reload() |> put_flash(:info, processed_cleared_flash())}
+  def handle_event("memory_clear_highest", _params, %{assigns: %{selected_chat: %{} = chat}} = socket),
+    do: {:noreply, set_highest(socket, chat, nil, processed_cleared_flash())}
+
+  defp set_highest(socket, chat, position, flash) do
+    case Memory.set_highest_processed(socket.assigns.current_scope, chat, position) do
+      {:ok, _settings} -> socket |> MemoryPanel.reload() |> put_flash(:info, flash)
+      {:error, :unauthorized} -> flash_unauthorized(socket)
+    end
   end
 
   defp set_all_side_prompts(%{assigns: %{selected_chat: %{} = _chat}} = socket, enabled) do

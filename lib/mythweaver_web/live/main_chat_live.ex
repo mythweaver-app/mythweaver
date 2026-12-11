@@ -383,6 +383,11 @@ defmodule MythweaverWeb.MainChatLive do
   defp roleplay?(%Chat{kind: :roleplay}), do: true
   defp roleplay?(_chat), do: false
 
+  # A generation control's result: the command palette offers these to every role, so a refusal
+  # (a guest's, say) is a flash, never a crash.
+  defp refusal_flash(:ok, socket), do: socket
+  defp refusal_flash({:error, :unauthorized}, socket), do: flash_unauthorized(socket)
+
   # `.UnreadBadge` counts each `message_arrived` while the tab is away, loaded row or not. A new reply's
   # row is created when generation starts, while the sender is usually still looking, so it counts
   # when it finishes; a continue or refine re-announces an existing message and never counts.
@@ -702,10 +707,8 @@ defmodule MythweaverWeb.MainChatLive do
   end
 
   def handle_event("toggle_auto_mode", _params, socket) do
-    :ok =
-      Generation.set_auto(socket.assigns.current_scope, socket.assigns.selected_chat, !socket.assigns.turn_state.auto?)
-
-    {:noreply, socket}
+    %{current_scope: scope, selected_chat: chat, turn_state: turn_state} = socket.assigns
+    {:noreply, scope |> Generation.set_auto(chat, !turn_state.auto?) |> refusal_flash(socket)}
   end
 
   def handle_event("open_queue", _params, socket), do: {:noreply, assign(socket, queue_open?: true)}
@@ -713,21 +716,23 @@ defmodule MythweaverWeb.MainChatLive do
 
   def handle_event("dequeue", %{"id" => id}, socket) do
     case Integer.parse(id) do
-      {entry_id, ""} -> :ok = Generation.dequeue(socket.assigns.current_scope, socket.assigns.selected_chat, entry_id)
-      _ -> :ok
-    end
+      {entry_id, ""} ->
+        %{current_scope: scope, selected_chat: chat} = socket.assigns
+        {:noreply, scope |> Generation.dequeue(chat, entry_id) |> refusal_flash(socket)}
 
-    {:noreply, socket}
+      _ ->
+        {:noreply, socket}
+    end
   end
 
   def handle_event("clear_queue", _params, socket) do
-    :ok = Generation.clear_queue(socket.assigns.current_scope, socket.assigns.selected_chat)
-    {:noreply, socket}
+    %{current_scope: scope, selected_chat: chat} = socket.assigns
+    {:noreply, scope |> Generation.clear_queue(chat) |> refusal_flash(socket)}
   end
 
   def handle_event("resume_queue", _params, socket) do
-    :ok = Generation.resume(socket.assigns.current_scope, socket.assigns.selected_chat)
-    {:noreply, socket}
+    %{current_scope: scope, selected_chat: chat} = socket.assigns
+    {:noreply, scope |> Generation.resume(chat) |> refusal_flash(socket)}
   end
 
   def handle_event("toggle_mute", %{"id" => id}, socket) do
@@ -794,8 +799,11 @@ defmodule MythweaverWeb.MainChatLive do
           targets ->
             mute? = Enum.any?(targets, &(not &1.muted))
             ids = Enum.map(targets, & &1.id)
-            {:ok, updated} = Chats.set_participants_muted(socket.assigns.current_scope, chat, ids, mute?)
-            {:noreply, assign(socket, selected_chat: updated)}
+
+            case Chats.set_participants_muted(socket.assigns.current_scope, chat, ids, mute?) do
+              {:ok, updated} -> {:noreply, assign(socket, selected_chat: updated)}
+              {:error, :unauthorized} -> {:noreply, flash_unauthorized(socket)}
+            end
         end
     end
   end
