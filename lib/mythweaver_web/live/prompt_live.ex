@@ -234,6 +234,12 @@ defmodule MythweaverWeb.PromptLive do
              |> put_flash(:info, created_flash(copy.name))
              |> push_patch(to: ~p"/prompts/#{copy.id}/edit")}
 
+          {:held, hold} ->
+            {:noreply, flash_held(socket, hold)}
+
+          {:error, :hold_limit} ->
+            {:noreply, flash_hold_limit(socket)}
+
           {:error, :quota_exceeded} ->
             {:noreply, flash_quota(socket, "quota.prompts")}
 

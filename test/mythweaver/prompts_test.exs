@@ -1,9 +1,13 @@
 defmodule Mythweaver.PromptsTest do
   use Mythweaver.DataCase
 
+  alias Mythweaver.Accounts.Scope
   alias Mythweaver.AI
   alias Mythweaver.Characters
   alias Mythweaver.Chats
+  alias Mythweaver.Moderation.Gate
+  alias Mythweaver.Moderation.Holds
+  alias Mythweaver.Moderation.Rules
   alias Mythweaver.Prompts
   alias Mythweaver.Prompts.Binding
 
@@ -41,6 +45,33 @@ defmodule Mythweaver.PromptsTest do
     test "appends a 2 when there is no trailing number", %{scope: scope} do
       assert {:ok, copy} = Prompts.duplicate_prompt(scope, prompt(scope, "Narrator"))
       assert copy.name == "Narrator 2"
+    end
+
+    test "a held duplicate is not saved until approved, then has its blocks" do
+      user = scope!(%{role: :user})
+      :ok = Mythweaver.Permissions.put_grant!(user.user, "moderation.prompts.restrictive", :allow)
+      user = %{Scope.for_user(user.user) | sudo_until: user.sudo_until}
+
+      {:ok, _rule} =
+        Rules.create_rule(scope!(), %{
+          "name" => "Words",
+          "kind" => "regex",
+          "content_types" => ["prompts"],
+          "pattern" => "Narrator"
+        })
+
+      source =
+        Gate.unmoderated(fn ->
+          source = prompt(user, "Narrator")
+          {:ok, _} = Prompts.add_block(user, source, block(user, "A"))
+          source
+        end)
+
+      assert {:held, hold} = Prompts.duplicate_prompt(user, source)
+      refute Repo.get_by(Prompts.Prompt, name: "Narrator 2")
+
+      assert {:ok, copy} = Holds.apply(hold)
+      assert positions(copy) == [{0, "A"}]
     end
 
     test "skips a candidate name that is already taken", %{scope: scope} do

@@ -222,43 +222,61 @@ defmodule Mythweaver.Prompts do
   gets their own. Only memberships whose block the copy's owner may reference are kept.
 
   Returns `{:ok, prompt}` with `prompt_preloads/0` loaded, `{:error, :unauthorized}` when `scope` may not
-  use `prompt` or create prompts, or `{:error, changeset}` from the prompt insert.
+  use `prompt` or create prompts, `{:error, changeset}` from the prompt insert, or `create_prompt/3`'s
+  `{:held, hold}` / `{:error, :hold_limit}`: an approved hold copies the blocks then.
   """
   @spec duplicate_prompt(Scope.t(), Prompt.t()) ::
-          {:ok, Prompt.t()} | {:error, Ecto.Changeset.t() | :unauthorized | :quota_exceeded}
+          {:ok, Prompt.t()}
+          | {:held, Hold.t()}
+          | {:error, Ecto.Changeset.t() | :unauthorized | :quota_exceeded | :hold_limit}
   def duplicate_prompt(%Scope{} = scope, %Prompt{} = prompt) do
     with true <- Ownership.usable?(scope, prompt) || {:error, :unauthorized},
-         {:ok, owner} <- Ownership.new_owner(scope, Prompt),
-         :ok <- Quota.check_new_row(scope, owner, "quota.prompts", Prompt) do
+         {:ok, owner} <- Ownership.new_owner(scope, Prompt) do
+      attrs = %{
+        name: Clone.next_copy_name(Prompt, prompt.name, owner),
+        description: prompt.description,
+        enabled: prompt.enabled,
+        purpose: prompt.purpose,
+        thinking: prompt.thinking
+      }
+
       Repo.transaction(fn ->
-        attrs = %{
-          name: Clone.next_copy_name(Prompt, prompt.name, owner),
-          description: prompt.description,
-          enabled: prompt.enabled,
-          purpose: prompt.purpose,
-          thinking: prompt.thinking
-        }
-
-        case create_prompt(scope, attrs) do
+        case create_prompt(scope, attrs, followups: [{__MODULE__, :copy_blocks, [:row, prompt.id]}]) do
           {:ok, copy} ->
-            for membership <- list_prompt_blocks(prompt), Ownership.reference_ok?(owner, membership.block) do
-              %PromptBlock{}
-              |> PromptBlock.changeset(%{
-                prompt_id: copy.id,
-                block_id: membership.block_id,
-                position: membership.position,
-                enabled: membership.enabled
-              })
-              |> Repo.insert!()
-            end
-
+            :ok = copy_blocks(scope, copy, prompt.id)
             Repo.preload(copy, prompt_preloads())
 
-          {:error, %Ecto.Changeset{} = changeset} ->
-            Repo.rollback(changeset)
+          refused ->
+            Repo.rollback(refused)
         end
       end)
-      |> Changes.notify(:prompts)
+      |> case do
+        {:ok, _copy} = ok -> Changes.notify(ok, :prompts)
+        {:error, refused} -> refused
+      end
+    end
+  end
+
+  @doc false
+  # `duplicate_prompt/2`'s memberships: one per block of prompt `source_id` that `copy`'s owner may
+  # reference, at the same position.
+  def copy_blocks(%Scope{} = scope, %Prompt{} = copy, source_id) do
+    with :ok <- Ownership.authorize_edit(scope, copy) do
+      memberships =
+        Repo.all(from(pb in PromptBlock, where: pb.prompt_id == ^source_id, order_by: pb.position, preload: :block))
+
+      for membership <- memberships, Ownership.reference_ok?(copy.user_id, membership.block) do
+        %PromptBlock{}
+        |> PromptBlock.changeset(%{
+          prompt_id: copy.id,
+          block_id: membership.block_id,
+          position: membership.position,
+          enabled: membership.enabled
+        })
+        |> Repo.insert!()
+      end
+
+      :ok
     end
   end
 
