@@ -414,8 +414,8 @@ defmodule MythweaverWeb.PromptLive do
     bindings = Prompts.list_bindings(socket.assigns.current_scope, prompt)
 
     socket
+    |> LiveSync.assign_fresh(:editing_prompt, prompt, socket.assigns.form)
     |> assign(
-      editing_prompt: prompt,
       page_title: prompt.name,
       memberships_empty?: memberships == [],
       candidate_blocks: candidates,

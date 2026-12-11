@@ -110,6 +110,19 @@ defmodule MythweaverWeb.PromptLiveTest do
       refute has_element?(view, "#prompt-add-block-form option[value='#{free.id}']")
     end
 
+    test "saving an edited form keeps a field changed elsewhere", %{scope: scope, conn: conn} do
+      prompt = prompt(scope, "Shared")
+      {:ok, view, _html} = live(conn, ~p"/prompts/#{prompt.id}/edit")
+
+      view |> form("#prompt-form", prompt: %{name: "Renamed here"}) |> render_change()
+      {:ok, _} = Prompts.update_prompt(scope, prompt, %{description: "theirs"})
+      assert has_element?(view, "#prompt-changed-elsewhere")
+
+      view |> form("#prompt-form", prompt: %{name: "Renamed here"}) |> render_submit()
+
+      assert %{name: "Renamed here", description: "theirs"} = Prompts.get_prompt!(prompt.id)
+    end
+
     test "removing a block closes the gap in the rendered order", %{scope: scope, conn: conn} do
       prompt = prompt(scope, "Ordered")
       [a, b, c] = Enum.map(~w(Alpha Beta Gamma), &block(scope, &1))

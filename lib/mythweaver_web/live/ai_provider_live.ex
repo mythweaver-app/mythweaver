@@ -793,7 +793,7 @@ defmodule MythweaverWeb.AIProviderLive do
 
       provider ->
         socket
-        |> assign(editing_provider: provider)
+        |> LiveSync.assign_fresh(:editing_provider, provider, socket.assigns.form)
         |> assign_links(provider, keep_ids)
         |> stream_providers()
     end

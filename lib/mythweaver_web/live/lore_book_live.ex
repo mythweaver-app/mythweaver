@@ -323,7 +323,8 @@ defmodule MythweaverWeb.LoreBookLive do
 
   defp refresh_open_row(socket), do: socket
 
-  # Leaves `form` alone, so unsaved book-form edits survive binding and entry actions.
+  # Leaves `form` alone, so unsaved book-form edits survive binding and entry actions, and keeps the
+  # held book's own fields under them (`LiveSync.assign_fresh/5`).
   defp reload_book(socket) do
     case Lore.get_editable_book(socket.assigns.current_scope, socket.assigns.editing_book.id) do
       nil ->
@@ -333,7 +334,7 @@ defmodule MythweaverWeb.LoreBookLive do
 
       book ->
         socket
-        |> assign(editing_book: book)
+        |> LiveSync.assign_fresh(:editing_book, book, socket.assigns.form, [:filter_tags])
         |> reload_rules_form(book)
         |> load_entries(book)
         |> load_tree()

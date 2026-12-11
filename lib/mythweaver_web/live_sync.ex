@@ -112,6 +112,26 @@ defmodule MythweaverWeb.LiveSync do
   def clean?(%Form{action: action}), do: is_nil(action)
   def clean?(nil), do: false
 
+  @doc """
+  Holds a re-read of the open row in `assigns[key]` (after one of the page's own writes to the row's
+  sections, or beside `sync_open/3`). A clean `form` takes `fresh` whole. An edited one keeps the
+  held row's own stored fields and `keep` associations (those the form edits) under `fresh`'s other
+  associations: the sections show current data, and a save's changeset still carries only the
+  fields the user edited, never a change made elsewhere reverted to the form's old value.
+  """
+  @spec assign_fresh(Socket.t(), atom(), struct(), Form.t() | nil, [atom()]) :: Socket.t()
+  def assign_fresh(socket, key, %schema{id: id} = fresh, form, keep \\ []) do
+    case socket.assigns[key] do
+      %^schema{id: ^id} = held ->
+        if clean?(form),
+          do: assign(socket, key, fresh),
+          else: assign(socket, key, Map.merge(fresh, Map.take(held, schema.__schema__(:fields) ++ keep)))
+
+      _other ->
+        assign(socket, key, fresh)
+    end
+  end
+
   @doc "Whether two rows of one schema differ in any stored field besides timestamps and `ignore`."
   @spec changed?(struct(), struct(), [atom()]) :: boolean()
   def changed?(%schema{} = held, %schema{} = fresh, ignore \\ []) do
