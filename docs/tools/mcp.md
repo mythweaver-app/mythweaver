@@ -23,7 +23,7 @@ You need the **Connect AI tools over MCP** permission (`mcp.use`). If an adminis
 | Access | What the token can do |
 |---|---|
 | **Read only** | Only the reading tools: list, get and search. |
-| **Full access** | Every MCP tool, including writes, with your permissions except site administration and moderation. |
+| **Full access** | Every MCP tool, including writes, with your permissions except site administration and moderation. Content moderation applies to what the token writes as it does to you, so the owner's token is exempt. |
 | **Full access, including site administration** | Everything **Full access** has plus your administration and moderation permissions. Offered only if you are the owner or hold a site permission. |
 
 > [!WARNING]

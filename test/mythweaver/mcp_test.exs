@@ -7,6 +7,7 @@ defmodule Mythweaver.MCPTest do
   alias Mythweaver.MCP.Call
   alias Mythweaver.MCP.Token
   alias Mythweaver.Moderation.Fingerprints
+  alias Mythweaver.Moderation.Modes
   alias Mythweaver.Moderation.Sanctions
   alias Mythweaver.Permissions
 
@@ -82,6 +83,23 @@ defmodule Mythweaver.MCPTest do
       assert {:ok, scope, _} = MCP.authenticate(site_secret, %{})
       assert Scope.can?(scope, "site.ai.manage")
       assert Scope.owner?(scope)
+    end
+
+    test "an owner's token stays exempt from content moderation" do
+      owner = scope!(%{role: :owner})
+      {_full, secret} = token!(owner, %{"access" => "full"})
+
+      assert {:ok, scope, _} = MCP.authenticate(secret, %{})
+      for type <- Modes.types(), do: assert(Modes.mode(scope, type) == :exempt)
+    end
+
+    test "a moderated user's token stays moderated" do
+      user = scope!(%{role: :user})
+      :ok = Permissions.put_grant!(user.user, "moderation.characters.restrictive", :allow)
+      {_full, secret} = Scope.for_user(user.user) |> Map.put(:sudo_until, user.sudo_until) |> token!()
+
+      assert {:ok, scope, _} = MCP.authenticate(secret, %{})
+      assert Modes.mode(scope, :characters) == :restrictive
     end
 
     test "a user without site permissions cannot create a :site token" do

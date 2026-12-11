@@ -9,8 +9,9 @@ defmodule Mythweaver.MCP do
   long-lived credential); revoking one does not.
 
   A non-`:site` token never holds site permissions (the Administration and Moderation catalog
-  keys) or the owner role. Each tool call is logged as a `Mythweaver.MCP.Call`
-  (`list_calls/2`, pruned by `prune_calls/0`).
+  keys) or the owner role; an owner's keeps the owner's exemption from content moderation
+  (`Mythweaver.Moderation.Modes`), which the owner role alone grants. Each tool call is logged as
+  a `Mythweaver.MCP.Call` (`list_calls/2`, pruned by `prune_calls/0`).
   """
 
   use Gettext, backend: Mythweaver.Gettext
@@ -36,6 +37,7 @@ defmodule Mythweaver.MCP do
   @touch_after_seconds 60
 
   @site_keys Catalog.keys_in_categories(["Administration", "Moderation"]) -- ["reports.create"]
+  @content_moderation_keys Catalog.keys_in_categories(["Content moderation"])
 
   @doc "Whether `scope` may create a `:site` token: the owner, or a holder of any site permission."
   @spec site_access?(Scope.t()) :: boolean()
@@ -119,11 +121,15 @@ defmodule Mythweaver.MCP do
 
   defp restrict(scope, %Token{access: :site}), do: scope
 
+  # An owner holds every flag, the content-moderation ones included, and is exempt from them only
+  # by role: demoted, it would be held and scanned as the most restricted account.
   defp restrict(scope, _token) do
+    denied = if Scope.owner?(scope), do: @site_keys ++ @content_moderation_keys, else: @site_keys
+
     %{
       scope
       | user: %{scope.user | role: :user},
-        permissions: Map.merge(scope.permissions, Map.new(@site_keys, &{&1, false}))
+        permissions: Map.merge(scope.permissions, Map.new(denied, &{&1, false}))
     }
   end
 
