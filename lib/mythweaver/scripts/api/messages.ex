@@ -6,6 +6,7 @@ defmodule Mythweaver.Scripts.API.Messages do
   import Mythweaver.Scripts.API.Convert
 
   alias Mythweaver.Characters.Character
+  alias Mythweaver.Chats
   alias Mythweaver.Messages
   alias Mythweaver.Messages.Message
   alias Mythweaver.Messages.Segment
@@ -198,11 +199,10 @@ defmodule Mythweaver.Scripts.API.Messages do
 
       # Checked up front so a refusal deletes nothing.
       {:many, messages} ->
-        if Enum.any?(messages, &generating?/1) do
-          refuse(state, :generating)
-        else
-          Enum.each(messages, &({:ok, _} = Messages.delete_message(ctx.scope, &1)))
-          ok(state, length(messages))
+        cond do
+          Enum.any?(messages, &generating?/1) -> refuse(state, :generating)
+          not permitted?(ctx, messages, :delete_message) -> refuse(state, :unauthorized)
+          true -> delete_all(ctx, messages, state)
         end
     end
   end
@@ -216,8 +216,12 @@ defmodule Mythweaver.Scripts.API.Messages do
         ctx.scope |> Messages.set_visible_to_ai(message, visible?) |> reply(state, &to_table/1)
 
       {:many, messages} ->
-        changed = Messages.set_visible_many(ctx.chat, Enum.map(messages, & &1.id), visible?)
-        ok(state, Enum.map(changed, &to_table/1))
+        if permitted?(ctx, messages, :edit_message) do
+          changed = Messages.set_visible_many(ctx.chat, Enum.map(messages, & &1.id), visible?)
+          ok(state, Enum.map(changed, &to_table/1))
+        else
+          refuse(state, :unauthorized)
+        end
     end
   end
 
@@ -376,6 +380,23 @@ defmodule Mythweaver.Scripts.API.Messages do
   defp generating?(message) do
     body = Message.active_body(message)
     (body && body.generating) || false
+  end
+
+  # A bulk write takes the same per-message check as its single-message form (`action` is
+  # `:edit_message` or `:delete_message`), so a guest's script reaches only the guest's own messages.
+  defp permitted?(ctx, messages, action),
+    do: Enum.all?(messages, &(Chats.authorize(ctx.scope, ctx.chat, {action, &1}) == :ok))
+
+  # Stops at the first refusal (a message deleted meanwhile, say) and reports it.
+  defp delete_all(ctx, messages, state) do
+    messages
+    |> Enum.reduce_while({:ok, 0}, fn message, {:ok, count} ->
+      case Messages.delete_message(ctx.scope, message) do
+        {:ok, _deleted} -> {:cont, {:ok, count + 1}}
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
+    |> reply(state, & &1)
   end
 
   # One id or position names one message (`nil` when none matches); a "first-last" range or a list

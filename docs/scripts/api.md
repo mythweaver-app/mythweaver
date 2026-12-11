@@ -277,11 +277,11 @@ mw.messages.create({name = "Narrator"}, "Thunder rolls over the hills.")
 
 ### mw.messages.delete
 
-`mw.messages.delete(target)` deletes messages. For one id or number it returns `true`, or `nil, "not_found"`. For a range or list it returns how many were deleted. If any of them is generating, it refuses `"generating"` and deletes nothing.
+`mw.messages.delete(target)` deletes messages. For one id or number it returns `true`, or `nil, "not_found"`. For a range or list it returns how many were deleted. If any of them is generating, it refuses `"generating"` and deletes nothing. If you may not delete one of them (a guest may delete only their own messages), it refuses `"unauthorized"` and deletes nothing.
 
 ### mw.messages.set_visible
 
-`mw.messages.set_visible(target, visible)` shows messages to the AI's prompt (`true`) or hides them (`false`). For one id or number it returns the message, or `nil, "not_found"`. For a range or list it updates them at once and returns the messages that changed.
+`mw.messages.set_visible(target, visible)` shows messages to the AI's prompt (`true`) or hides them (`false`). For one id or number it returns the message, or `nil, "not_found"`. For a range or list it updates them at once and returns the messages that changed, or refuses `"unauthorized"` and changes nothing if you may not edit one of them.
 
 ### mw.messages.versions
 
@@ -474,7 +474,7 @@ mw.lore.create_entry(book.id, {name = "Harbor", content = "Fog hides the harbor 
 
 ### mw.lore.set_chat_bound
 
-`mw.lore.set_chat_bound(book_id, bound)` binds the book to the current chat (`true`) or unbinds it (`false`) and returns `true`. Needs a chat.
+`mw.lore.set_chat_bound(book_id, bound)` binds the book to the current chat (`true`) or unbinds it (`false`) and returns `true`. Needs a chat that you own or edit; a guest's script is refused `"unauthorized"`.
 
 ## mw.vars and mw.globals
 

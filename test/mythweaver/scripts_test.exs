@@ -792,6 +792,31 @@ defmodule Mythweaver.ScriptsTest do
       assert Scripts.run(guest, :user_message, chat, %{"text" => "x"}) == %{text: "x", errors: []}
       assert %{text: "owned"} = Scripts.run(owner, :user_message, chat, %{"text" => "x"})
     end
+
+    test "a guest's bulk writes reach only the guest's own messages, and never the chat's books", %{
+      scope: owner,
+      chat: chat,
+      bot: bot
+    } do
+      {:ok, chat} = Chats.update_membership_settings(owner, chat, %{guest_permissions: %{"run_scripts" => true}})
+      guest = scope!(%{role: :user})
+      {:ok, member} = Chats.invite(owner, chat, guest.user.handle, :guest)
+      {:ok, _} = Chats.accept_invite(guest, member.id)
+      {:ok, _theirs} = Messages.post_message(owner, chat, {:character, bot.id}, "the owner's")
+      {:ok, book} = Lore.create_book(owner, %{name: "Owner's book"}, site: true)
+
+      blocks = [
+        {1, ~s|return select(2, mw.messages.set_visible("1-1", false))|},
+        {2, ~s|return select(2, mw.messages.delete({1}))|},
+        {3, ~s|return select(2, mw.lore.set_chat_bound("#{book.id}", true))|}
+      ]
+
+      assert Scripts.run_inline(guest, chat, blocks, %{}) ==
+               {:ok, %{1 => "unauthorized", 2 => "unauthorized", 3 => "unauthorized"}, []}
+
+      assert [%{visible_to_ai: true}] = Messages.list_messages(chat)
+      assert Lore.chat_book_ids(chat) == []
+    end
   end
 
   describe "run_inline/3" do

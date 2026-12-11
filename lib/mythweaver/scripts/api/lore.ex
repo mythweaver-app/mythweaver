@@ -3,14 +3,15 @@ defmodule Mythweaver.Scripts.API.Lore do
   `mw.lore.*`: lore books, their entries, per-book entry switches, and chat bindings.
 
   Reads see books and entries the script's scope may use (its own and the site's); writes go through
-  `Mythweaver.Lore`'s ownership checks, and binding a book to the chat needs the chat's owner to be
-  able to use it.
+  `Mythweaver.Lore`'s ownership checks, and binding a book to the chat needs the scope to manage the
+  chat and the chat's owner to be able to use the book.
   """
 
   use Gettext, backend: Mythweaver.Gettext
 
   import Mythweaver.Scripts.API.Convert
 
+  alias Mythweaver.Chats
   alias Mythweaver.Lore
   alias Mythweaver.Lore.LoreBook
   alias Mythweaver.Lore.LoreEntry
@@ -153,7 +154,11 @@ defmodule Mythweaver.Scripts.API.Lore do
     with_book(ctx, book_id, state, fn book ->
       ids = Lore.chat_book_ids(ctx.chat) -- [book.id]
       ids = if bound?, do: [book.id | ids], else: ids
-      ctx.chat |> Lore.set_chat_books(ids) |> reply(state, fn _ -> true end)
+
+      with :ok <- Chats.authorize(ctx.scope, ctx.chat, :manage) do
+        Lore.set_chat_books(ctx.chat, ids, ctx.scope)
+      end
+      |> reply(state, fn _ -> true end)
     end)
   end
 
