@@ -61,6 +61,16 @@ defmodule Mythweaver.Memory.ClipTest do
       assert Clips.save_clip(scope, chat, " \n ", {:existing, record.id}) == {:error, :empty}
       assert Clips.save_clip(scope, chat, "Text", {:new, " ", :keyword}) == {:error, :no_title}
     end
+
+    test "a chat editor's clip goes into the owner's memory book", %{scope: owner, chat: chat, book: book} do
+      editor = scope!(%{role: :user})
+      {:ok, member} = Chats.invite(owner, chat, editor.user.handle, :editor)
+      {:ok, _} = Chats.accept_invite(editor, member.id)
+
+      assert {:ok, %Record{lore_book_id: book_id}} = Clips.save_clip(editor, chat, "Noted.", {:new, "Notes", :constant})
+      assert book_id == book.id
+      assert Memory.chat_settings(owner, chat).memory_book_id == book.id
+    end
   end
 
   describe "topical_clip/2" do

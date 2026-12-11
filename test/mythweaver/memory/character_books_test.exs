@@ -358,6 +358,25 @@ defmodule Mythweaver.Memory.CharacterBooksTest do
       assert Memory.chat_settings(scope, chat!(scope, "Third solo", [ctx.player, ctx.alice])).memory_book_id == nil
     end
 
+    test "a chat editor's lock is the owner's and keeps the chat's memory book", %{scope: owner} = ctx do
+      solo = chat!(owner, "Solo", [ctx.player, ctx.alice])
+      book = Memory.ensure_book(owner, solo)
+      editor = scope!(%{role: :user})
+      {:ok, member} = Chats.invite(owner, solo, editor.user.handle, :editor)
+      {:ok, _} = Chats.accept_invite(editor, member.id)
+
+      assert {:ok, %CharacterBook{lore_book_id: lore_book_id, user_id: user_id}} =
+               CharacterBooks.lock_character_book(editor, solo, ctx.alice.id)
+
+      assert lore_book_id == book.id
+      assert user_id == owner.user.id
+      assert Memory.chat_settings(owner, solo).memory_book_id == book.id
+      assert CharacterBooks.character_lock(editor, ctx.alice.id) == nil
+
+      assert CharacterBooks.unlock_character_book(editor, solo, ctx.alice.id) == :ok
+      assert CharacterBooks.character_lock(owner, ctx.alice.id) == nil
+    end
+
     test "a group chat locks a character to its book here", %{scope: scope, chat: chat} = ctx do
       assert CharacterBooks.lock_character_book(scope, chat, ctx.alice.id) == {:error, :no_book}
       assert CharacterBooks.lock_character_book(scope, chat, ctx.player.id) == {:error, :not_found}

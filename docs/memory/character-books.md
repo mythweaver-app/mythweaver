@@ -46,7 +46,7 @@ A lock pins one character to one book for all of your chats:
 - It receives the character's copies of new memories in your group chats.
 - A solo chat with the character saves its memories to that book.
 
-Locks are personal: they apply to your chats only, and each user can lock the same character to a different book. A lock takes precedence over a chat's own character book choice.
+Locks are personal: they apply to your chats only, and each user can lock the same character to a different book. A lock takes precedence over a chat's own character book choice. A chat's locks are its owner's: when a chat editor locks or unlocks a character there, they change the owner's lock, which also applies in the owner's other chats.
 
 If the locked book is deleted, the lock goes with it. If the book moves to another owner, or you can no longer edit it, the tab shows "The locked book is no longer available. Unlock to choose another." and the character gets no copies until you unlock them.
 

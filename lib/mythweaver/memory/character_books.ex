@@ -3,6 +3,10 @@ defmodule Mythweaver.Memory.CharacterBooks do
   Character memory books: a user's lock of one character to a book (`Mythweaver.Memory.CharacterBook`)
   and a chat's per-character book choice, which together pick the book that receives a character's
   copies of new memories (`character_book/3`).
+
+  A chat's locks are its owner's: every write here acts as the owner (`Chats.run_scope/2`) once the
+  asker may `:manage` the chat, as the memory jobs that read them do. A chat editor therefore sets
+  and clears the owner's lock, which also applies in the owner's other chats with that character.
   """
 
   import Ecto.Query, warn: false
@@ -81,23 +85,24 @@ defmodule Mythweaver.Memory.CharacterBooks do
     do: is_nil(Memory.get_owned(Ownership.editable(LoreBook, scope), book_id))
 
   @doc """
-  Locks `character_id`, a non-player participant of `chat`, to one book for every chat of the scope
-  user's: in a solo chat the chat's memory book (`ensure_book/2`), else the character's book in this
-  chat (`character_book/3`). The book is then live in each of the user's chats the character joins
+  Locks `character_id`, a non-player participant of `chat`, to one book for every chat of the chat
+  owner's: in a solo chat the chat's memory book (`ensure_book/2`), else the character's book in this
+  chat (`character_book/3`). The book is then live in each of the owner's chats the character joins
   and receives the character's copies of new memories; a solo chat with the character saves its
   memories there (`chat_settings/2`). `{:error, :not_found}` when the character is not one of the
   chat's, `{:error, :no_book}` when a group chat has no book for it.
   """
   @spec lock_character_book(Scope.t(), Chat.t(), Ecto.UUID.t()) ::
           {:ok, CharacterBook.t()} | {:error, :unauthorized | :not_found | :no_book}
-  def lock_character_book(%Scope{user: %User{id: user_id}} = scope, %Chat{} = chat, character_id) do
+  def lock_character_book(%Scope{} = scope, %Chat{} = chat, character_id) do
     chat = Repo.preload(chat, :participants)
     bots = Chat.bots(chat)
 
     with :ok <- Chats.authorize(scope, chat, :manage),
+         %Scope{user: %User{id: owner_id}} = scope <- Chats.run_scope(scope, chat),
          true <- Enum.any?(bots, &(&1.character_id == character_id)) || {:error, :not_found},
          %LoreBook{} = book <- lock_book(scope, chat, bots, character_id) || {:error, :no_book} do
-      upsert_lock(user_id, character_id, book.id)
+      upsert_lock(owner_id, character_id, book.id)
 
       Memory.broadcast_changed(chat.id)
       {:ok, character_lock(scope, character_id)}
@@ -107,11 +112,12 @@ defmodule Mythweaver.Memory.CharacterBooks do
   defp lock_book(scope, chat, [_solo], _character_id), do: Memory.ensure_book(scope, chat)
   defp lock_book(scope, chat, _bots, character_id), do: character_book(scope, chat, character_id)
 
-  @doc "Removes the scope user's lock of `character_id`; the book and its memories stay."
+  @doc "Removes the chat owner's lock of `character_id`; the book and its memories stay."
   @spec unlock_character_book(Scope.t(), Chat.t(), Ecto.UUID.t()) :: :ok | {:error, :unauthorized}
-  def unlock_character_book(%Scope{user: %User{id: user_id}} = scope, %Chat{} = chat, character_id) do
-    with :ok <- Chats.authorize(scope, chat, :manage) do
-      delete_lock(user_id, character_id)
+  def unlock_character_book(%Scope{} = scope, %Chat{} = chat, character_id) do
+    with :ok <- Chats.authorize(scope, chat, :manage),
+         %Scope{user: %User{id: owner_id}} <- Chats.run_scope(scope, chat) do
+      delete_lock(owner_id, character_id)
       Memory.broadcast_changed(chat.id)
       :ok
     end
@@ -119,19 +125,20 @@ defmodule Mythweaver.Memory.CharacterBooks do
 
   @doc """
   Sets `book_id` as `character_id`'s book in `chat` (`character_book_ids`) and, when `lock?`, also
-  locks the character to it for every chat of the scope user's (`lock_character_book/3`).
+  locks the character to it for every chat of the chat owner's (`lock_character_book/3`).
   `{:error, :not_found}` when the character is not one of the chat's non-player participants,
-  `{:error, :unauthorized}` for a book the scope may not edit.
+  `{:error, :unauthorized}` for a book the scope may not pick (`Memory.update_chat_settings/3`).
   """
   @spec assign_character_book(Scope.t(), Chat.t(), Ecto.UUID.t(), Ecto.UUID.t(), boolean()) ::
           {:ok, ChatSettings.t()} | {:error, :unauthorized | :not_found | Ecto.Changeset.t()}
-  def assign_character_book(%Scope{user: %User{id: user_id}} = scope, %Chat{} = chat, character_id, book_id, lock?) do
+  def assign_character_book(%Scope{} = scope, %Chat{} = chat, character_id, book_id, lock?) do
     chat = Repo.preload(chat, :participants)
 
     with :ok <- Chats.authorize(scope, chat, :manage),
+         %Scope{user: %User{id: owner_id}} <- Chats.run_scope(scope, chat),
          true <- Enum.any?(Chat.bots(chat), &(&1.character_id == character_id)) || {:error, :not_found},
          {:ok, settings} <-
-           Repo.transaction(fn -> assign_in_transaction(scope, chat, character_id, book_id, lock?, user_id) end) do
+           Repo.transaction(fn -> assign_in_transaction(scope, chat, character_id, book_id, lock?, owner_id) end) do
       Memory.broadcast_changed(chat.id)
       {:ok, settings}
     end
@@ -152,13 +159,14 @@ defmodule Mythweaver.Memory.CharacterBooks do
   end
 
   @doc """
-  Removes `character_id`'s setup in `chat`: its `character_book_ids` choice and the scope user's lock.
-  The lock is per user, so this also unlocks the character in the user's other chats. The book and
+  Removes `character_id`'s setup in `chat`: its `character_book_ids` choice and the chat owner's lock.
+  The lock is per user, so this also unlocks the character in the owner's other chats. The book and
   its memories stay.
   """
   @spec remove_character_book(Scope.t(), Chat.t(), Ecto.UUID.t()) :: :ok | {:error, :unauthorized}
-  def remove_character_book(%Scope{user: %User{id: user_id}} = scope, %Chat{} = chat, character_id) do
-    with :ok <- Chats.authorize(scope, chat, :manage) do
+  def remove_character_book(%Scope{} = scope, %Chat{} = chat, character_id) do
+    with :ok <- Chats.authorize(scope, chat, :manage),
+         %Scope{user: %User{id: owner_id}} <- Chats.run_scope(scope, chat) do
       Repo.transaction(fn ->
         settings = Memory.chat_settings(scope, chat)
 
@@ -166,7 +174,7 @@ defmodule Mythweaver.Memory.CharacterBooks do
         |> Ecto.Changeset.change(character_book_ids: Map.delete(settings.character_book_ids, character_id))
         |> Repo.update!()
 
-        delete_lock(user_id, character_id)
+        delete_lock(owner_id, character_id)
       end)
 
       Memory.broadcast_changed(chat.id)

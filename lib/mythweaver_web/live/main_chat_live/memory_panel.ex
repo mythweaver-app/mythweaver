@@ -1002,7 +1002,9 @@ defmodule MythweaverWeb.MainChatLive.MemoryPanel do
       scope |> Jobs.list_jobs(chat_id: chat.id, statuses: [:review]) |> Enum.filter(&(&1.tag in @review_tags))
 
     bots = Chat.bots(chat)
-    locks = CharacterBooks.character_locks(scope, Enum.map(bots, & &1.character_id))
+    # The chat's locks are its owner's, whoever looks (`Mythweaver.Memory.CharacterBooks`).
+    owner = Mythweaver.Chats.run_scope(scope, chat)
+    locks = CharacterBooks.character_locks(owner, Enum.map(bots, & &1.character_id))
 
     %{
       tab: tab,
@@ -1062,7 +1064,7 @@ defmodule MythweaverWeb.MainChatLive.MemoryPanel do
             id: bot.character_id,
             name: Chat.participant_name(chat, bot.character_id),
             lock: lock,
-            broken?: lock != nil and CharacterBooks.lock_broken?(scope, lock),
+            broken?: lock != nil and CharacterBooks.lock_broken?(owner, lock),
             book_id: settings.character_book_ids[bot.character_id]
           }
         end),

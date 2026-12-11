@@ -53,6 +53,7 @@ defmodule Mythweaver.Memory.Clips do
           {:ok, Record.t()} | {:error, :empty | :no_title | :not_found | :invalid | :unauthorized}
   def save_clip(%Scope{} = scope, %Chat{} = chat, text, target) do
     with :ok <- Chats.authorize(scope, chat, :manage),
+         scope = Chats.run_scope(scope, chat),
          {:ok, line} <- clip_line(text),
          {:ok, record} <- Repo.transaction(fn -> save_clip_tx(scope, chat, line, target) end) do
       Memory.broadcast_changed(chat.id)
