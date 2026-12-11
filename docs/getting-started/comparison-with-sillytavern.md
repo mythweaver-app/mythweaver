@@ -6,13 +6,13 @@ description: A comparison of MythWeaver with SillyTavern
 
 Mythweaver and SillyTavern both do very similar things. This isn't surprising, as Mythweaver was _very heavily_ inspired by SillyTavern, as well as the improvements made in a fork, [AikoBots](https://github.com/aikohanasaki/Aikobots). However, Mythweaver is _not_ a drop in, or even close to a 1:1 replacement for SillyTavern. There are still use cases where SillyTavern is the better choice.
 
-## Key Differences
+## Main differences
 
 Mythweaver was written, from the beginning, to do a few things very differently than SillyTavern. SillyTavern is primarily focused on single-user chats, where a single user chats with an AI. Mythweaver was built to be a multi-user chat experience, focusing on group chats. SillyTavern has _much broader_ support for different types of AI and providers, while Mythweaver is (currently) limited.
 
-### Group Chats
+### Group chats
 
-In SillyTavern, the basic chat is a 1:1 chat between a human and an AI. Group chats exist, and are quite well supported, however they are subject to certain occasional limitations. In Mythweaver, we drop many of the key concepts that SillyTavern is built around, replacing them with a different approach. In Mythweaver, _all_ chats are group-chats, between 0 or more humans and AIs. You can have a SillyTavern style 1:1 chat, it is just a group chat with only two members.
+In SillyTavern, the basic chat is a 1:1 chat between a human and an AI. Group chats exist, and are quite well supported, however they are subject to certain occasional limitations. In Mythweaver, we drop many of the core concepts that SillyTavern is built around, replacing them with a different approach. In Mythweaver, _all_ chats are group-chats, between 0 or more humans and AIs. You can have a SillyTavern style 1:1 chat, it is just a group chat with only two members.
 
 ### Multi-user
 
@@ -20,19 +20,19 @@ There are multi-user experiences for SillyTavern, RossAscends, one of the primar
 
 In Mythweaver, controls are available for group chat owners to invite multiple people, assign them characters, share models or invite them to bring their own keys, moderate chats, and more. Multi-user chat allows users to send messages simultaneously (multiple users are typing…), share ownership of the chat, and more.
 
-### AI Providers and Models
+### AI providers and models
 
-Mythweaver attempted to streamline much of the AI connection code that SillyTavern has built over the years. We currently _only_ support OpenAI compatible APIs. We do not ship templates for connecting to popular services such as OpenRouter, OpenAI, ElectronHub, or similar (yet). These may be added in the future, or as importables.
+Mythweaver simplifies much of the AI connection code that SillyTavern has built over the years. We currently _only_ support OpenAI compatible APIs. We do not ship templates for connecting to popular services such as OpenRouter, OpenAI, ElectronHub, or similar (yet). These may be added in the future, or as importables.
 
 SillyTavern supports a very broad range of AI providers and models. There are pre-built integrations for major providers, and many providers even offer templates for use in SillyTavern.
 
-Furthermore, SillyTavern offers a variety of utilities to coax good experiences out of limited AIs. They have a much broader set of "knobs" that can be turned to adjust AI behavior, such as CFG. Mythweaver only offers standard AI sampler params, with custom ones requiring you to write them as a JSON payload to send with the request.
+SillyTavern also has a variety of utilities to coax good experiences out of limited AIs. They have a much broader set of "knobs" that can be turned to adjust AI behavior, such as CFG. Mythweaver only has standard AI sampler params, with custom ones requiring you to write them as a JSON payload to send with the request.
 
 ## Extensions
 
 Mythweaver does not have any extension support. SillyTavern does. SillyTavern extensions can extend the platform to do a tremendous amount of powerful things.
 
-However, Mythweaver was designed to encompass many features that require plugins in SillyTavern, such as Aiko's SillyTavern Memory Books plugin, guided continues, and more. If you feel there is a feature missing, or an extension you'd like to have, [open a ticket](https://github.com/mythweaver-app/mythweaver/issues/new) or submit a pull request, and we'll see what we can do.
+However, Mythweaver includes many features that require plugins in SillyTavern, such as Aiko's SillyTavern Memory Books plugin, guided continues, and more. If you feel there is a feature missing, or an extension you'd like to have, [open a ticket](https://github.com/mythweaver-app/mythweaver/issues/new) or submit a pull request, and we'll see what we can do.
 
 That said, certain chat experiences, such as visual novels, are not supported in Mythweaver. SillyTavern has a number of plugins for this.
 

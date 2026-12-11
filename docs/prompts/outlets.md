@@ -23,7 +23,7 @@ Every lore entry has an **Outlet** that says where its text goes (see [Entries a
 
 A slot or outlet that nothing activated into is empty, and a block that reads only an empty one renders nothing and is left out of the prompt.
 
-A custom outlet does nothing until a block reads it. That is the point: you decide exactly where in the prompt its lore appears, and you can wrap it in your own text or conditions.
+A custom outlet does nothing until a block reads it, so you decide where in the prompt its lore appears and can wrap it in your own text or conditions.
 
 ## To create a custom outlet
 
