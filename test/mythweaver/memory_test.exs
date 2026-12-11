@@ -185,8 +185,23 @@ defmodule Mythweaver.MemoryTest do
                Memory.update_chat_settings(user, settings, %{side_prompt_book_ids: %{side_prompt_id => global.id}})
 
       assert {:ok, _} = Memory.update_chat_settings(user, settings, %{memory_book_id: own.id})
-      assert Enum.map(Memory.list_memory_books(user), & &1.id) == [own.id]
-      assert global.id in Enum.map(Memory.list_memory_books(admin), & &1.id)
+      assert Enum.map(Memory.list_memory_books(user, chat), & &1.id) == [own.id]
+      assert global.id in Enum.map(Memory.list_memory_books(admin, chat!(admin)), & &1.id)
+    end
+
+    test "a chat editor may pick only a book the owner can write and the editor can use",
+         %{user: owner, chat: chat} do
+      editor = scope!(%{role: :user})
+      {:ok, member} = Chats.invite(owner, chat, editor.user.handle, :editor)
+      {:ok, _} = Chats.accept_invite(editor, member.id)
+      {:ok, editors} = Lore.create_book(editor, %{name: "Editor's"})
+      {:ok, _owners} = Lore.create_book(owner, %{name: "Owner's"})
+      settings = Memory.chat_settings(editor, chat)
+
+      # The editor's own book: memory jobs run as the owner, who could not write it.
+      assert {:error, :unauthorized} = Memory.update_chat_settings(editor, settings, %{memory_book_id: editors.id})
+      # The owner's other books are not the editor's to see or pick.
+      assert Memory.list_memory_books(editor, chat) == []
     end
 
     test "a site book left in the settings is neither used nor listed", %{scope: admin, user: user, chat: chat} do

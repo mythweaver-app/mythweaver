@@ -198,7 +198,8 @@ defmodule Mythweaver.Memory do
 
   @doc """
   Updates a chat's memory settings. Every newly chosen book (the memory book, a side prompt's book, or
-  a character memory book) must be one the chat's owner may edit, the profile and the side prompt set
+  a character memory book) must be one the chat's owner may edit (and, for a chat editor, one the
+  editor may use: `list_memory_books/2`), the profile and the side prompt set
   usable by the owner, the Additional Context entries usable and readable by the owner, and every
   present-cast character a non-player participant, so a chat never points at another user's content
   nor writes into a site book a non-admin owner cannot edit. `scope` may `:manage` the chat
@@ -216,7 +217,7 @@ defmodule Mythweaver.Memory do
       cast = Ecto.Changeset.get_change(changeset, :cast_ids) || []
       set = Ecto.Changeset.get_change(changeset, :side_prompt_set_id)
 
-      if all_in?(Ownership.editable(LoreBook, scope), newly_chosen_books(changeset, settings)) and
+      if all_in?(memory_books(scope, chat), newly_chosen_books(changeset, settings)) and
            all_in?(Ownership.for_owner(Profile, chat.user_id), List.wrap(profile)) and
            all_in?(LoreEntry |> Ownership.for_owner(chat.user_id) |> Visibility.readable_entries(scope), entries) and
            Enum.all?(cast, &MapSet.member?(bots, &1)) and
@@ -234,10 +235,23 @@ defmodule Mythweaver.Memory do
       query |> where([r], r.id in ^ids) |> Repo.aggregate(:count) == length(ids)
   end
 
-  @doc "The books `scope` may pick as a chat's memory book or a side prompt's book: those it may edit, by name."
-  @spec list_memory_books(Scope.t()) :: [LoreBook.t()]
-  def list_memory_books(%Scope{} = scope) do
-    from(b in LoreBook, order_by: [asc: b.name, asc: b.id]) |> Ownership.editable(scope) |> Repo.all()
+  @doc """
+  The books `scope` may pick as `chat`'s memory book or a side prompt's book, by name: those the
+  chat's owner may edit, which memory jobs write as (`Chats.run_scope/2`). A chat editor is offered
+  only the ones the editor may also use, never the owner's other books.
+  """
+  @spec list_memory_books(Scope.t(), Chat.t()) :: [LoreBook.t()]
+  def list_memory_books(%Scope{} = scope, %Chat{} = chat) do
+    scope |> memory_books(chat) |> order_by([b], asc: b.name, asc: b.id) |> Repo.all()
+  end
+
+  defp memory_books(scope, chat) do
+    owner = Chats.run_scope(scope, chat)
+    books = Ownership.editable(LoreBook, owner)
+
+    if owner == scope,
+      do: books,
+      else: books |> Ownership.usable(scope) |> Visibility.listed_books(scope)
   end
 
   defp newly_chosen_books(changeset, %ChatSettings{} = settings) do
