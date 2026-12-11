@@ -498,6 +498,20 @@ defmodule Mythweaver.MessagesTest do
       assert Messages.get_messages(scope, []) == []
     end
 
+    test "get_messages/2 returns a chat member's messages too", %{scope: owner, chat: chat} do
+      {:ok, message} =
+        Messages.create_message(chat, %{author_is_character: false, author_name: "N", bodies: [%{content: "one"}]})
+
+      stranger = scope!(%{role: :user})
+      editor = scope!(%{role: :user})
+      {:ok, member} = Chats.invite(owner, Chats.get_chat!(chat.id), editor.user.handle, :editor)
+      {:ok, _} = Chats.accept_invite(editor, member.id)
+
+      assert [%{id: id}] = Messages.get_messages(editor, [message.id])
+      assert id == message.id
+      assert Messages.get_messages(stranger, [message.id]) == []
+    end
+
     test "delete_message/1 removes the message and its bodies", %{scope: scope, chat: chat, c1: c1} do
       {:ok, message} =
         Messages.create_message(chat, %{

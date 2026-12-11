@@ -768,29 +768,29 @@ defmodule Mythweaver.Messages do
   end
 
   @doc """
-  The messages among `ids` that exist and whose chat the scope may act on (`get_message/2`'s check),
-  with the same preloads: one query for the rows, not one per id. Unknown, malformed and other users'
-  ids are skipped. Ordered by position then id, not by `ids`; ids of several chats may mix.
+  The messages among `ids` that exist and whose chat the scope may read (`get_message/2`'s check, made
+  once per chat), with the same preloads: one query for the rows, not one per id. Unknown and
+  malformed ids and those of chats the scope may not read are skipped. Ordered by position then id,
+  not by `ids`; ids of several chats may mix.
   """
   @spec get_messages(Scope.t(), [Ecto.UUID.t()]) :: [Message.t()]
-  def get_messages(%Scope{user: %{id: user_id}}, ids) when is_binary(user_id) and is_list(ids) do
+  def get_messages(%Scope{} = scope, ids) when is_list(ids) do
     case for(id <- ids, {:ok, id} <- [Ecto.UUID.cast(id)], do: id) do
       [] ->
         []
 
       ids ->
-        from(m in Message,
-          join: c in Chat,
-          on: c.id == m.chat_id,
-          where: m.id in ^ids and c.user_id == ^user_id,
-          order_by: [asc: m.position, asc: m.id]
-        )
-        |> Repo.all()
-        |> Repo.preload(message_preloads())
+        rows = Repo.all(from(m in Message, where: m.id in ^ids, order_by: [asc: m.position, asc: m.id]))
+
+        readable =
+          for chat_id <- Enum.uniq_by(rows, & &1.chat_id) |> Enum.map(& &1.chat_id),
+              Chats.authorize(scope, chat_id, :read) == :ok,
+              into: MapSet.new(),
+              do: chat_id
+
+        rows |> Enum.filter(&MapSet.member?(readable, &1.chat_id)) |> Repo.preload(message_preloads())
     end
   end
-
-  def get_messages(%Scope{}, ids) when is_list(ids), do: []
 
   defp fetch_message!(id), do: Message |> Repo.get!(id) |> Repo.preload(message_preloads())
 
