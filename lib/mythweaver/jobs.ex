@@ -179,7 +179,8 @@ defmodule Mythweaver.Jobs do
         prompt_name: Keyword.get(opts, :prompt_name),
         chat_id: Keyword.get(opts, :chat_id),
         ai_model_id: model.id,
-        user_id: Scope.initiator_id(scope)
+        user_id: Scope.initiator_id(scope),
+        run_owner_id: AI.run_owner(scope, Keyword.get(opts, :chat_id))
       })
 
     ref = make_ref()
@@ -205,11 +206,17 @@ defmodule Mythweaver.Jobs do
     worker = worker_for(tag)
 
     with %Model{} = model <- (attrs[:ai_model_id] && AI.get_model(scope, attrs.ai_model_id)) || {:error, :no_model},
-         :ok <- Quota.check_spend(scope, model, AI.run_owner(scope, attrs[:chat_id])) do
+         run_owner = AI.run_owner(scope, attrs[:chat_id]),
+         :ok <- Quota.check_spend(scope, model, run_owner) do
       job =
         attrs
         |> Map.take([:chat_id, :label, :params, :range_start, :range_end, :parent_id, :ai_model_id])
-        |> Map.merge(%{tag: tag, origin: Map.get(attrs, :origin, :background), user_id: Scope.initiator_id(scope)})
+        |> Map.merge(%{
+          tag: tag,
+          origin: Map.get(attrs, :origin, :background),
+          user_id: Scope.initiator_id(scope),
+          run_owner_id: run_owner
+        })
         |> Map.put_new(:label, to_string(tag))
         |> insert!()
 
@@ -229,7 +236,7 @@ defmodule Mythweaver.Jobs do
     %Ticket{
       job_id: job.id,
       scope: scope,
-      run_owner: AI.run_owner(scope, job.chat_id),
+      run_owner: job.run_owner_id,
       tag: job.tag,
       origin: job.origin,
       chat_id: job.chat_id,
@@ -309,7 +316,8 @@ defmodule Mythweaver.Jobs do
            get_job(scope, job_id),
          scope = retry_scope(scope, job),
          %Model{} = model <- (job.ai_model_id && AI.get_model(scope, job.ai_model_id)) || {:error, :no_model},
-         :ok <- Quota.check_spend(scope, model, AI.run_owner(scope, job.chat_id)),
+         run_owner = AI.run_owner(scope, job.chat_id),
+         :ok <- Quota.check_spend(scope, model, run_owner),
          [job] <-
            update_where(job.id, @retryable, %{
              status: :queued,
@@ -326,7 +334,9 @@ defmodule Mythweaver.Jobs do
                job.params
                |> Map.merge(Worker.retry_params(worker_for(job.tag), scope, job))
                |> Map.merge(params_overrides),
-             user_id: Scope.initiator_id(scope)
+             user_id: Scope.initiator_id(scope),
+             run_owner_id: run_owner,
+             usage: nil
            }) do
       :ok = Scheduler.submit(%{ticket(scope, job, model, :worker, []) | worker: worker_for(job.tag)})
       broadcast(job)

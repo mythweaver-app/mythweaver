@@ -59,6 +59,7 @@ defmodule Mythweaver.Jobs.Job do
     belongs_to :provider, Provider
     belongs_to :parent, __MODULE__
     belongs_to :user, User
+    belongs_to :run_owner, User
 
     timestamps(type: :utc_datetime_usec)
   end

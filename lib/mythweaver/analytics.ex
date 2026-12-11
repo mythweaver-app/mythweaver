@@ -4,8 +4,9 @@ defmodule Mythweaver.Analytics do
   `Mythweaver.Jobs` when a run ends (`record_runs/1`), and the aggregates the page charts
   (`overview/2`).
 
-  A stat belongs to whoever pays for the run: a chat job's chat owner (a member's reply spends the
-  owner's quota, `Mythweaver.Chats.run_scope/2`), else the job's initiator. A user sees their own runs; an admin may ask for every
+  A stat belongs to whoever pays for the run: the job's `run_owner` (`Mythweaver.AI.run_owner/2`: in
+  a chat its owner, or a member who brings their own models, `Mythweaver.Chats.spend_scope/2`), else
+  the job's initiator. A user sees their own runs; an admin may ask for every
   user's (`all_users: true`), which a non-admin's request ignores. Days are the reader's local days:
   `timezone/1` checks a browser-reported zone name against Postgres before any query uses it.
   """
@@ -18,7 +19,6 @@ defmodule Mythweaver.Analytics do
   alias Mythweaver.AI.Model
   alias Mythweaver.AI.ProviderModel
   alias Mythweaver.Analytics.GenerationStat
-  alias Mythweaver.Chats.Chat
   alias Mythweaver.Jobs.Job
   alias Mythweaver.Repo
   alias Mythweaver.Schema
@@ -80,27 +80,17 @@ defmodule Mythweaver.Analytics do
   def default_range, do: @default_range
 
   @doc """
-  Records one stat per job in `jobs` that just ended a run, for the chat's owner when the job has an
-  owned chat and otherwise for its initiator. Jobs without an initiator or a `finished_at` are
-  skipped.
+  Records one stat per job in `jobs` that just ended a run, for the job's `run_owner` (who pays for
+  it) and otherwise for its initiator. Jobs without an initiator or a `finished_at` are skipped.
   """
   @spec record_runs([Job.t()]) :: :ok
   def record_runs(jobs) do
     now = DateTime.utc_now()
     jobs = for %Job{user_id: user_id, finished_at: %DateTime{}} = job <- jobs, user_id != nil, do: job
     model_ids = for %Job{ai_model_id: id} <- jobs, id != nil, uniq: true, do: id
-    chat_ids = for %Job{chat_id: id} <- jobs, id != nil, uniq: true, do: id
 
     models =
       if model_ids == [], do: %{}, else: Map.new(Repo.all(from(m in Model, where: m.id in ^model_ids)), &{&1.id, &1})
-
-    owners =
-      if chat_ids == [],
-        do: %{},
-        else:
-          Map.new(
-            Repo.all(from(c in Chat, where: c.id in ^chat_ids and not is_nil(c.user_id), select: {c.id, c.user_id}))
-          )
 
     rows =
       for job <- jobs do
@@ -112,7 +102,7 @@ defmodule Mythweaver.Analytics do
         %{
           id: Schema.generate_id(),
           job_id: job.id,
-          user_id: Map.get(owners, job.chat_id, job.user_id),
+          user_id: job.run_owner_id || job.user_id,
           chat_id: job.chat_id,
           ai_model_id: job.ai_model_id,
           provider_id: job.provider_id,

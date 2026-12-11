@@ -229,6 +229,10 @@ defmodule Mythweaver.Generation.SharedChatTest do
       assert %Job{user_id: user_id, ai_model_id: model_id} = Repo.get!(Job, job_id)
       assert user_id == guest.user.id
       assert model_id == guest_model.id
+
+      # The guest pays, so the run counts toward the guest's usage and spending, not the owner's.
+      assert [%GenerationStat{user_id: payer}] = Repo.all(from(s in GenerationStat, where: s.job_id == ^job_id))
+      assert payer == guest.user.id
     end
 
     test "an :owner guest's reply runs on the chat's model", ctx do
@@ -248,6 +252,9 @@ defmodule Mythweaver.Generation.SharedChatTest do
       assert %Job{user_id: user_id, ai_model_id: model_id} = Repo.get!(Job, job_id)
       assert user_id == guest.user.id
       assert model_id == owner_model.id
+
+      assert [%GenerationStat{user_id: payer}] = Repo.all(from(s in GenerationStat, where: s.job_id == ^job_id))
+      assert payer == owner.user.id
     end
 
     test "an :own guest's reply describes images with the guest's caption model, not the owner's", ctx do
