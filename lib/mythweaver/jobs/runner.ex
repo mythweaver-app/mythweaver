@@ -69,11 +69,11 @@ defmodule Mythweaver.Jobs.Runner do
     if !tripped?() do
       case result do
         {:ok, completion, _link} ->
-          Jobs.finish(ticket.job_id, :completed, %{usage: completion.raw})
+          Jobs.finish(ticket.job_id, :completed, %{usage: usage(ticket, completion)})
 
         {:error, reason} ->
           error = Mythweaver.Locale.with_user_locale(ticket.scope, fn -> Jobs.error_message(reason) end)
-          Jobs.finish(ticket.job_id, :failed, %{error: error})
+          Jobs.finish(ticket.job_id, :failed, %{error: error, usage: partial_usage()})
       end
 
       send(ticket.owner, {:ai_stream, ticket.ref, result})
@@ -154,7 +154,7 @@ defmodule Mythweaver.Jobs.Runner do
 
   defp finish(ticket, link, job, completion, retried?) do
     # Written first: a save completes the row in its own transaction, so the reply must already be on it.
-    Jobs.put_output(job.id, completion)
+    Jobs.put_output(job.id, completion, usage(ticket, completion))
 
     case ticket.worker.finish(job, completion, retried?) do
       {:ok, status, result} when status in [:completed, :review] ->
@@ -173,6 +173,34 @@ defmodule Mythweaver.Jobs.Runner do
     end
   end
 
+  # The provider's usage report when it carries token counts. A reply cut at a stop string has
+  # none (the adapter stops reading before the usage frame), so its tokens are counted here.
+  defp usage(_ticket, %{raw: %{} = raw}) when is_map_key(raw, "prompt_tokens") or is_map_key(raw, "completion_tokens"),
+    do: raw
+
+  defp usage(ticket, completion) do
+    {tokens, _kind} = Tokenizer.count(ticket.model, (completion.text || "") <> (completion.reasoning || ""))
+    reported = if is_map(completion.raw), do: completion.raw, else: %{}
+    Map.merge(estimated_usage(tokens), reported)
+  end
+
+  # A request that failed after output arrived: what it had received, estimated. Nil when it
+  # received nothing, so a refused or unreachable request records no usage.
+  defp partial_usage do
+    case Process.get(:jobs_chars) do
+      chars when is_integer(chars) and chars > 0 -> estimated_usage(Tokenizer.estimate_length(chars))
+      _none -> nil
+    end
+  end
+
+  defp estimated_usage(completion_tokens) do
+    %{
+      "prompt_tokens" => Process.get(:jobs_prompt_tokens),
+      "completion_tokens" => completion_tokens,
+      "estimated" => true
+    }
+  end
+
   defp record(_ticket, _job, :tripped), do: :ok
 
   # A save already completed the row in its transaction (`Jobs.complete_in_transaction/2`), so for
@@ -185,7 +213,7 @@ defmodule Mythweaver.Jobs.Runner do
     Jobs.finish(ticket.job_id, :failed, %{
       error: Mythweaver.Locale.with_user_locale(ticket.scope, fn -> Jobs.error_message(reason) end),
       raw_output: completion && completion.text,
-      usage: completion && completion.raw
+      usage: if(completion, do: usage(ticket, completion), else: partial_usage())
     })
 
     Worker.run_failed(ticket.worker, job)
@@ -224,6 +252,8 @@ defmodule Mythweaver.Jobs.Runner do
   # UI prefers exact prompt progress whenever it arrives.
   defp estimate_first_token(ticket, link, input) do
     {tokens, _kind} = Tokenizer.count(ticket.model, prompt_text(input))
+    Process.put(:jobs_prompt_tokens, tokens)
+    Jobs.put_prompt_estimate(ticket.job_id, tokens)
 
     case Jobs.expected_first_token_ms(link.provider_id, ticket.model.id, ticket.tag, tokens) do
       nil -> :ok

@@ -294,6 +294,8 @@ defmodule Mythweaver.Jobs.Scheduler do
 
   defp kill(state, job_id, reason) do
     {slot, running} = Map.pop(state.running, job_id)
+    # Read first: the buffer dies with the task.
+    received = safely(fn -> received_tokens(job_id) end, 0)
     Process.exit(slot.pid, :kill)
     Process.demonitor(slot.monitor, [:flush])
     if slot.deadline, do: Process.cancel_timer(slot.deadline)
@@ -301,8 +303,20 @@ defmodule Mythweaver.Jobs.Scheduler do
     terminate_ticket(
       %{state | running: running, monitors: Map.delete(state.monitors, slot.monitor)},
       slot.ticket,
-      reason
+      reason,
+      received
     )
+  end
+
+  # An estimate of the output a running job has received so far (`Mythweaver.Jobs.LiveOutput`).
+  defp received_tokens(job_id) do
+    case Jobs.LiveOutput.read(job_id) do
+      %{content: content, reasoning: reasoning} ->
+        Mythweaver.Tokenizer.estimate_length(String.length(content) + String.length(reasoning))
+
+      nil ->
+        0
+    end
   end
 
   # A runner that returns has already reported to its owner and finished its row. One that died any
@@ -347,7 +361,7 @@ defmodule Mythweaver.Jobs.Scheduler do
     terminate_ticket(%{state | queue: List.delete(state.queue, ticket)}, ticket, reason)
   end
 
-  defp terminate_ticket(state, %Ticket{} = ticket, reason) do
+  defp terminate_ticket(state, %Ticket{} = ticket, reason, received \\ 0) do
     if is_pid(ticket.owner), do: send(ticket.owner, {:ai_stream, ticket.ref, {:error, reason}})
 
     status = if reason == :canceled, do: :canceled, else: :failed
@@ -355,7 +369,7 @@ defmodule Mythweaver.Jobs.Scheduler do
     safely(
       fn ->
         error = Mythweaver.Locale.with_user_locale(ticket.scope, fn -> Jobs.error_message(reason) end)
-        Jobs.finish_by_scheduler(ticket.job_id, status, error)
+        Jobs.finish_by_scheduler(ticket.job_id, status, error, received)
       end,
       :ok
     )

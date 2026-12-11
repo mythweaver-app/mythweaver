@@ -651,6 +651,16 @@ defmodule Mythweaver.Jobs do
   end
 
   @doc false
+  # The runner's estimate of the prompt it is about to send, kept on the row so a run that ends
+  # without the provider's usage report still has a prompt size (`Mythweaver.Jobs.Job`).
+  def put_prompt_estimate(job_id, tokens) do
+    from(j in Job, where: j.id == ^job_id and j.status == :running)
+    |> Repo.update_all(set: [usage: %{"prompt_tokens" => tokens, "estimated" => true}, updated_at: DateTime.utc_now()])
+
+    :ok
+  end
+
+  @doc false
   # The runner's write once a worker has built its request. A retry clears it, so a rebuild that
   # fails before naming a prompt does not show the previous run's.
   def put_prompt_name(_job_id, nil), do: :ok
@@ -699,9 +709,33 @@ defmodule Mythweaver.Jobs do
   # overwrites a row the runner already finished. The runner never reaches its own failure path for
   # a stopped job, so the worker's `failed/1` runs here instead, in its own task: this runs inside
   # the scheduler, and a hook may call back into it (`Jobs.cancel/2`).
-  def finish_by_scheduler(job_id, status, error) do
+  #
+  # `completion_tokens` estimates the output the job had received when it was stopped. With some,
+  # the run keeps its prompt estimate and is priced like any other; with none, nothing was
+  # generated and it records no usage.
+  def finish_by_scheduler(job_id, status, error, completion_tokens \\ 0) do
+    attrs =
+      if completion_tokens > 0 do
+        from(j in Job, where: j.id == ^job_id and j.status in ^@active)
+        |> update([j],
+          set: [
+            usage:
+              fragment(
+                "coalesce(?, '{}'::jsonb) || ?",
+                j.usage,
+                type(^%{"completion_tokens" => completion_tokens, "estimated" => true}, :map)
+              )
+          ]
+        )
+        |> Repo.update_all([])
+
+        %{status: status, error: error}
+      else
+        %{status: status, error: error, usage: nil}
+      end
+
     job_id
-    |> end_run(%{status: status, error: error})
+    |> end_run(attrs)
     |> Enum.each(fn job -> Task.Supervisor.start_child(__MODULE__.TaskSupervisor, fn -> run_failed_hook(job) end) end)
   end
 
@@ -762,11 +796,11 @@ defmodule Mythweaver.Jobs do
   end
 
   @doc false
-  # The runner's write of a worker's raw reply, before the worker saves it: no status filter, no
-  # broadcast.
-  def put_output(job_id, %AI.Completion{} = completion) do
+  # The runner's write of a worker's raw reply and its usage, before the worker saves it: no status
+  # filter, no broadcast.
+  def put_output(job_id, %AI.Completion{} = completion, usage) do
     from(j in Job, where: j.id == ^job_id)
-    |> Repo.update_all(set: [raw_output: completion.text, usage: completion.raw, updated_at: DateTime.utc_now()])
+    |> Repo.update_all(set: [raw_output: completion.text, usage: usage, updated_at: DateTime.utc_now()])
 
     :ok
   end

@@ -3,7 +3,10 @@ defmodule Mythweaver.Jobs.Job do
   One generation request as `Mythweaver.Jobs` tracks it: what kind it is (`tag`), whether a person is
   waiting on it (`origin`), and where it got to (`status`). `prompt_name` is the name of the prompt
   that built the request, copied when the job was built; nil when no named prompt was used (the
-  assistant, a caption's built-in instruction).
+  assistant, a caption's built-in instruction). `user` is who started it; `run_owner` is who pays for
+  it (`Mythweaver.AI.run_owner/2`), whose `Mythweaver.Analytics` stat and spending it becomes.
+  `usage` is the provider's usage report, or, when the run ended without one (a stop string, a stop
+  or a kill after output arrived), token counts estimated here and marked `"estimated" => true`.
 
   No field is castable from user input. Only `Mythweaver.Jobs` writes rows, through
   `create_changeset/2` and `status_changeset/2`.

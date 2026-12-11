@@ -599,6 +599,12 @@ defmodule Mythweaver.JobsTest do
       assert_receive {:ai_stream, ^ref, {:error, :stalled}}, 1_000
       assert %Job{status: :failed, error: "Stopped: the stream went silent."} = settled_job(job_id)
       send(handler, :release)
+
+      # Output had arrived, so the stopped run still counts: an estimate, not nothing.
+      assert [%GenerationStat{status: :failed, prompt_tokens: prompt, completion_tokens: completion}] =
+               Repo.all(from(s in GenerationStat, where: s.job_id == ^job_id))
+
+      assert prompt > 0 and completion > 0
     end
 
     test "an owner that exits cancels its job", %{scope: scope} do
@@ -670,6 +676,20 @@ defmodule Mythweaver.JobsTest do
       settled_job(job_id)
 
       assert [%GenerationStat{job_id: ^job_id, status: :canceled, prompt_tokens: nil}] = Repo.all(GenerationStat)
+    end
+
+    test "a reply cut at a stop string still records its tokens", %{scope: scope} do
+      stub_chat_stream()
+      input = Map.put(@input, :stop, ["ng"])
+      {:ok, ref, job_id} = Jobs.stream_async(scope, linked_model!(scope), input, self(), tag: :reply)
+
+      assert_receive {:ai_stream, ^ref, {:ok, %{text: "po"}, _link}}
+      settled_job(job_id)
+
+      assert [%GenerationStat{status: :completed, prompt_tokens: prompt, completion_tokens: completion}] =
+               Repo.all(from(s in GenerationStat, where: s.job_id == ^job_id))
+
+      assert prompt > 0 and completion > 0
     end
   end
 

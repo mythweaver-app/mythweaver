@@ -64,6 +64,8 @@ Common failure messages include *Stopped: the stream went silent.*, *Stopped: no
 
 **Analytics** at `/analytics` charts your job runs per day in your browser's time zone. Every job run counts: replies, regenerations and memory work.
 
+A run belongs to whoever paid for it. In a shared chat that is the chat's owner, unless the member who started it brings their own models; then it is the member's. A run that ended without the provider's usage report still counts, with token counts estimated from its text: a reply cut at a stop string, or one you stopped (or that failed) after output had arrived.
+
 ### To change what the charts show
 
 - Pick a range of **7 days**, **30 days** (the default) or **90 days**.

@@ -171,7 +171,7 @@ Quotas live under **Limits**. Unset everywhere, a quota is unlimited.
 
 | Key | Label | Unit | What it limits |
 | --- | --- | --- | --- |
-| `quota.spend_per_day` | Spending per day on the site's AI connections | US dollars | What the user's replies, jobs and lore embeddings may cost in any 24 hours on connections the site provides: the connection's reported charge, else an estimate from the model's per-Mtok prices. A run on a model with neither counts as free. Runs on the user's own connections are never limited. |
+| `quota.spend_per_day` | Spending per day on the site's AI connections | US dollars | What the user's replies, jobs and lore embeddings may cost in any 24 hours on connections the site provides: the connection's reported charge, else an estimate from the model's per-Mtok prices. A run on a model with neither counts as free. A run stopped part-way counts for what it had generated. Runs on the user's own connections are never limited. In a shared chat a run counts for whoever's models it spends: the chat's owner, or a member who brings their own. |
 | `quota.characters` | Own characters | Count | How many characters the user may own. |
 | `quota.lore_books` | Own lore books | Count | How many lore books the user may own. |
 | `quota.prompts` | Own prompts | Count | How many prompts the user may own. |
