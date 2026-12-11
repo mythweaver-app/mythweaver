@@ -55,7 +55,8 @@ defmodule Mythweaver.Import.BundleWriter do
                       character_memory_prompt clip_review_prompt clip_suggestions_prompt combine_clips_prompt)
 
   @spec import(Scope.t(), %{bundle: Bundle.t()}, keyword()) ::
-          {:ok, %{kind: :bundle, record: struct(), warnings: [String.t()]}} | {:error, String.t()}
+          {:ok, %{kind: :bundle, record: struct(), chats: [{struct(), map()}], warnings: [String.t()]}}
+          | {:error, String.t()}
   def import(%Scope{} = scope, %{bundle: %Bundle{} = bundle}, opts) do
     overrides = Keyword.get(opts, :decisions, %{})
 
@@ -111,8 +112,28 @@ defmodule Mythweaver.Import.BundleWriter do
       avatar_warnings =
         Enum.flat_map(Enum.reverse(state.avatars), fn {character, bytes} -> store_avatar(scope, character, bytes) end)
 
-      {:ok, %{kind: :bundle, record: record, warnings: Enum.reverse(state.warnings, avatar_warnings)}}
+      {:ok,
+       %{
+         kind: :bundle,
+         record: record,
+         chats: for(uid <- state.chats, do: {state.written[uid], chat_text(bundle, uid)}),
+         warnings: Enum.reverse(state.warnings, avatar_warnings)
+       }}
     end
+  end
+
+  # A written chat's name and message text, for `Mythweaver.Moderation.Gate.scan_import_chat/3`.
+  defp chat_text(bundle, uid) do
+    %{
+      name: Enum.find_value(bundle.items, &(&1.uid == uid && &1.name)),
+      messages:
+        for message <- bundle.messages[uid] || [] do
+          %{
+            author_name: message["author_name"],
+            bodies: Enum.map(message["bodies"] || [], &Map.take(&1, ["content", "reasoning"]))
+          }
+        end
+    }
   end
 
   ## Context and decisions

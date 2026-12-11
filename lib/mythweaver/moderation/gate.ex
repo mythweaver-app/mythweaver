@@ -156,7 +156,10 @@ defmodule Mythweaver.Moderation.Gate do
 
   def scan_message(_scope, _message, _content), do: :ok
 
-  @doc "Scans an imported chat's whole parsed file under the chats mode (its messages skip `send_message`)."
+  @doc """
+  Scans an imported chat's text under the chats mode (its messages skip `send_message`): a chat
+  file's whole parse, or a bundle chat's name and messages.
+  """
   @spec scan_import_chat(Scope.t(), struct(), map()) :: :ok
   def scan_import_chat(%Scope{user: %User{id: uid}} = scope, chat, parsed) do
     if mode() in [nil, :no_holds] and Modes.mode(scope, :chats) != :exempt do

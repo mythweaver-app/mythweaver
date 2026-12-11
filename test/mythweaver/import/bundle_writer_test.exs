@@ -1,6 +1,7 @@
 defmodule Mythweaver.Import.BundleWriterTest do
   use Mythweaver.DataCase
 
+  alias Mythweaver.Accounts.Scope
   alias Mythweaver.Attachments
   alias Mythweaver.Attachments.MessageAttachment
   alias Mythweaver.Characters
@@ -19,6 +20,8 @@ defmodule Mythweaver.Import.BundleWriterTest do
   alias Mythweaver.Messages
   alias Mythweaver.Messages.Message
   alias Mythweaver.Messages.MessageBody
+  alias Mythweaver.Moderation.Report
+  alias Mythweaver.Moderation.Rules
   alias Mythweaver.Prompts
   alias Mythweaver.Scripts
   alias Mythweaver.Tags
@@ -277,6 +280,49 @@ defmodule Mythweaver.Import.BundleWriterTest do
     record = Repo.get_by!(Record, lore_entry_id: copied_entry.id)
     assert record.chat_id == copy.id
     assert {record.range_start, record.range_end} == {1, 2}
+  end
+
+  test "a bundle's chats are scanned under the importer's chats mode" do
+    user = scope!(%{role: :user})
+    :ok = Mythweaver.Permissions.put_grant!(user.user, "moderation.chats.permissive", :allow)
+    scope = %{Scope.for_user(user.user) | sudo_until: user.sudo_until}
+
+    {:ok, _rule} =
+      Rules.create_rule(scope!(), %{
+        "name" => "Words",
+        "kind" => "regex",
+        "content_types" => ["chats"],
+        "pattern" => "forbidden"
+      })
+
+    player = character!(scope, "Player")
+    bot = character!(scope, "Bot")
+
+    {:ok, chat} =
+      Chats.create_chat(scope, %{
+        name: "Adventure",
+        player_character_id: player.id,
+        participants: [%{character_id: player.id}, %{character_id: bot.id}]
+      })
+
+    :ok =
+      Messages.import_transcript(chat, [
+        %{
+          author_character_id: bot.id,
+          author_name: nil,
+          visible_to_ai: true,
+          inserted_at: DateTime.utc_now(),
+          active: 0,
+          bodies: [%{content: "something forbidden"}]
+        }
+      ])
+
+    %{record: copy} = copy!(scope, parse!(scope, [{:chat, chat.id}]))
+
+    assert [%{source: :rule, snapshot: snapshot}] =
+             Repo.all(from(r in Report, where: r.subject_type == :chat and r.subject_id == ^copy.id))
+
+    assert snapshot =~ "something forbidden"
   end
 
   test "a prompt's blocks and a script's dependency", %{scope: scope} do

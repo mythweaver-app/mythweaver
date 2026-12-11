@@ -275,7 +275,8 @@ defmodule Mythweaver.Import do
   end
 
   # An import that is not held still has each of its writes scanned (`Gate.no_holds/1`); an imported
-  # chat's messages skip `Messages.send_message/5`, so the whole file is scanned as the chat.
+  # chat's messages skip `Messages.send_message/5`, so the whole file (or, for a bundle, each chat
+  # it wrote) is scanned as the chat.
   defp write(scope, parsed, opts) do
     with {:ok, result} <- Writer.import(scope, parsed, opts) do
       Changes.broadcast(
@@ -283,7 +284,17 @@ defmodule Mythweaver.Import do
         [nil, scope.user.id]
       )
 
-      if result.kind == :chat, do: :ok = Gate.scan_import_chat(scope, result.record, parsed)
+      case result do
+        %{kind: :chat, record: chat} ->
+          :ok = Gate.scan_import_chat(scope, chat, parsed)
+
+        %{kind: :bundle, chats: chats} ->
+          Enum.each(chats, fn {chat, text} -> Gate.scan_import_chat(scope, chat, text) end)
+
+        _other ->
+          :ok
+      end
+
       {:ok, result}
     end
   end
