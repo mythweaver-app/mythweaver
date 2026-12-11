@@ -7,6 +7,7 @@ defmodule Mythweaver.ExportTest do
   alias Mythweaver.Bundle.Origins
   alias Mythweaver.Characters
   alias Mythweaver.Chats
+  alias Mythweaver.Chats.Chat
   alias Mythweaver.Export
   alias Mythweaver.Export.Collect
   alias Mythweaver.Export.Request
@@ -16,6 +17,7 @@ defmodule Mythweaver.ExportTest do
   alias Mythweaver.Memory
   alias Mythweaver.Messages
   alias Mythweaver.Messages.Message
+  alias Mythweaver.Messages.MessageBody
   alias Mythweaver.Prompts
   alias Mythweaver.Tags
   alias Mythweaver.Variables
@@ -331,6 +333,39 @@ defmodule Mythweaver.ExportTest do
 
       assert %{kind: :image, bytes: bytes} = bundle.blobs[sha(png())]
       assert bytes == png()
+    end
+
+    test "a swipe's reasoning is exported as the exporter reads it in the chat", %{scope: scope, admin: admin} do
+      chat = chat!(scope, [character!(scope, "Me"), character!(scope, "Bot")])
+
+      :ok =
+        Messages.import_transcript(chat, [
+          %{
+            author_character_id: chat.player_character_id,
+            author_name: "Me",
+            visible_to_ai: true,
+            inserted_at: DateTime.utc_now(),
+            bodies: [%{content: "Hi"}],
+            active: 0
+          }
+        ])
+
+      Repo.update_all(
+        from(b in MessageBody, join: m in assoc(b, :message), where: m.chat_id == ^chat.id),
+        set: [reasoning: "raw secret", reasoning_redacted: "site scrubbed", reasoning_share_redacted: "share scrubbed"]
+      )
+
+      reasoning = fn viewer ->
+        {bundle, _warnings} = collect!(viewer, [{:chat, chat.id}])
+        [[%{"bodies" => [%{"reasoning" => text}]}]] = Map.values(bundle.messages)
+        text
+      end
+
+      assert reasoning.(scope) == "site scrubbed"
+
+      # `site.hidden.view` lifts the site redaction only: a share has no admin bypass.
+      Repo.update_all(from(c in Chat, where: c.id == ^chat.id), set: [user_id: admin.user.id])
+      assert reasoning.(admin) == "share scrubbed"
     end
 
     test "an author outside the bundle is written by ref and by name", %{scope: scope} do

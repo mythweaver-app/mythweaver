@@ -179,7 +179,7 @@ The first line is a header when it has `user_name` or `chat_metadata` and no `me
 | `extra.type == "narrator"` | Speaker defaults to **Name only** | |
 | `swipes` (all strings) | Swipes | Otherwise one swipe from `mes` |
 | `swipe_id` | Active swipe | Falls back to the swipe equal to `mes`, then the last one |
-| `extra.reasoning` / `swipe_info[i].extra.reasoning` | The swipe's reasoning | |
+| `extra.reasoning` / `swipe_info[i].extra.reasoning` | The swipe's reasoning | Exported as you see it in the chat: text the chat hides from you (hidden site content, or content shared with you to use but not read) stays replaced by its label. The same applies to a Mythweaver bundle. |
 | `is_system` | Hidden from the AI | Still shown in the chat |
 | `send_date` | Message time | Unix ms, ISO 8601, `2024-1-5 @14h 30m 12s 345ms`, or `January 5, 2024 2:30pm`. Falls back to the previous message, then the header `create_date`, then now |
 | Header `chat_metadata.mythweaver` | Embedded bundle | |

@@ -40,6 +40,7 @@ defmodule MythweaverWeb.Chat.Messages do
   alias Mythweaver.Expressions.Sprite
   alias Mythweaver.Format
   alias Mythweaver.Messages.Message
+  alias Mythweaver.Messages.MessageBody
   alias Mythweaver.Messages.PromptSnapshot
   alias MythweaverWeb.Chat.Access
   alias MythweaverWeb.Chat.PromptInspector
@@ -3865,7 +3866,7 @@ defmodule MythweaverWeb.Chat.Messages do
       generating?: generating?,
       embedding: embedding(embedding_status, body),
       content: content,
-      reasoning: body && shown_reasoning(body, view_hidden?),
+      reasoning: body && MessageBody.shown_reasoning(body, view_hidden?),
       tool_calls: (body && body.tool_calls) || [],
       reasoning_open?: generating? and content in [nil, ""],
       error: body && body.error,
@@ -3885,11 +3886,6 @@ defmodule MythweaverWeb.Chat.Messages do
       emotions: emotions(body)
     }
   end
-
-  # A share has no admin bypass, so a `site.hidden.view` holder still sees share-protected values scrubbed.
-  defp shown_reasoning(%{reasoning_redacted: redacted}, false) when is_binary(redacted), do: redacted
-  defp shown_reasoning(%{reasoning_share_redacted: redacted}, true) when is_binary(redacted), do: redacted
-  defp shown_reasoning(body, _view_hidden?), do: body.reasoning
 
   # A call left `:running` after its reply ended was cut off (a hard kill).
   defp tool_call_status(:running, true), do: dpgettext("chat", "status: a tool call still running", "Running…")

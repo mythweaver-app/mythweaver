@@ -196,4 +196,14 @@ defmodule Mythweaver.Messages.MessageBody do
   def expression_changeset(body, attrs) do
     cast(body, attrs, [:expression, :expression_scores, :expression_source, :expression_sprite_id])
   end
+
+  @doc """
+  The swipe's reasoning as a viewer may read it: `reasoning_redacted` without `site.hidden.view`
+  (`view_hidden?` false), `reasoning_share_redacted` with it (a share has no admin bypass), and the
+  raw `reasoning` when the build revealed nothing protected. The chat and exports share this rule.
+  """
+  @spec shown_reasoning(t(), boolean()) :: String.t() | nil
+  def shown_reasoning(%__MODULE__{reasoning_redacted: redacted}, false) when is_binary(redacted), do: redacted
+  def shown_reasoning(%__MODULE__{reasoning_share_redacted: redacted}, true) when is_binary(redacted), do: redacted
+  def shown_reasoning(%__MODULE__{reasoning: reasoning}, _view_hidden?), do: reasoning
 end

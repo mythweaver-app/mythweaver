@@ -661,6 +661,7 @@ defmodule Mythweaver.Export.Collect do
 
     %{
       state: state,
+      view_hidden?: Visibility.view_hidden?(state.scope),
       uids: uids,
       blobs: blob_uids,
       positions: Map.new(messages, fn {chat_id, list} -> {chat_id, Enum.map(list, & &1.position)} end),
@@ -997,7 +998,11 @@ defmodule Mythweaver.Export.Collect do
       "attachments" => blob_uids(message.attachments, ctx),
       "bodies" =>
         Enum.map(message.bodies, fn body ->
-          body |> dump_fields(@body_fields) |> Map.put("attachments", blob_uids(body.guide_attachments, ctx))
+          # The reasoning the exporter reads in the chat, never the raw text behind a redaction.
+          body
+          |> dump_fields(@body_fields)
+          |> Map.put("reasoning", MessageBody.shown_reasoning(body, ctx.view_hidden?))
+          |> Map.put("attachments", blob_uids(body.guide_attachments, ctx))
         end)
     }
   end
