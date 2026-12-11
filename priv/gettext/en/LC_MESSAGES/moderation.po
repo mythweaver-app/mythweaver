@@ -1199,6 +1199,7 @@ msgid "Import"
 msgstr ""
 
 #. Title of a report: the reported item's type (e.g. "Message"), then the start of its text.
+#: lib/mythweaver_web/live/moderation_account_live.ex
 #: lib/mythweaver_web/live/moderation_report_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "heading: type and text of the reported item"

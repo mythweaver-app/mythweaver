@@ -356,6 +356,13 @@ defmodule MythweaverWeb.ModerationAccountLive do
         dpgettext("moderation", "status: a reported chat message and its text", "Message: %{reported_text}",
           reported_text: excerpt
         )
+
+      # A rule-flagged item of any other kind (`Mythweaver.Moderation.Reports.flag/5`).
+      type ->
+        dpgettext("moderation", "heading: type and text of the reported item", "%{item_type}: %{reported_text}",
+          item_type: ModerationNav.subject_label(type),
+          reported_text: excerpt
+        )
     end
   end
 

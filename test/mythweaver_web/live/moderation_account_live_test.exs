@@ -6,6 +6,7 @@ defmodule MythweaverWeb.ModerationAccountLiveTest do
 
   alias Mythweaver.Moderation.Ban
   alias Mythweaver.Moderation.Fingerprints
+  alias Mythweaver.Moderation.Reports
   alias Mythweaver.Moderation.Warning
   alias Mythweaver.Repo
 
@@ -25,6 +26,16 @@ defmodule MythweaverWeb.ModerationAccountLiveTest do
     assert warning.reason == "Keep it civil"
     assert has_element?(view, "#account-warnings #warnings-#{warning.id}", "Keep it civil")
     refute has_element?(view, "#account-warnings-empty")
+  end
+
+  test "a rule's report on the account's content is listed", %{conn: conn, user: user} do
+    :ok =
+      Reports.flag(:character, Mythweaver.Schema.generate_id(), user.id, "flagged text", [
+        %{"rule" => "Words", "action" => "flag", "excerpt" => "flagged"}
+      ])
+
+    {:ok, _view, html} = live(conn, ~p"/moderation/users/#{user.id}/record")
+    assert html =~ "Character: flagged text"
   end
 
   test "banning the account and a device lists both bans", %{conn: conn, user: user} do
