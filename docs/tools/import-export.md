@@ -34,7 +34,7 @@ Imported items belong to you, or to the site if you hold the site permission for
 |---|---|
 | **Chat** | A **Player** select and one select per speaker (*N messages*). Each speaker can map to an existing character, **Create new character**, or **Name only (no character)**: the messages keep the speaker's name but have no character. By default the header's `user_name` (or the `is_user` speaker with the most messages) is the player, a speaker whose name matches one of your characters maps to it, a narrator is name only, and anyone else gets a new character. The import needs a player character and at least two characters in total. |
 | **Chat Completion preset** | An optional **Model samplers** select. The preset's sampler values overwrite the chosen model's sampler settings. |
-| **Mythweaver bundle** | One **Replace** / **Copy** / **Skip** select per item. With no matching item here, the choices are Copy or Skip (default Copy). With a match you may edit, Replace, Copy or Skip (default Replace). With a match you may only use, Skip or Copy (default Skip). |
+| **Mythweaver bundle** | One **Replace** / **Copy** / **Skip** select per item. With no matching item here, the choices are Copy or Skip (default Copy). With a match you may edit, Replace, Copy or Skip (default Replace). With a match you may only use, Skip or Copy (default Skip). Replacing a chat swaps its messages and settings for the file's and keeps its members, invites and memories. |
 
 ### Mythweaver files that come back
 

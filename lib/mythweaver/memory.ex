@@ -941,6 +941,8 @@ defmodule Mythweaver.Memory do
   spec's fields; a `nil` sequence numbers after the book's last record of that tier, as
   `adopt_memories/3` does. `consolidated_into_entry_id`, `canonical_entry_id` and
   `source_entry_ids` name entries and are wired to the records written here or already on them.
+  An entry of `book` that already has its record (a replaced one) keeps it; a spec naming a chat
+  re-points that record at the chat and its range, which are numbered for the imported transcript.
   Returns the number of records written. Runs inside a caller's transaction when there is one.
   """
   @spec import_records(Scope.t(), LoreBook.t(), [map()]) :: {:ok, non_neg_integer()} | {:error, :unauthorized}
@@ -985,12 +987,24 @@ defmodule Mythweaver.Memory do
 
           {count, _} = Repo.insert_all(Record, rows, on_conflict: :nothing, conflict_target: :lore_entry_id)
           link_imported_records(rows, by_entry, now)
+          repoint_records(book, Map.drop(by_entry, unrecorded), now)
           count
         end)
 
       if count > 0, do: broadcast_book_changed(book)
       {:ok, count}
     end
+  end
+
+  defp repoint_records(book, by_entry, now) do
+    for {entry_id, %{chat_id: chat_id} = spec} when is_binary(chat_id) <- by_entry do
+      Repo.update_all(
+        from(r in Record, where: r.lore_entry_id == ^entry_id and r.lore_book_id == ^book.id),
+        set: [chat_id: chat_id, range_start: spec[:range_start], range_end: spec[:range_end], updated_at: now]
+      )
+    end
+
+    :ok
   end
 
   defp imported_row(book, spec, sequence, now) do

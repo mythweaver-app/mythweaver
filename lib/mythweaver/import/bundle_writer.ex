@@ -1119,15 +1119,15 @@ defmodule Mythweaver.Import.BundleWriter do
   defp write_chats(state, ctx) do
     state =
       each_item(state, ctx, :chat, fn item, mode, match, state ->
-        if mode == :replace, do: ok!(Chats.delete_chat(ctx.scope, match))
-        {chat, state} = write_chat(state, ctx, item)
+        {chat, state} = write_chat(state, ctx, item, if(mode == :replace, do: match))
         {chat, %{state | chats: MapSet.put(state.chats, item.uid)}}
       end)
 
     state
   end
 
-  defp write_chat(state, ctx, item) do
+  # `replaced` is the chat a Replace decision matched: the new chat takes its members and memories.
+  defp write_chat(state, ctx, item, replaced) do
     data = item.data
 
     {participants, state} =
@@ -1169,14 +1169,18 @@ defmodule Mythweaver.Import.BundleWriter do
 
     {model, state} = resolve(state, ctx, :ai_model, data["model"], item.name)
 
+    chat_attrs = %{
+      "name" => data["name"],
+      "player_character_id" => player.id,
+      "ai_model_id" => id(model),
+      "participants" => participants
+    }
+
     chat =
       ok!(
-        Chats.create_chat(ctx.scope, %{
-          "name" => data["name"],
-          "player_character_id" => player.id,
-          "ai_model_id" => id(model),
-          "participants" => participants
-        })
+        if replaced,
+          do: Chats.replace_chat(ctx.scope, replaced, chat_attrs),
+          else: Chats.create_chat(ctx.scope, chat_attrs)
       )
 
     chat = ok!(Chats.update_chat(ctx.scope, chat, Map.delete(attrs(item), "name")))

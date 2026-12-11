@@ -19,6 +19,7 @@ defmodule Mythweaver.Chats do
   alias Mythweaver.Chats.Participant
   alias Mythweaver.Expressions.Outfit
   alias Mythweaver.Lore
+  alias Mythweaver.Lore.BookRuleCondition
   alias Mythweaver.Messages.Message
   alias Mythweaver.Moderation.Gate
   alias Mythweaver.Notifications
@@ -795,6 +796,47 @@ defmodule Mythweaver.Chats do
     |> case do
       {:ok, chat} = result -> scope |> Gate.scan_result(result) |> broadcast(:chat_created, chat)
       error -> error
+    end
+  end
+
+  @doc """
+  Replaces `old`, a chat the scope may delete, with a new chat built from `attrs` (an import's
+  Replace: `Mythweaver.Import.BundleWriter` then fills it). What follows the chat rather than its
+  content moves to the new one: its members and invites, the character locks of characters still in
+  it, its memory records and the lore rules that name it. Everything else of `old` goes with it. The
+  new chat takes `old`'s place in `quota.chats`, so no quota is checked.
+  """
+  @spec replace_chat(Scope.t(), Chat.t(), map()) :: {:ok, Chat.t()} | {:error, :unauthorized | Ecto.Changeset.t()}
+  def replace_chat(%Scope{user: %User{id: user_id}} = scope, %Chat{id: old_id} = old, attrs) do
+    with :ok <- authorize(scope, old, :delete) do
+      listeners = audience(old_id, old.user_id)
+
+      result =
+        Repo.transaction(fn ->
+          chat = Repo.ok_or_rollback(insert_chat(scope, %Chat{user_id: user_id}, attrs))
+          staying = from(p in Participant, where: p.chat_id == ^chat.id, select: p.character_id)
+
+          Repo.update_all(from(m in Member, where: m.chat_id == ^old_id), set: [chat_id: chat.id])
+
+          Repo.update_all(
+            from(l in CharacterLock, where: l.chat_id == ^old_id and l.character_id in subquery(staying)),
+            set: [chat_id: chat.id]
+          )
+
+          Repo.update_all(from(r in Mythweaver.Memory.Record, where: r.chat_id == ^old_id), set: [chat_id: chat.id])
+
+          Repo.update_all(from(c in BookRuleCondition, where: c.chat_id == ^old_id),
+            set: [chat_id: chat.id]
+          )
+
+          Repo.delete!(old)
+          chat
+        end)
+
+      with {:ok, chat} <- result do
+        announce(listeners, :chat_deleted, old_id)
+        broadcast(result, :chat_updated, chat)
+      end
     end
   end
 

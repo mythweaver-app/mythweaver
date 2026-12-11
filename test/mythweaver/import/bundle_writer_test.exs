@@ -325,6 +325,52 @@ defmodule Mythweaver.Import.BundleWriterTest do
     assert snapshot =~ "something forbidden"
   end
 
+  test "Replace of a chat keeps its members and its memories' link to it", %{scope: scope} do
+    player = character!(scope, "Player")
+    bot = character!(scope, "Bot")
+
+    {:ok, chat} =
+      Chats.create_chat(scope, %{
+        name: "Adventure",
+        player_character_id: player.id,
+        participants: [%{character_id: player.id}, %{character_id: bot.id}]
+      })
+
+    :ok =
+      Messages.import_transcript(chat, [
+        %{
+          author_character_id: bot.id,
+          author_name: nil,
+          visible_to_ai: true,
+          inserted_at: DateTime.utc_now(),
+          active: 0,
+          bodies: [%{content: "Onward"}]
+        }
+      ])
+
+    book = book!(scope, "Adventure memories")
+    {:ok, _} = Lore.set_chat_books(chat, [book.id])
+    {:ok, _} = Memory.update_chat_settings(scope, Memory.chat_settings(scope, chat), %{memory_book_id: book.id})
+    entry = entry!(scope, book, %{name: "Scene"})
+
+    record =
+      %Record{}
+      |> Record.changeset(%{lore_entry_id: entry.id, lore_book_id: book.id, chat_id: chat.id, kind: :memory, tier: 0})
+      |> Ecto.Changeset.change(range_start: 0, range_end: 0, sequence: 1)
+      |> Repo.insert!()
+
+    friend = scope!(%{role: :user})
+    {:ok, member} = Chats.invite(scope, chat, friend.user.handle, :editor)
+    {:ok, _} = Chats.accept_invite(friend, member.id)
+
+    {:ok, %{record: %Chats.Chat{} = replaced}} = Import.import(scope, parse!(scope, [{:chat, chat.id}]))
+
+    assert replaced.id != chat.id
+    refute Repo.get(Chats.Chat, chat.id)
+    assert Repo.get!(Record, record.id).chat_id == replaced.id
+    assert Chats.role(friend, replaced) == :editor
+  end
+
   test "a prompt's blocks and a script's dependency", %{scope: scope} do
     {:ok, prompt} = Prompts.create_prompt(scope, %{name: "Story"})
     {:ok, history} = Prompts.create_block(scope, %{name: "History", kind: :chat_history, role: :user})
