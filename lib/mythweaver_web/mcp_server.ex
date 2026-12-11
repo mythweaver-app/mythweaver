@@ -111,7 +111,9 @@ defmodule MythweaverWeb.MCPServer do
   end
 
   # Results carry app-relative paths (`Mythweaver.Assistant.Paths`); outside the app they need
-  # the host.
+  # the host. A struct (a `DateTime`, a `Decimal`) is a value for Jason, not a map to walk.
+  defp absolute(%_{} = struct), do: struct
+
   defp absolute(%{} = map) do
     Map.new(map, fn
       {"path", "/" <> _ = path} -> {"path", MythweaverWeb.Endpoint.url() <> path}

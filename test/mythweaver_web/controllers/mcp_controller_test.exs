@@ -97,6 +97,23 @@ defmodule MythweaverWeb.MCPControllerTest do
     assert path == MythweaverWeb.Endpoint.url() <> "/characters/#{character.id}/edit"
   end
 
+  test "tools/call returns a result that carries timestamps", %{conn: conn, scope: scope} do
+    {:ok, script} = Mythweaver.Scripts.create_script(scope, %{name: "Stamped", trigger: :command, body: "return 1"})
+    :ok = Mythweaver.Scripts.record_results(scope, [{script, :ok}])
+
+    response =
+      conn
+      |> rpc(
+        secret!(scope, "full"),
+        call(8, "tools/call", %{"name" => "get_script", "arguments" => %{"id" => script.id}})
+      )
+      |> json_response(200)
+
+    assert response["result"]["isError"] == false
+    assert %{"last_success_at" => at} = response |> tool_text() |> Jason.decode!()
+    assert is_binary(at)
+  end
+
   test "tool errors, unknown tools and unknown methods", %{conn: conn, scope: scope} do
     secret = secret!(scope, "full")
 
