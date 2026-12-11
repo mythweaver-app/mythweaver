@@ -367,12 +367,20 @@ defmodule Mythweaver.Assistant do
             %ToolCall{status: :pending} = call <- list,
             {:ok, %Tool{preview: preview}} when is_function(preview, 2) <- [Tools.fetch(call.name)],
             into: %{},
-            do: {call.id, preview.(scope, call.arguments || %{})}
+            do: {call.id, preview_lines(preview, scope, call)}
 
       %{calls: calls, characters: characters, previews: previews}
     else
       %{calls: %{}, characters: %{}, previews: %{}}
     end
+  end
+
+  # A pending call's arguments are the model's own and unvalidated until it runs: a preview that
+  # cannot read them shows nothing instead of failing every open of the thread.
+  defp preview_lines(preview, scope, %ToolCall{} = call) do
+    preview.(scope, call.arguments || %{})
+  rescue
+    _error -> []
   end
 
   @doc "The ids of the characters a succeeded `get_character`, `create_characters` or `update_characters` call returned, in order."

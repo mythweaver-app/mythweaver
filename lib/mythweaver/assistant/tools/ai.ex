@@ -148,7 +148,9 @@ defmodule Mythweaver.Assistant.Tools.AI do
         kind: :write,
         summary: &Batch.count("Add", &1["models"], {"model", "models"}),
         # Wire ids name what will be added; they are the provider's, not rows yet.
-        preview: fn _scope, args -> for m <- List.wrap(args["models"]), do: to_string(m) end,
+        preview: fn _scope, args ->
+          for m <- List.wrap(args["models"]), do: if(is_binary(m), do: m, else: inspect(m))
+        end,
         run: &add_models/2
       },
       %Tool{
