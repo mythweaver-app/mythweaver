@@ -939,7 +939,7 @@ defmodule Mythweaver.Lore.Activation do
   # non-sticky entry has no horizon at all (`record_activations/3` writes `nil`), so committing an
   # activation never makes it sticky.
   defp sticky?(entry, ctx) do
-    case Map.get(ctx.states, entry.id) do
+    case turn_state(entry, ctx) do
       %{sticky_until: until} when is_integer(until) -> until >= ctx.message_count
       _ -> false
     end
@@ -948,16 +948,27 @@ defmodule Mythweaver.Lore.Activation do
   defp cooling_down?(_entry, _ctx, true), do: false
 
   defp cooling_down?(entry, ctx, false) do
-    case Map.get(ctx.states, entry.id) do
+    case turn_state(entry, ctx) do
       %{cooldown_until: until} when is_integer(until) -> until > ctx.message_count
       _ -> false
     end
   end
 
   defp cooldown_until(entry, ctx) do
-    case Map.get(ctx.states, entry.id) do
+    case turn_state(entry, ctx) do
       %{cooldown_until: until} -> until
       _ -> nil
+    end
+  end
+
+  # The entry's sticky/cooldown state, unless it was recorded at this message count or a later one:
+  # the chat is then at or behind the turn that recorded it (a regenerated or refined reply
+  # resolves at its original's count; deleted messages roll the count back), and that turn's own
+  # activation must not gate its replay.
+  defp turn_state(entry, ctx) do
+    case Map.get(ctx.states, entry.id) do
+      %{last_activated_at_count: at} when is_integer(at) and at >= ctx.message_count -> nil
+      state -> state
     end
   end
 

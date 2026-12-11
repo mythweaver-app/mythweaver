@@ -1061,6 +1061,17 @@ defmodule Mythweaver.Lore.ActivationTest do
       assert rejection(result, entry).reason == :cooldown
     end
 
+    test "a reply resolved again at the same message count keeps its cooldown entries", %{scope: scope} do
+      %{chat: chat, book: book, author: author} = scene(scope)
+      _entry = entry(scope, "Dragons", [book.id], %{keywords: ["dragon"], cooldown: 5})
+
+      say(scope, chat, author, "A dragon appears")
+      assert [%{reason: :keyword}] = resolve(scope, chat, commit: true).activated
+
+      # A regenerated or refined reply drops the reply and resolves over the same history.
+      assert [%{reason: :keyword}] = resolve(scope, chat, commit: true).activated
+    end
+
     test "commit: false leaves no turn state behind", %{scope: scope} do
       %{chat: chat, book: book, author: author} = scene(scope)
       _entry = entry(scope, "Dragons", [book.id], %{keywords: ["dragon"], sticky: 2})

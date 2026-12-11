@@ -34,7 +34,7 @@ Only a fresh activation starts the sticky window; the entry holding on through i
 **Cooldown turns** stops an entry from activating again for this many messages after it activates, counted after its sticky turns end. Empty (**No cooldown**) means no cooldown.
 
 > [!NOTE]
-> Sticky and cooldown are recorded when a reply is generated. Previews and the prompt inspector never change them.
+> Sticky and cooldown are recorded when a reply is generated. Previews and the prompt inspector never change them. Regenerating or refining a reply uses the same entries as the reply it replaces: that reply's own activation does not count against it.
 
 ## Delay
 
