@@ -8,7 +8,8 @@ defmodule Mythweaver.Moderation.Holds do
 
   Applying a hold calls the original context function again as its submitter, with moderation off
   (`Gate.unmoderated/1`), so ownership, quota and constraint checks run on the current data: a stale
-  hold fails cleanly. Every decision is logged and notifies the submitter; every change broadcasts
+  hold fails cleanly. A followup (tags, an avatar) that fails is logged and skipped: the row is
+  already saved and the hold spent. Every decision is logged and notifies the submitter; every change broadcasts
   `Mythweaver.Moderation.broadcast_changed/0` and the submitter's `broadcast_submissions_changed/1`.
   """
 
@@ -27,6 +28,8 @@ defmodule Mythweaver.Moderation.Holds do
   alias Mythweaver.Moderation.Subject
   alias Mythweaver.Notifications
   alias Mythweaver.Repo
+
+  require Logger
 
   @review "moderation.review"
 
@@ -85,9 +88,7 @@ defmodule Mythweaver.Moderation.Holds do
           {:ok, result} ->
             row = saved_row(result)
 
-            Enum.each(hold.followups, fn {m, f, a} ->
-              Kernel.apply(m, f, [scope | Enum.map(a, &replace_row(&1, row))])
-            end)
+            Enum.each(hold.followups, &followup(&1, scope, row))
 
             {:ok, row}
 
@@ -103,6 +104,13 @@ defmodule Mythweaver.Moderation.Holds do
 
   defp saved_row(%{record: row}), do: row
   defp saved_row(row), do: row
+
+  # A followup works on rows that may be gone by approval time (an upload swept meanwhile).
+  defp followup({module, function, args}, scope, row) do
+    Kernel.apply(module, function, [scope | Enum.map(args, &replace_row(&1, row))])
+  rescue
+    error -> Logger.warning("held followup #{inspect(module)}.#{function} failed: #{Exception.message(error)}")
+  end
 
   defp replace_row(:row, row), do: row
   defp replace_row(arg, _row), do: arg

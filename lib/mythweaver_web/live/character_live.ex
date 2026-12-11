@@ -399,10 +399,11 @@ defmodule MythweaverWeb.CharacterLive do
          |> push_patch(to: ~p"/characters/#{character.id}/edit")}
 
       {:held, hold} ->
-        path =
+        # A held create's upload now belongs to the hold (`held_followups/2`), not to this page.
+        {socket, path} =
           case socket.assigns.editing_character do
-            nil -> ~p"/characters"
-            character -> ~p"/characters/#{character.id}/edit"
+            nil -> {assign(socket, staged_avatar: nil, avatar_job: nil), ~p"/characters"}
+            character -> {socket, ~p"/characters/#{character.id}/edit"}
           end
 
         {:noreply, socket |> flash_held(hold) |> push_patch(to: path)}
