@@ -105,7 +105,7 @@ msgstr "Fest: Charaktere als Assistent, der Spieler als Benutzer, jede Zeile ben
 #: lib/mythweaver_web/live/prompt_live.ex
 #, elixir-autogen, elixir-format
 msgid "How hard a reasoning model thinks for this prompt. Never above the model's own Thinking level; on a model left at %{backend_default}, this level is sent as it is. %{off} suits mechanical work such as compaction."
-msgstr "Wie intensiv ein Reasoning-Modell für diesen Prompt nachdenkt. Nie über der eigenen Denkstufe des Modells; bei einem Modell, das auf %{backend_default} steht, wird diese Stufe unverändert gesendet. %{off} eignet sich für mechanische Arbeit wie Verdichtung."
+msgstr "Wie intensiv ein Denkmodell für diesen Prompt nachdenkt. Nie über der eigenen Denkstufe des Modells; bei einem Modell, das auf %{backend_default} steht, wird diese Stufe unverändert gesendet. %{off} eignet sich für mechanische Arbeit wie Verdichtung."
 
 #: lib/mythweaver_web/live/prompt_block_live.ex
 #, elixir-autogen, elixir-format
@@ -198,7 +198,7 @@ msgstr "Das Outlet wurde gelöscht oder verschoben."
 #: lib/mythweaver_web/components/prompt_preview.ex
 #, elixir-autogen, elixir-format
 msgid "The prompt as one text-completion string"
-msgstr "Der Prompt als ein Text-Completion-String"
+msgstr "Der Prompt als ein Textvervollständigungs-String"
 
 #. Flash shown when the prompt open in the editor was deleted or moved by someone else.
 #: lib/mythweaver_web/live/prompt_live.ex

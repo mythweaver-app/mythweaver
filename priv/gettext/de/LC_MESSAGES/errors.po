@@ -172,7 +172,7 @@ msgstr "Bereits mit dieser Person geteilt."
 #: lib/mythweaver_web/components/share_panel.ex
 #, elixir-autogen, elixir-format
 msgid "No account has that handle."
-msgstr "Kein Konto hat dieses Handle."
+msgstr "Kein Konto hat diese Kennung."
 
 #: lib/mythweaver_web/components/share_panel.ex
 #, elixir-autogen, elixir-format
@@ -613,12 +613,12 @@ msgstr "muss zusammen mit dem Minimum der dynamischen Temperatur gesetzt werden"
 #: lib/mythweaver/ai/model.ex
 #, elixir-autogen, elixir-format
 msgid "must be set together with the reasoning prefix"
-msgstr "muss zusammen mit dem Reasoning-Präfix gesetzt werden"
+msgstr "muss zusammen mit dem Denkprozess-Präfix gesetzt werden"
 
 #: lib/mythweaver/ai/model.ex
 #, elixir-autogen, elixir-format
 msgid "must be set together with the reasoning suffix"
-msgstr "muss zusammen mit dem Reasoning-Suffix gesetzt werden"
+msgstr "muss zusammen mit dem Denkprozess-Suffix gesetzt werden"
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format

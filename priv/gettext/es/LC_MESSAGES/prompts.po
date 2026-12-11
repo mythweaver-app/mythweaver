@@ -286,21 +286,21 @@ msgstr "desactivado"
 #, elixir-autogen, elixir-format
 msgctxt "badge: prompt block role, assistant message"
 msgid "assistant"
-msgstr "assistant"
+msgstr "asistente"
 
 #: lib/mythweaver_web/live/prompt_block_live.ex
 #: lib/mythweaver_web/live/prompt_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "badge: prompt block role, system message"
 msgid "system"
-msgstr "system"
+msgstr "sistema"
 
 #: lib/mythweaver_web/live/prompt_block_live.ex
 #: lib/mythweaver_web/live/prompt_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "badge: prompt block role, user message"
 msgid "user"
-msgstr "user"
+msgstr "usuario"
 
 #. Badge on a preview injection: its position code (untranslated, e.g. at_depth) and its depth.
 #: lib/mythweaver_web/components/prompt_preview.ex

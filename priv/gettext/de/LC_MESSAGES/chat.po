@@ -2170,7 +2170,7 @@ msgstr "Outfit"
 #, elixir-autogen, elixir-format
 msgctxt "field label: handle of a user to invite to a chat"
 msgid "Invite by handle"
-msgstr "Per Handle einladen"
+msgstr "Per Kennung einladen"
 
 #: lib/mythweaver_web/components/chat/chat_settings.ex
 #, elixir-autogen, elixir-format
@@ -4051,7 +4051,7 @@ msgstr "Verarbeitet bis #%{message_number}."
 #, elixir-autogen, elixir-format
 msgctxt "status: flash when a chat invite names an unknown handle"
 msgid "Nobody has that handle"
-msgstr "Niemand hat diesen Handle"
+msgstr "Niemand hat diese Kennung"
 
 #. Flash when a composer message is refused; %{script_error} is the reason an inline script or template failed, a lowercase phrase.
 #: lib/mythweaver_web/live/main_chat_live/composer.ex

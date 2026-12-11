@@ -237,7 +237,7 @@ msgstr "Spitzname (optional)"
 #, elixir-autogen, elixir-format
 msgctxt "field label: account's unique public handle"
 msgid "Handle"
-msgstr "Handle"
+msgstr "Kennung"
 
 #: lib/mythweaver_web/live/user_settings_live.ex
 #, elixir-autogen, elixir-format

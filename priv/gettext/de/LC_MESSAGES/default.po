@@ -676,13 +676,13 @@ msgstr "Chat: Sekunden bis zum Stillstand"
 #, elixir-autogen, elixir-format
 msgctxt "field label: ai model"
 msgid "Completion cost per mtok"
-msgstr "Completion-Kosten pro Mio. Token"
+msgstr "Vervollständigungskosten pro Mio. Token"
 
 #: lib/mythweaver_web/enum_labels.ex
 #, elixir-autogen, elixir-format
 msgctxt "field label: ai model"
 msgid "Completion mode"
-msgstr "Completion-Modus"
+msgstr "Vervollständigungsmodus"
 
 #: lib/mythweaver_web/enum_labels.ex
 #, elixir-autogen, elixir-format
@@ -694,7 +694,7 @@ msgstr "Kontextfenster"
 #, elixir-autogen, elixir-format
 msgctxt "field label: ai model"
 msgid "Extra body"
-msgstr "Zusätzlicher Body"
+msgstr "Zusätzlicher Anfrageinhalt"
 
 #: lib/mythweaver_web/enum_labels.ex
 #, elixir-autogen, elixir-format
@@ -712,13 +712,13 @@ msgstr "Prompt-Kosten pro Mio. Token"
 #, elixir-autogen, elixir-format
 msgctxt "field label: ai model"
 msgid "Reasoning prefix"
-msgstr "Reasoning-Präfix"
+msgstr "Denkprozess-Präfix"
 
 #: lib/mythweaver_web/enum_labels.ex
 #, elixir-autogen, elixir-format
 msgctxt "field label: ai model"
 msgid "Reasoning suffix"
-msgstr "Reasoning-Suffix"
+msgstr "Denkprozess-Suffix"
 
 #: lib/mythweaver_web/enum_labels.ex
 #, elixir-autogen, elixir-format

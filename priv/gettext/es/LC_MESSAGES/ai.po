@@ -75,7 +75,7 @@ msgstr "La prueba de %{model_name} falló: el proveedor respondió HTTP %{http_s
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
 msgid "%{model_name} test failed: the reply carried no completion"
-msgstr "La prueba de %{model_name} falló: la respuesta no traía ninguna completion"
+msgstr "La prueba de %{model_name} falló: la respuesta no traía ninguna respuesta completada"
 
 #. Flash when a model link's test message fails.
 #: lib/mythweaver_web/live/ai_provider_live.ex
@@ -493,7 +493,7 @@ msgstr "Hace menos probables los tokens que ya aparecieron, para frenar los bucl
 #: lib/mythweaver_web/live/analytics_live.ex
 #, elixir-autogen, elixir-format
 msgid "Median completion tokens per second after the first token."
-msgstr "Mediana de tokens de completion por segundo tras el primer token."
+msgstr "Mediana de tokens de completado por segundo tras el primer token."
 
 #: lib/mythweaver_web/live/analytics_live.ex
 #, elixir-autogen, elixir-format
@@ -876,7 +876,7 @@ msgstr "ID o texto del token → sesgo de -100 a 100; %{false_value} lo prohíbe
 #: lib/mythweaver_web/live/analytics_live.ex
 #, elixir-autogen, elixir-format
 msgid "Tokens by model: cached prompt, uncached prompt and completion"
-msgstr "Tokens por modelo: prompt en caché, prompt sin caché y completion"
+msgstr "Tokens por modelo: prompt en caché, prompt sin caché y completado"
 
 #: lib/mythweaver_web/live/analytics_live.ex
 #, elixir-autogen, elixir-format
@@ -1539,7 +1539,7 @@ msgstr "Admite herramientas"
 #, elixir-autogen, elixir-format
 msgctxt "field label: AI model completion mode"
 msgid "Completion mode"
-msgstr "Modo de completion"
+msgstr "Modo de completado"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
@@ -1557,7 +1557,7 @@ msgstr "Oye audio"
 #, elixir-autogen, elixir-format
 msgctxt "field label: AI model price per million completion tokens"
 msgid "Completion cost per Mtok"
-msgstr "Coste de completion por Mtok"
+msgstr "Coste de completado por Mtok"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
@@ -1672,7 +1672,7 @@ msgstr "Tokens de prompt en caché"
 #, elixir-autogen, elixir-format
 msgctxt "field label: analytics total of completion tokens"
 msgid "Completion tokens"
-msgstr "Tokens de completion"
+msgstr "Tokens de completado"
 
 #: lib/mythweaver_web/live/analytics_live.ex
 #, elixir-autogen, elixir-format
@@ -2240,7 +2240,7 @@ msgstr "Embedding"
 #, elixir-autogen, elixir-format
 msgctxt "option: AI model completion mode"
 msgid "Text completion"
-msgstr "Completion de texto"
+msgstr "Completado de texto"
 
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
@@ -2276,19 +2276,19 @@ msgstr "Predeterminado"
 #, elixir-autogen, elixir-format
 msgctxt "option: image detail value named inside a sentence"
 msgid "auto"
-msgstr "auto"
+msgstr "Automático"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "option: image detail value named inside a sentence"
 msgid "high"
-msgstr "alto"
+msgstr "Alto"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "option: image detail value named inside a sentence"
 msgid "low"
-msgstr "bajo"
+msgstr "Bajo"
 
 #: lib/mythweaver_web/live/analytics_live.ex
 #, elixir-autogen, elixir-format
@@ -2300,7 +2300,7 @@ msgstr "Prompt en caché"
 #, elixir-autogen, elixir-format
 msgctxt "option: kind of tokens in a usage chart"
 msgid "Completion"
-msgstr "Completion"
+msgstr "Completado"
 
 #: lib/mythweaver_web/live/analytics_live.ex
 #, elixir-autogen, elixir-format
@@ -2596,7 +2596,7 @@ msgstr "%{price}/Mtok salida"
 #, elixir-autogen, elixir-format
 msgctxt "unit: completion tokens in a usage chart tooltip, after the number"
 msgid "completion"
-msgstr "completion"
+msgstr "completado"
 
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format

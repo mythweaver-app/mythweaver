@@ -301,7 +301,7 @@ msgstr "E-Mail"
 #, elixir-autogen, elixir-format
 msgctxt "field label: handle of a user account"
 msgid "Handle"
-msgstr "Handle"
+msgstr "Kennung"
 
 #: lib/mythweaver_web/live/group_live.ex
 #, elixir-autogen, elixir-format
@@ -585,7 +585,7 @@ msgstr "Die eigenen Charaktere, Lore, Prompts, Skripte und Gedächtniselemente d
 #, elixir-autogen, elixir-format
 msgctxt "permission description: chats.invite"
 msgid "Invite other accounts by handle into the user's chats, as chat editors or guests."
-msgstr "Andere Konten per Handle in die Chats des Benutzers einladen, als Chat-Bearbeiter oder Gäste."
+msgstr "Andere Konten per Kennung in die Chats des Benutzers einladen, als Chat-Bearbeiter oder Gäste."
 
 #: lib/mythweaver/permissions/catalog.ex
 #, elixir-autogen, elixir-format
@@ -687,7 +687,7 @@ msgstr "Chats, Nachrichten und Inhalte jedes Kontos löschen, Katalogeinträge e
 #, elixir-autogen, elixir-format
 msgctxt "permission description: moderation.content.view"
 msgid "Look up and read any account's chats, messages and content by link, id or handle. Every look is written to the moderation log."
-msgstr "Chats, Nachrichten und Inhalte jedes Kontos per Link, ID oder Handle nachschlagen und lesen. Jeder Blick wird ins Moderationsprotokoll geschrieben."
+msgstr "Chats, Nachrichten und Inhalte jedes Kontos per Link, ID oder Kennung nachschlagen und lesen. Jeder Blick wird ins Moderationsprotokoll geschrieben."
 
 #: lib/mythweaver/permissions/catalog.ex
 #, elixir-autogen, elixir-format
@@ -873,7 +873,7 @@ msgstr "Läufe von Abonnenten auf einem geteilten Modell dürfen die eigenen KI-
 #, elixir-autogen, elixir-format
 msgctxt "permission description: sharing.invite"
 msgid "Invite other accounts by handle to edit the user's characters, lore, prompts, scripts and memory items."
-msgstr "Andere Konten per Handle einladen, die Charaktere, Lore, Prompts, Skripte und Gedächtniselemente des Benutzers zu bearbeiten."
+msgstr "Andere Konten per Kennung einladen, die Charaktere, Lore, Prompts, Skripte und Gedächtniselemente des Benutzers zu bearbeiten."
 
 #: lib/mythweaver/permissions/catalog.ex
 #, elixir-autogen, elixir-format
@@ -1341,7 +1341,7 @@ msgstr "Berechtigungen durchsuchen…"
 #, elixir-autogen, elixir-format
 msgctxt "placeholder: search field over the user accounts list"
 msgid "Email, handle or nickname"
-msgstr "E-Mail, Handle oder Spitzname"
+msgstr "E-Mail, Kennung oder Spitzname"
 
 #. Flash after a permission group is deleted.
 #: lib/mythweaver_web/live/group_live.ex

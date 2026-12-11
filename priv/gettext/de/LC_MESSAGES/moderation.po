@@ -791,7 +791,7 @@ msgstr "E-Mail"
 #, elixir-autogen, elixir-format
 msgctxt "field label: an account's handle"
 msgid "Handle"
-msgstr "Handle"
+msgstr "Kennung"
 
 #: lib/mythweaver_web/live/moderation_account_live.ex
 #, elixir-autogen, elixir-format
@@ -1430,7 +1430,7 @@ msgstr "%{item_type}: %{item_name}"
 #, elixir-autogen, elixir-format
 msgctxt "placeholder: what to look up in the moderation panel"
 msgid "Link, id, @handle or email"
-msgstr "Link, ID, @Handle oder E-Mail"
+msgstr "Link, ID, @Kennung oder E-Mail"
 
 #: lib/mythweaver_web/live/moderation_account_live.ex
 #: lib/mythweaver_web/live/moderation_ban_live.ex

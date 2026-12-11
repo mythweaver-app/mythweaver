@@ -247,7 +247,7 @@ msgstr "CSS für jede Seite, für alle, einschließlich abgemeldeter Seiten, unv
 #, elixir-autogen, elixir-format
 msgctxt "setting description: appearance.tint_strength"
 msgid "How strongly backgrounds, surfaces and borders take on the primary hue, as a percentage of the theme's own: 0 is neutral grey, 100 the default."
-msgstr "Wie stark Hintergründe, Flächen und Rahmen den Primärfarbton annehmen, in Prozent des Themes: 0 ist neutrales Grau, 100 der Standard."
+msgstr "Wie stark Hintergründe, Flächen und Rahmen den Primärfarbton annehmen, in Prozent des Designs: 0 ist neutrales Grau, 100 der Standard."
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format
@@ -265,7 +265,7 @@ msgstr "Führt den Mythweaver-Assistenten-Chat aus, wenn das Gespräch kein eige
 #, elixir-autogen, elixir-format
 msgctxt "setting description: cleanup.after_messages"
 msgid "Messages further back than this many lose their prompt inspection data, their reasoning text and their inactive swipes' embeddings, and their near-identical swipes are merged."
-msgstr "Nachrichten, die weiter zurückliegen, verlieren ihre Prompt-Inspektionsdaten, ihren Reasoning-Text und die Embeddings ihrer inaktiven Varianten, und ihre nahezu identischen Varianten werden zusammengeführt."
+msgstr "Nachrichten, die weiter zurückliegen, verlieren ihre Prompt-Inspektionsdaten, ihren Denkprozess-Text und die Embeddings ihrer inaktiven Varianten, und ihre nahezu identischen Varianten werden zusammengeführt."
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format
@@ -283,7 +283,7 @@ msgstr "Wie viele Nachrichten ein Chat zwischen automatischen Bereinigungen erh�
 #, elixir-autogen, elixir-format
 msgctxt "setting description: cleanup.swipe_similarity"
 msgid "Two swipes of an old message at least this similar, as the share of their text a word diff finds unchanged, keep only the newer one. The swipe being shown is always kept; a newer near-copy of it goes instead."
-msgstr "Von zwei Varianten einer alten Nachricht, die mindestens so ähnlich sind (als Anteil ihres Textes, den ein Wort-Diff unverändert findet), bleibt nur die neuere. Die angezeigte Variante bleibt immer erhalten; stattdessen entfällt eine neuere Beinahe-Kopie davon."
+msgstr "Von zwei Varianten einer alten Nachricht, die mindestens so ähnlich sind (als Anteil ihres Textes, den ein wortweiser Vergleich unverändert findet), bleibt nur die neuere. Die angezeigte Variante bleibt immer erhalten; stattdessen entfällt eine neuere Beinahe-Kopie davon."
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format
@@ -1561,7 +1561,7 @@ msgstr "Stylesheets"
 #, elixir-autogen, elixir-format
 msgctxt "settings section heading: appearance.theme"
 msgid "Theme"
-msgstr "Theme"
+msgstr "Design"
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format
@@ -1913,7 +1913,7 @@ msgstr "Die meisten Tokens, die der Prompt einer Antwort verwenden darf, Antwort
 #, elixir-autogen, elixir-format
 msgctxt "setting description: generation.truncation"
 msgid "What happens when a chat reply reaches its model's Response tokens. Cut off keeps the reply as the backend ended it, even mid-sentence. Trim drops the unfinished sentence at the end. Finish the sentence treats Response tokens as a soft limit: past it, the reply ends at its next sentence end, running at most Overshoot further; a reply that still runs out is trimmed. Reasoning counts toward the limit. Only chat replies follow this: refines, memory jobs, descriptions, expression ratings and Chat with Mythweaver always stop at their own limit."
-msgstr "Was passiert, wenn eine Chat-Antwort die Antwort-Tokens ihres Modells erreicht. Abschneiden behält die Antwort so, wie das Backend sie beendet hat, auch mitten im Satz. Kürzen entfernt den unvollendeten Satz am Ende. Satz zu Ende schreiben behandelt die Antwort-Tokens als weiche Grenze: Danach endet die Antwort am nächsten Satzende und läuft höchstens um den Überhang weiter; eine Antwort, der trotzdem die Tokens ausgehen, wird gekürzt. Das Nachdenken zählt zur Grenze. Nur Chat-Antworten richten sich danach: Überarbeitungen, Memory-Jobs, Beschreibungen, Ausdrucksbewertungen und Mit Mythweaver chatten stoppen immer an ihrer eigenen Grenze."
+msgstr "Was passiert, wenn eine Chat-Antwort die Antwort-Tokens ihres Modells erreicht. Abschneiden behält die Antwort so, wie das Backend sie beendet hat, auch mitten im Satz. Kürzen entfernt den unvollendeten Satz am Ende. Satz zu Ende schreiben behandelt die Antwort-Tokens als weiche Grenze: Danach endet die Antwort am nächsten Satzende und läuft höchstens um den Überhang weiter; eine Antwort, der trotzdem die Tokens ausgehen, wird gekürzt. Das Nachdenken zählt zur Grenze. Nur Chat-Antworten richten sich danach: Überarbeitungen, Gedächtnis-Jobs, Beschreibungen, Ausdrucksbewertungen und Mit Mythweaver chatten stoppen immer an ihrer eigenen Grenze."
 
 #: lib/mythweaver/settings.ex
 #, elixir-autogen, elixir-format

@@ -75,7 +75,7 @@ msgstr "Test von %{model_name} fehlgeschlagen: Der Anbieter hat mit HTTP %{http_
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
 msgid "%{model_name} test failed: the reply carried no completion"
-msgstr "Test von %{model_name} fehlgeschlagen: Die Antwort enthielt keine Completion"
+msgstr "Test von %{model_name} fehlgeschlagen: Die Antwort enthielt keine Vervollständigung"
 
 #. Flash when a model link's test message fails.
 #: lib/mythweaver_web/live/ai_provider_live.ex
@@ -98,7 +98,7 @@ msgstr "%{row_name} gehört jetzt der Website"
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "A JSON object merged into every request body, for backend-specific keys this form has no field for, such as %{example_key}. The connection's extra body overrides it, then the link's."
-msgstr "Ein JSON-Objekt, das in jeden Request-Body eingefügt wird, für backendspezifische Schlüssel, für die dieses Formular kein Feld hat, etwa %{example_key}. Der Extra-Body der Verbindung überschreibt es, danach der der Verknüpfung."
+msgstr "Ein JSON-Objekt, das in den Inhalt jeder Anfrage eingefügt wird, für backendspezifische Schlüssel, für die dieses Formular kein Feld hat, etwa %{example_key}. Der zusätzliche Anfrageinhalt der Verbindung überschreibt es, danach der der Verknüpfung."
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
@@ -334,7 +334,7 @@ msgstr "Erkennung fehlgeschlagen: Dazu bist du nicht berechtigt"
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "Dollars per million generated tokens, reasoning included, used like the prompt cost when the connection reports no charge. Unused by embedding models."
-msgstr "Dollar pro Million generierter Tokens, inklusive Reasoning, verwendet wie die Prompt-Kosten, wenn die Verbindung keine Kosten meldet. Von Embedding-Modellen nicht verwendet."
+msgstr "Dollar pro Million generierter Tokens, inklusive Denkprozess, verwendet wie die Prompt-Kosten, wenn die Verbindung keine Kosten meldet. Von Embedding-Modellen nicht verwendet."
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
@@ -364,7 +364,7 @@ msgstr "Alles, was Hugging Face weiß, stimmt bereits mit diesem Formular übere
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
 msgid "Extra request body (JSON object; overrides the model and the connection)"
-msgstr "Extra-Request-Body (JSON-Objekt; überschreibt Modell und Verbindung)"
+msgstr "Zusätzlicher Anfrageinhalt (JSON-Objekt; überschreibt Modell und Verbindung)"
 
 #. Flash when Test connection is pressed while the form has invalid fields.
 #: lib/mythweaver_web/live/ai_provider_live.ex
@@ -375,7 +375,7 @@ msgstr "Korrigiere die markierten Felder vor dem Testen"
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "Fixes the random seed, so the same prompt and settings give the same reply where the backend supports it. Empty picks a new seed every time."
-msgstr "Legt den Zufalls-Seed fest, sodass derselbe Prompt mit denselben Einstellungen dieselbe Antwort liefert, sofern das Backend das unterstützt. Leer wählt jedes Mal einen neuen Seed."
+msgstr "Legt den Startwert des Zufallsgenerators fest, sodass derselbe Prompt mit denselben Einstellungen dieselbe Antwort liefert, sofern das Backend das unterstützt. Leer wählt jedes Mal einen neuen Startwert."
 
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
@@ -391,7 +391,7 @@ msgstr "Wie schnell die Strafe mit jedem weiteren wiederholten Token wächst. 1,
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "How hard a reasoning model thinks before it replies, translated for the backend by the connection's thinking dialect, and ignored when the connection has none. %{off} disables thinking where the backend allows it; %{backend_default} sends nothing."
-msgstr "Wie intensiv ein Reasoning-Modell nachdenkt, bevor es antwortet, vom Thinking-Dialekt der Verbindung für das Backend übersetzt und ignoriert, wenn die Verbindung keinen hat. %{off} deaktiviert das Nachdenken, wo das Backend es erlaubt; %{backend_default} sendet nichts."
+msgstr "Wie intensiv ein Denkmodell nachdenkt, bevor es antwortet, vom Denk-Dialekt der Verbindung für das Backend übersetzt und ignoriert, wenn die Verbindung keinen hat. %{off} deaktiviert das Nachdenken, wo das Backend es erlaubt; %{backend_default} sendet nichts."
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
@@ -493,7 +493,7 @@ msgstr "Macht bereits erschienene Tokens unwahrscheinlicher, um Schleifen einzud
 #: lib/mythweaver_web/live/analytics_live.ex
 #, elixir-autogen, elixir-format
 msgid "Median completion tokens per second after the first token."
-msgstr "Median der Completion-Tokens pro Sekunde nach dem ersten Token."
+msgstr "Median der Vervollständigungs-Tokens pro Sekunde nach dem ersten Token."
 
 #: lib/mythweaver_web/live/analytics_live.ex
 #, elixir-autogen, elixir-format
@@ -580,7 +580,7 @@ msgstr "Keine Läufe in diesem Zeitraum."
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
 msgid "None (thinking setting not sent)"
-msgstr "Keiner (Thinking-Einstellung wird nicht gesendet)"
+msgstr "Keiner (Denk-Einstellung wird nicht gesendet)"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
@@ -673,7 +673,7 @@ msgstr "Sampler neutralisiert – Speichern, um sie zu behalten"
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "Seconds. Chat covers replies, regenerates, continues, refines and the assistant; background covers memory work and image captions. Empty keeps the default shown, 0 means no limit. The connection's request timeout still ends a request that sends nothing at all for that long. Embedding models ignore these."
-msgstr "Sekunden. Chat umfasst Antworten, Neugenerierungen, Fortsetzungen, Überarbeitungen und den Assistenten; Hintergrund umfasst Gedächtnisarbeit und Bildbeschreibungen. Leer behält den angezeigten Standard, 0 bedeutet kein Limit. Das Request-Timeout der Verbindung beendet weiterhin eine Anfrage, die so lange gar nichts sendet. Embedding-Modelle ignorieren diese Werte."
+msgstr "Sekunden. Chat umfasst Antworten, Neugenerierungen, Fortsetzungen, Überarbeitungen und den Assistenten; Hintergrund umfasst Gedächtnisarbeit und Bildbeschreibungen. Leer behält den angezeigten Standard, 0 bedeutet kein Limit. Das Anfrage-Timeout der Verbindung beendet weiterhin eine Anfrage, die so lange gar nichts sendet. Embedding-Modelle ignorieren diese Werte."
 
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
@@ -746,7 +746,7 @@ msgstr "Das Hugging-Face-Repo, dessen Tokenizer die Tokens dieses Modells zählt
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "The backend returns the model's reasoning in its own field (%{reasoning_field}), shown apart from the reply. For a model that thinks inline in its text, set the reasoning prefix and suffix instead."
-msgstr "Das Backend gibt das Reasoning des Modells in einem eigenen Feld zurück (%{reasoning_field}), getrennt von der Antwort angezeigt. Für ein Modell, das inline in seinem Text nachdenkt, setze stattdessen Reasoning-Präfix und -Suffix."
+msgstr "Das Backend gibt den Denkprozess des Modells in einem eigenen Feld zurück (%{reasoning_field}), getrennt von der Antwort angezeigt. Für ein Modell, das inline in seinem Text nachdenkt, setze stattdessen Denkprozess-Präfix und -Suffix."
 
 #. %{low}, %{high} and %{auto} are the detail values in bold; %{not_sent} is the select's blank option, in italics.
 #: lib/mythweaver_web/live/ai_model_live.ex
@@ -817,13 +817,13 @@ msgstr "Die Website hat bereits %{row_names}: Benenne zuerst um"
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "The tag that closes inline thinking, such as %{close_tag} (Gemma 4 raw output: %{gemma_close_tag}). A block that never closes is all reasoning."
-msgstr "Das Tag, das inline-Nachdenken schließt, etwa %{close_tag} (Gemma-4-Rohausgabe: %{gemma_close_tag}). Ein Block, der nie geschlossen wird, ist komplett Reasoning."
+msgstr "Das Tag, das inline-Nachdenken schließt, etwa %{close_tag} (Gemma-4-Rohausgabe: %{gemma_close_tag}). Ein Block, der nie geschlossen wird, ist komplett Denkprozess."
 
 #. %{open_tag} is an example tag, as code.
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "The tag that opens inline thinking, such as %{open_tag}. A reply that starts with it is reasoning up to the suffix, shown apart from the reply text. Leave both tags empty for a model without inline thinking."
-msgstr "Das Tag, das inline-Nachdenken öffnet, etwa %{open_tag}. Eine Antwort, die damit beginnt, ist bis zum Suffix Reasoning und wird getrennt vom Antworttext angezeigt. Lass beide Tags leer für ein Modell ohne inline-Nachdenken."
+msgstr "Das Tag, das inline-Nachdenken öffnet, etwa %{open_tag}. Eine Antwort, die damit beginnt, ist bis zum Suffix Denkprozess und wird getrennt vom Antworttext angezeigt. Lass beide Tags leer für ein Modell ohne inline-Nachdenken."
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
@@ -853,7 +853,7 @@ msgstr "Die tokenizer.json in %{model_repo} ist größer als %{limit_megabytes}.
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
 msgid "Thinking dialect (overrides the connection)"
-msgstr "Thinking-Dialekt (überschreibt die Verbindung)"
+msgstr "Denk-Dialekt (überschreibt die Verbindung)"
 
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
@@ -876,7 +876,7 @@ msgstr "Token-ID oder Text → Bias von -100 bis 100; %{false_value} sperrt. Tex
 #: lib/mythweaver_web/live/analytics_live.ex
 #, elixir-autogen, elixir-format
 msgid "Tokens by model: cached prompt, uncached prompt and completion"
-msgstr "Tokens nach Modell: gecachter Prompt, nicht gecachter Prompt und Completion"
+msgstr "Tokens nach Modell: gecachter Prompt, nicht gecachter Prompt und Vervollständigung"
 
 #: lib/mythweaver_web/live/analytics_live.ex
 #, elixir-autogen, elixir-format
@@ -896,7 +896,7 @@ msgstr "Gewichtung (Anteil am Traffic innerhalb dieser Prioritätsstufe)"
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "What users who are not admins see of this model. Only names: never its API model id, sampler, extras, reasoning tags, tokenizer, notes, time limits or caption prompt, in the assistant or exports; it still runs. Admins always see everything."
-msgstr "Was Benutzer, die keine Admins sind, von diesem Modell sehen. Nur Namen: nie seine API-Modell-ID, Sampler, Extras, Reasoning-Tags, Tokenizer, Notizen, Zeitlimits oder Bildbeschreibungs-Prompt, weder im Assistenten noch in Exporten; es läuft trotzdem. Admins sehen immer alles."
+msgstr "Was Benutzer, die keine Admins sind, von diesem Modell sehen. Nur Namen: nie seine API-Modell-ID, Sampler, Extras, Denkprozess-Tags, Tokenizer, Notizen, Zeitlimits oder Bildbeschreibungs-Prompt, weder im Assistenten noch in Exporten; es läuft trotzdem. Admins sehen immer alles."
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
@@ -1027,7 +1027,7 @@ msgstr "Tools"
 #, elixir-autogen, elixir-format
 msgctxt "badge: a discovered model can reason before replying"
 msgid "thinking"
-msgstr "Thinking"
+msgstr "Denken"
 
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
@@ -1111,7 +1111,7 @@ msgstr "Bilder"
 #, elixir-autogen, elixir-format
 msgctxt "badge: an AI model returns separate reasoning"
 msgid "thinking"
-msgstr "Thinking"
+msgstr "Denken"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
@@ -1519,7 +1519,7 @@ msgstr "Prompt-Fortschritt melden"
 #, elixir-autogen, elixir-format
 msgctxt "field label: AI connection request timeout in milliseconds"
 msgid "Request timeout (ms)"
-msgstr "Request-Timeout (ms)"
+msgstr "Anfrage-Timeout (ms)"
 
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
@@ -1539,7 +1539,7 @@ msgstr "Unterstützt Tools"
 #, elixir-autogen, elixir-format
 msgctxt "field label: AI model completion mode"
 msgid "Completion mode"
-msgstr "Completion-Modus"
+msgstr "Vervollständigungsmodus"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
@@ -1557,7 +1557,7 @@ msgstr "Hört Audio"
 #, elixir-autogen, elixir-format
 msgctxt "field label: AI model price per million completion tokens"
 msgid "Completion cost per Mtok"
-msgstr "Completion-Kosten pro Mtok"
+msgstr "Vervollständigungskosten pro Mtok"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
@@ -1582,7 +1582,7 @@ msgstr "Unterstützt Bilder"
 #, elixir-autogen, elixir-format
 msgctxt "field label: AI model returns separate reasoning"
 msgid "Supports thinking"
-msgstr "Unterstützt Thinking"
+msgstr "Unterstützt Denken"
 
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
@@ -1672,7 +1672,7 @@ msgstr "Gecachte Prompt-Tokens"
 #, elixir-autogen, elixir-format
 msgctxt "field label: analytics total of completion tokens"
 msgid "Completion tokens"
-msgstr "Completion-Tokens"
+msgstr "Vervollständigungs-Tokens"
 
 #: lib/mythweaver_web/live/analytics_live.ex
 #, elixir-autogen, elixir-format
@@ -1811,7 +1811,7 @@ msgstr "Zusätzliche Header (JSON-Objekt)"
 #, elixir-autogen, elixir-format
 msgctxt "field label: extra JSON request body of an AI model"
 msgid "Extra request body"
-msgstr "Extra-Request-Body"
+msgstr "Zusätzlicher Anfrageinhalt"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
@@ -1823,7 +1823,7 @@ msgstr "Zusätzliche Sampler-Parameter"
 #, elixir-autogen, elixir-format
 msgctxt "field label: extra request body of an AI connection"
 msgid "Extra body (JSON object)"
-msgstr "Extra-Body (JSON-Objekt)"
+msgstr "Zusätzlicher Anfrageinhalt (JSON-Objekt)"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
@@ -1847,7 +1847,7 @@ msgstr "Sampler-Dialekt"
 #, elixir-autogen, elixir-format
 msgctxt "field label: how an AI connection sends the thinking setting"
 msgid "Thinking dialect"
-msgstr "Thinking-Dialekt"
+msgstr "Denk-Dialekt"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
@@ -1914,7 +1914,7 @@ msgstr "Bildbeschreibungs-Prompt"
 #, elixir-autogen, elixir-format
 msgctxt "field label: reasoning effort of a thinking model"
 msgid "Thinking"
-msgstr "Thinking"
+msgstr "Denken"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
@@ -1944,7 +1944,7 @@ msgstr "Präsenzstrafe"
 #, elixir-autogen, elixir-format
 msgctxt "field label: sampler random seed"
 msgid "Seed"
-msgstr "Seed"
+msgstr "Startwert"
 
 #: lib/mythweaver/ai/hugging_face.ex
 #: lib/mythweaver_web/live/ai_model_live.ex
@@ -2000,13 +2000,13 @@ msgstr "Stoppsequenzen (kommagetrennt)"
 #, elixir-autogen, elixir-format
 msgctxt "field label: tag closing an AI model's inline reasoning"
 msgid "Reasoning suffix"
-msgstr "Reasoning-Suffix"
+msgstr "Denkprozess-Suffix"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "field label: tag opening an AI model's inline reasoning"
 msgid "Reasoning prefix"
-msgstr "Reasoning-Präfix"
+msgstr "Denkprozess-Präfix"
 
 #: lib/mythweaver_web/components/ai/hf_compare.ex
 #, elixir-autogen, elixir-format
@@ -2240,7 +2240,7 @@ msgstr "Embedding"
 #, elixir-autogen, elixir-format
 msgctxt "option: AI model completion mode"
 msgid "Text completion"
-msgstr "Text-Completion"
+msgstr "Textvervollständigung"
 
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
@@ -2276,19 +2276,19 @@ msgstr "Standard"
 #, elixir-autogen, elixir-format
 msgctxt "option: image detail value named inside a sentence"
 msgid "auto"
-msgstr "auto"
+msgstr "Automatisch"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "option: image detail value named inside a sentence"
 msgid "high"
-msgstr "high"
+msgstr "Hoch"
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "option: image detail value named inside a sentence"
 msgid "low"
-msgstr "low"
+msgstr "Niedrig"
 
 #: lib/mythweaver_web/live/analytics_live.ex
 #, elixir-autogen, elixir-format
@@ -2300,7 +2300,7 @@ msgstr "Gecachter Prompt"
 #, elixir-autogen, elixir-format
 msgctxt "option: kind of tokens in a usage chart"
 msgid "Completion"
-msgstr "Completion"
+msgstr "Vervollständigung"
 
 #: lib/mythweaver_web/live/analytics_live.ex
 #, elixir-autogen, elixir-format
@@ -2596,7 +2596,7 @@ msgstr "%{price}/Mtok aus"
 #, elixir-autogen, elixir-format
 msgctxt "unit: completion tokens in a usage chart tooltip, after the number"
 msgid "completion"
-msgstr "Completion"
+msgstr "Vervollständigung"
 
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
@@ -2642,7 +2642,7 @@ msgstr "Prompt"
 #, elixir-autogen, elixir-format
 msgctxt "field label: AI model returns separate reasoning"
 msgid "Separate reasoning"
-msgstr "Getrenntes Reasoning"
+msgstr "Getrennter Denkprozess"
 
 #: lib/mythweaver/ai/hugging_face.ex
 #, elixir-autogen, elixir-format
@@ -2684,7 +2684,7 @@ msgstr "Typical P"
 #, elixir-autogen, elixir-format
 msgctxt "field label: tags that wrap an AI model's reasoning"
 msgid "Reasoning tags"
-msgstr "Reasoning-Tags"
+msgstr "Denkprozess-Tags"
 
 #: lib/mythweaver/ai/adapters/openai_compatible.ex
 #, elixir-autogen, elixir-format
@@ -2715,7 +2715,7 @@ msgstr "OpenAI reasoning_effort"
 #, elixir-autogen, elixir-format
 msgctxt "option: thinking dialect of an AI connection"
 msgid "OpenRouter reasoning"
-msgstr "OpenRouter-Reasoning"
+msgstr "OpenRouter-Denkprozess"
 
 #: lib/mythweaver/ai/hugging_face.ex
 #, elixir-autogen, elixir-format
@@ -2932,22 +2932,22 @@ msgstr "Wie viele Tokens das Modell auf einmal lesen kann, Prompt und Antwort zu
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "The most of Response tokens a thinking model may spend reasoning, so the rest is left for the reply. Sent only when Thinking is set to a level: llama.cpp gets it as its reasoning budget and OpenRouter as its reasoning limit; OpenAI's reasoning_effort ignores it. Empty: llama.cpp derives a budget from the level, and other backends decide."
-msgstr "Wie viele der Antwort-Tokens ein Thinking-Modell höchstens zum Nachdenken verwenden darf, damit der Rest für die Antwort bleibt. Wird nur gesendet, wenn Thinking auf eine Stufe gesetzt ist: llama.cpp erhält es als Reasoning-Budget und OpenRouter als Reasoning-Limit; OpenAIs reasoning_effort ignoriert es. Leer: llama.cpp leitet ein Budget aus der Stufe ab, andere Backends entscheiden selbst."
+msgstr "Wie viele der Antwort-Tokens ein Denkmodell höchstens zum Nachdenken verwenden darf, damit der Rest für die Antwort bleibt. Wird nur gesendet, wenn Denken auf eine Stufe gesetzt ist: llama.cpp erhält es als Denkbudget und OpenRouter als Denklimit; OpenAIs reasoning_effort ignoriert es. Leer: llama.cpp leitet ein Budget aus der Stufe ab, andere Backends entscheiden selbst."
 
 #. %{request_key} is the request key, as code.
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "The most tokens one reply may generate, sent as %{request_key}: the backend cuts the reply off there, and Settings decides whether a cut reply is trimmed to a full sentence. Reasoning counts toward it; Thinking tokens caps how much. Lower it to keep replies short, quicker and cheaper; raise it if replies end mid-sentence. Empty lets the backend decide, which can mean thousands of tokens. Background work sets its own limits instead: memory jobs use their memory profile's Max tokens, compaction sizes its limit from the entry, descriptions use Caption max tokens, and expression ratings allow 1,024."
-msgstr "Die meisten Tokens, die eine Antwort erzeugen darf, gesendet als %{request_key}: Das Backend bricht die Antwort dort ab, und die Einstellungen legen fest, ob eine abgebrochene Antwort auf einen vollständigen Satz gekürzt wird. Das Nachdenken zählt mit; Thinking-Tokens begrenzt, wie viel davon. Senke den Wert, damit Antworten kurz, schneller und günstiger bleiben; erhöhe ihn, wenn Antworten mitten im Satz enden. Leer lässt das Backend entscheiden, was Tausende Tokens bedeuten kann. Hintergrundarbeit setzt stattdessen eigene Grenzen: Memory-Jobs nutzen die Max. Tokens ihres Memory-Profils, die Verdichtung bemisst ihre Grenze am Eintrag, Beschreibungen nutzen Max. Tokens für Bildbeschreibungen, und Ausdrucksbewertungen erlauben 1.024."
+msgstr "Die meisten Tokens, die eine Antwort erzeugen darf, gesendet als %{request_key}: Das Backend bricht die Antwort dort ab, und die Einstellungen legen fest, ob eine abgebrochene Antwort auf einen vollständigen Satz gekürzt wird. Das Nachdenken zählt mit; Denk-Tokens begrenzt, wie viel davon. Senke den Wert, damit Antworten kurz, schneller und günstiger bleiben; erhöhe ihn, wenn Antworten mitten im Satz enden. Leer lässt das Backend entscheiden, was Tausende Tokens bedeuten kann. Hintergrundarbeit setzt stattdessen eigene Grenzen: Gedächtnis-Jobs nutzen die Max. Tokens ihres Gedächtnisprofils, die Verdichtung bemisst ihre Grenze am Eintrag, Beschreibungen nutzen Max. Tokens für Bildbeschreibungen, und Ausdrucksbewertungen erlauben 1.024."
 
 #. Warning under Supports thinking when the response token limit is low. Response tokens and Thinking tokens are field names.
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "Thinking tokens come out of Response tokens. Below %{token_floor} a thinking model can spend them all reasoning and reply with nothing. Raise Response tokens, or set Thinking tokens to cap the reasoning."
-msgstr "Thinking-Tokens gehen von den Antwort-Tokens ab. Unter %{token_floor} kann ein Thinking-Modell alle zum Nachdenken verbrauchen und gar nichts antworten. Erhöhe die Antwort-Tokens oder setze Thinking-Tokens, um das Nachdenken zu begrenzen."
+msgstr "Denk-Tokens gehen von den Antwort-Tokens ab. Unter %{token_floor} kann ein Denkmodell alle zum Nachdenken verbrauchen und gar nichts antworten. Erhöhe die Antwort-Tokens oder setze Denk-Tokens, um das Nachdenken zu begrenzen."
 
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "field label: most tokens a reply may spend reasoning"
 msgid "Thinking tokens"
-msgstr "Thinking-Tokens"
+msgstr "Denk-Tokens"

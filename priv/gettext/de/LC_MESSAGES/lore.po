@@ -1984,7 +1984,7 @@ msgstr "Deaktivierte Erinnerungen ausblenden"
 #, elixir-autogen, elixir-format
 msgctxt "toggle: show changes to a lore entry's text"
 msgid "Diff"
-msgstr "Diff"
+msgstr "Änderungen"
 
 #: lib/mythweaver_web/live/lore_book_live.ex
 #, elixir-autogen, elixir-format
