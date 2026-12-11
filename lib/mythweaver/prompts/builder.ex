@@ -608,9 +608,11 @@ defmodule Mythweaver.Prompts.Builder do
   end
 
   # The state a message by `author_id` renders against: `context/3` after the description and lore pass.
+  # Built as the chat's owner (`Chats.run_scope/2`), as a reply's is: whoever may post, a guest
+  # included, renders against the chat's own prompt, lore and variables.
   defp message_state(scope, chat, author_id) do
     author = participant(chat, author_id)
-    context = context(scope, chat, character: author)
+    context = scope |> Chats.run_scope(chat) |> context(chat, character: author)
     {state, _lore, _errors, _depth_items, _reports, _protected, _labels} = prepare(context, context.templates)
     %{state | data: Map.put(state.data, "char", message_char(chat, author))}
   end

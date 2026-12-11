@@ -886,6 +886,15 @@ defmodule Mythweaver.Prompts.BuilderTest do
       assert Builder.render_user_text(scope, ctx.chat, ctx.hero.id, "plain") == {:ok, "plain", []}
     end
 
+    test "a guest's text renders against the chat, as the owner's does", %{scope: owner} = ctx do
+      guest = scope!(%{role: :user})
+      {:ok, member} = Chats.invite(owner, ctx.chat, guest.user.handle, :guest)
+      {:ok, _} = Chats.accept_invite(guest, member.id)
+
+      assert Builder.render_user_text(guest, ctx.chat, ctx.hero.id, "Hi {{ anchors.participants }}") ==
+               {:ok, "Hi #{ctx.hero.name}, #{ctx.foil.name}", []}
+    end
+
     test "anchors render into the stored text", %{scope: scope} = ctx do
       names = "#{ctx.hero.name}, #{ctx.foil.name}"
 
