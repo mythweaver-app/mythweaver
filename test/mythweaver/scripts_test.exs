@@ -566,6 +566,38 @@ defmodule Mythweaver.ScriptsTest do
       no_trace_messages()
     end
 
+    test "a run does not outlive the caller that was waiting on it" do
+      test = self()
+
+      caller =
+        spawn(fn ->
+          setup =
+            &Lua.set!(&1, [:hello], fn _ ->
+              send(test, {:run, self()})
+              []
+            end)
+
+          Sandbox.run("hello() while true do end", setup, max_cpu_ms: :infinity, max_wall_ms: :infinity)
+        end)
+
+      assert_receive {:run, run}
+      ref = Process.monitor(run)
+      Process.exit(caller, :kill)
+      assert_receive {:DOWN, ^ref, :process, ^run, :killed}
+    end
+
+    test "a nested run gets only the wall time its caller has left" do
+      setup =
+        &Lua.set!(&1, [:nested], fn _ ->
+          {:error, message, []} = Sandbox.run("while true do end", fn lua -> lua end, max_cpu_ms: :infinity)
+          [message]
+        end)
+
+      started = System.monotonic_time(:millisecond)
+      assert {_, _, []} = Sandbox.run("return nested()", setup, max_cpu_ms: :infinity, max_wall_ms: 300)
+      assert System.monotonic_time(:millisecond) - started < 2_000
+    end
+
     test "kills a script at the memory limit" do
       assert {:error, message, []} =
                Sandbox.run("local t = {} for i = 1, 1e8 do t[i] = i end", & &1,

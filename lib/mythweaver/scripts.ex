@@ -608,6 +608,7 @@ defmodule Mythweaver.Scripts do
          {:extra, []} <- {:extra, Map.keys(raw) -- Enum.map(params, & &1.name)},
          {:ok, args} <- Command.cast_args(ctx.scope, params, raw, ctx.chat) do
       nested = ctx |> Map.put(:event, Map.put(ctx.event, "args", args)) |> Map.put(:depth, depth + 1)
+      # Limited to the wall time this run has left (`Sandbox.run/3`).
       result = Sandbox.run(script.body, &API.install(&1, nested), Sandbox.limits())
 
       case result do

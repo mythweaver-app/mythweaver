@@ -20,6 +20,10 @@ defmodule Mythweaver.Scripts.Sandbox do
 
   @defaults [max_call_depth: 128, max_memory_bytes: 32 * 1024 * 1024, max_cpu_ms: 5_000, max_wall_ms: 10_000]
 
+  # The wall-clock deadline (monotonic ms) of the run a sandbox process is evaluating, in its
+  # process dictionary: a run it starts (`mw.commands.run`) may not outlast it.
+  @deadline_key :script_sandbox_deadline
+
   # Passed explicitly so a `lua` upgrade can't widen the sandbox; the test lists every name. A
   # literal copy of `lua` 1.0.2's default, so `Lua.new/1` still hits its memoized template.
   @sandboxed [
@@ -70,6 +74,10 @@ defmodule Mythweaver.Scripts.Sandbox do
   Evaluates `source` in a fresh VM after `setup` installs the event and host API into it. Returns
   the chunk's return values, decoded, or an error message, plus the lines it printed (also kept
   when it fails). Limits missing from `limits` take the defaults, not the app config.
+
+  The run ends with its caller: a caller that dies (a script killed at its limit while it waits on
+  a command it called, a LiveView that closed) takes the run with it. A run started from inside
+  another (`mw.commands.run`) gets at most the wall time its caller has left.
   """
   @spec run(String.t(), (Lua.t() -> Lua.t()), keyword()) ::
           {:ok, [term()], [String.t()]} | {:error, String.t(), [String.t()]}
@@ -78,7 +86,8 @@ defmodule Mythweaver.Scripts.Sandbox do
     depth = Keyword.fetch!(limits, :max_call_depth)
     bytes = Keyword.fetch!(limits, :max_memory_bytes)
     cpu_ms = Keyword.fetch!(limits, :max_cpu_ms)
-    wall_ms = Keyword.fetch!(limits, :max_wall_ms)
+    wall_ms = within_caller(Keyword.fetch!(limits, :max_wall_ms))
+    deadline = if wall_ms != :infinity, do: System.monotonic_time(:millisecond) + wall_ms
     output = {self(), make_ref()}
 
     # Monitored, not linked, so a trap-exit caller (the generation server) gets no stray `EXIT`;
@@ -91,16 +100,18 @@ defmodule Mythweaver.Scripts.Sandbox do
             :go -> :ok
           end
 
+          Process.put(@deadline_key, deadline)
           evaluate(source, setup, depth, bytes, output)
         end)
       )
 
     session = if cpu_ms != :infinity, do: trace(task.pid)
+    watcher = watch(task.pid)
     send(task.pid, :go)
 
     acc = %{
       budget_ns: if(cpu_ms != :infinity, do: to_ns(cpu_ms)),
-      deadline: if(wall_ms != :infinity, do: System.monotonic_time(:millisecond) + wall_ms),
+      deadline: deadline,
       cpu_ms: cpu_ms,
       wall_ms: wall_ms,
       bytes: bytes,
@@ -119,8 +130,31 @@ defmodule Mythweaver.Scripts.Sandbox do
         {:error, message} -> {:error, message, lines}
       end
     after
+      send(watcher, :done)
       if session, do: untrace(session, task.pid)
     end
+  end
+
+  defp within_caller(wall_ms) do
+    case Process.get(@deadline_key) do
+      nil -> wall_ms
+      deadline -> min(wall_ms, max(deadline - System.monotonic_time(:millisecond), 0))
+    end
+  end
+
+  # Kills the run when its caller dies first: nobody else enforces its limits (the caller's
+  # `await/2` does), and the run is deliberately not linked to the caller.
+  defp watch(pid) do
+    caller = self()
+
+    spawn(fn ->
+      ref = Process.monitor(caller)
+
+      receive do
+        :done -> :ok
+        {:DOWN, ^ref, :process, _pid, _reason} -> Process.exit(pid, :kill)
+      end
+    end)
   end
 
   @doc """
