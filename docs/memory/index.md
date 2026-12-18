@@ -74,7 +74,7 @@ To move it by hand, enter a number in **Processed through #** and select **Set**
 4. Adjust **Interval**, **Buffer** or **Token threshold** if this chat needs its own values. Blank fields follow `/settings/memory`.
 5. Select **Save settings**.
 
-After each new message, the chat checks whether enough unprocessed messages have piled up past the boundary. If so, it writes a memory of them, leaving the newest **Buffer** messages out so the latest exchange can still change. The transcript shows **Automatic memory due** when one is about to run.
+After each new message, the chat checks whether enough unprocessed messages have piled up past the boundary. If so, it writes a memory of them, leaving the newest **Buffer** messages out so the latest exchange can still change. The transcript shows **Automatic memory due** when one is about to run. The **Memory** button in the chat header shows progress toward the next automatic memory; the newest **Buffer** messages are not counted until newer ones push them past it, and the button's tooltip says how many are held back.
 
 ## Entries
 

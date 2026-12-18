@@ -417,11 +417,11 @@ defmodule Mythweaver.Memory.SceneTest do
         auto_buffer: 1
       })
 
-    assert Memory.Auto.progress(scope, chat) == %{unit: :messages, done: 3, total: 5}
+    assert Memory.Auto.progress(scope, chat) == %{unit: :messages, done: 3, total: 5, held: 1}
 
     # Only messages past the processed boundary count, and never below zero.
     {:ok, _} = Memory.set_highest_processed(scope, chat, 2)
-    assert Memory.Auto.progress(scope, chat) == %{unit: :messages, done: 0, total: 5}
+    assert Memory.Auto.progress(scope, chat) == %{unit: :messages, done: 0, total: 5, held: 1}
 
     {:ok, _} = Memory.update_chat_settings(scope, settings, %{auto_trigger: :tokens, auto_token_threshold: 100_000})
     assert %{unit: :tokens, done: 0, total: 100_000} = Memory.Auto.progress(scope, chat)

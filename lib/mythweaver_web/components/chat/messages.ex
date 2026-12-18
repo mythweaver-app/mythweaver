@@ -4067,10 +4067,28 @@ defmodule MythweaverWeb.Chat.Messages do
 
   defp memory_progress_title(nil), do: nil
 
-  defp memory_progress_title(%{done: total, total: total}),
+  defp memory_progress_title(progress) do
+    [memory_progress_due(progress), buffer_note(progress.held)]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join("\n")
+  end
+
+  defp buffer_note(0), do: nil
+
+  defp buffer_note(n) do
+    dngettext(
+      "chat",
+      "The newest %{message_count} message is held back as the buffer and not counted yet.",
+      "The newest %{message_count} messages are held back as the buffer and not counted yet.",
+      n,
+      message_count: Format.number(n)
+    )
+  end
+
+  defp memory_progress_due(%{done: total, total: total}),
     do: dpgettext("chat", "tooltip: automatic memory is due to run for this chat", "Automatic memory due")
 
-  defp memory_progress_title(%{unit: :messages, done: done, total: total}) do
+  defp memory_progress_due(%{unit: :messages, done: done, total: total}) do
     n = total - done
 
     dngettext(
@@ -4082,7 +4100,7 @@ defmodule MythweaverWeb.Chat.Messages do
     )
   end
 
-  defp memory_progress_title(%{unit: :tokens, done: done, total: total}) do
+  defp memory_progress_due(%{unit: :tokens, done: done, total: total}) do
     n = total - done
 
     dngettext(

@@ -4352,3 +4352,10 @@ msgid "%{token_count} token"
 msgid_plural "%{token_count} tokens"
 msgstr[0] ""
 msgstr[1] ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgid "The newest %{message_count} message is held back as the buffer and not counted yet."
+msgid_plural "The newest %{message_count} messages are held back as the buffer and not counted yet."
+msgstr[0] ""
+msgstr[1] ""

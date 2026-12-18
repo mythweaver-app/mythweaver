@@ -64,10 +64,12 @@ defmodule Mythweaver.Memory.Auto do
   How far a chat has come toward its next automatic memory, for the chat header's meter: `done` of
   `total` messages (the interval) or tokens (the threshold) past the processed boundary, the buffer
   left out as `check/2` leaves it out. `nil` when automatic memories are off, or, counting tokens,
-  when the chat has no memory profile or model to count with.
+  when the chat has no memory profile or model to count with. `held` is how many of the newest
+  unprocessed messages the buffer is keeping out right now.
   """
   @spec progress(Scope.t(), Chat.t()) ::
-          %{unit: :messages | :tokens, done: non_neg_integer(), total: pos_integer()} | nil
+          %{unit: :messages | :tokens, done: non_neg_integer(), total: pos_integer(), held: non_neg_integer()}
+          | nil
   def progress(%Scope{} = scope, %Chat{} = chat) do
     with :ok <- Chats.authorize(scope, chat, :inspect),
          %ChatSettings{auto_enabled: true} = settings <- Repo.get_by(ChatSettings, chat_id: chat.id) do
@@ -79,13 +81,21 @@ defmodule Mythweaver.Memory.Auto do
 
   defp meter(_scope, _chat, %{auto_trigger: :messages} = auto, positions) do
     done = (length(positions) - auto.auto_buffer) |> max(0) |> min(auto.auto_interval)
-    %{unit: :messages, done: done, total: auto.auto_interval}
+    %{unit: :messages, done: done, total: auto.auto_interval, held: held(auto, positions)}
   end
 
   defp meter(scope, chat, %{auto_trigger: :tokens} = auto, positions) do
-    if tokens = scene_tokens(scope, chat, positions, auto.auto_buffer),
-      do: %{unit: :tokens, done: min(tokens, auto.auto_token_threshold), total: auto.auto_token_threshold}
+    if tokens = scene_tokens(scope, chat, positions, auto.auto_buffer) do
+      %{
+        unit: :tokens,
+        done: min(tokens, auto.auto_token_threshold),
+        total: auto.auto_token_threshold,
+        held: held(auto, positions)
+      }
+    end
   end
+
+  defp held(auto, positions), do: min(length(positions), auto.auto_buffer)
 
   defp busy?(chat_id) do
     Repo.exists?(

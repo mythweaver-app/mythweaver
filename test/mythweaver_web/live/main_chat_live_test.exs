@@ -4566,6 +4566,13 @@ defmodule MythweaverWeb.MainChatLiveTest do
       {:ok, _} = Messages.send_message(scope, chat, chat.player_character_id, "One more")
       assert has_element?(view, "#chat-memory-progress[aria-valuenow='#{count + 1}']")
       assert has_element?(view, "#chat-memory-button[title='#{49 - count} messages until the next automatic memory']")
+
+      # The newest Buffer messages are held back, and the tooltip says so.
+      {:ok, _} = Memory.update_chat_settings(scope, Memory.chat_settings(scope, chat), %{auto_buffer: 2})
+      Memory.broadcast_changed(chat.id)
+      assert has_element?(view, "#chat-memory-progress[aria-valuenow='#{count + 1 - 2}']")
+      assert has_element?(view, "#chat-memory-button[title^='#{51 - count} messages until the next automatic memory']")
+      assert has_element?(view, "#chat-memory-button[title*='The newest 2 messages are held back as the buffer']")
     end
 
     test "a running memory job is listed in progress", %{scope: scope, conn: conn, chat: chat} do
