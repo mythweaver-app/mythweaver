@@ -2,18 +2,25 @@ defmodule Mythweaver.Tokenizer do
   @moduledoc """
   Counts tokens with a model's own Hugging Face tokenizer, falling back to an estimate.
 
-  A model names its tokenizer by Hugging Face repo id (`Model.tokenizer`). The repo's
-  `tokenizer.json` is downloaded once into `cache_dir/0` and survives restarts; the parsed
+  A model names its tokenizer by Hugging Face repo id (`Model.tokenizer`), or by a direct link to a
+  `tokenizer.json` (`HuggingFace.tokenizer_url/1`). A repo's file (at the root, else in
+  `tokenizer-compat/`: `HuggingFace.tokenizer_paths/0`) or the linked file is
+  downloaded once into `cache_dir/0` and survives restarts; the parsed
   tokenizer is a NIF handle kept in an ETS table for the VM's lifetime. A failed load is cached
   for five minutes, so an offline or gated repo costs one request per window, not one per count.
 
   `Tokenizers.Tokenizer.from_pretrained/2` is deliberately not used: it makes a request to
   Hugging Face on every load, so a restart without network would fall back to estimates even
   with the file on disk. To re-download a tokenizer, delete its file and restart.
+
+  A link off the Hub is fetched through `Mythweaver.Net.Guard` (no private or local addresses, no
+  redirects, the same size cap) and never gets the `HF_TOKEN`. A Hub link goes through
+  `HuggingFace.get/2`, like a repo's file.
   """
 
   alias Mythweaver.AI.HuggingFace
   alias Mythweaver.AI.Model
+  alias Mythweaver.Net.Guard
   alias Tokenizers.Encoding
   alias Tokenizers.Tokenizer, as: HF
 
@@ -114,13 +121,22 @@ defmodule Mythweaver.Tokenizer do
     end
   end
 
-  defp load(repo) do
-    path = Path.join(cache_dir(), String.replace(repo, "/", "--") <> ".json")
+  defp load(source) do
+    path = Path.join(cache_dir(), cache_name(source))
 
     if File.exists?(path) do
       from_file(path)
     else
-      with :ok <- download(repo, path), do: from_file(path)
+      with :ok <- download(source, path), do: from_file(path)
+    end
+  end
+
+  # A repo id is its own readable name; a link (any characters, any length) is hashed, under a
+  # `url-` prefix no repo id can produce.
+  defp cache_name(source) do
+    case HuggingFace.tokenizer_url(source) do
+      {:ok, url} -> "url-" <> Base.url_encode64(:crypto.hash(:sha256, url), padding: false) <> ".json"
+      :error -> String.replace(source, "/", "--") <> ".json"
     end
   end
 
@@ -140,12 +156,12 @@ defmodule Mythweaver.Tokenizer do
   # `tokenizer.json` for the next boot and two concurrent loads never write one temp file. The body
   # is capped at `max_bytes/0`; past it the download halts with `{:error, :too_large}`. Req follows
   # Hugging Face's CDN redirect and drops `authorization` when the redirect changes host.
-  defp download(repo, path) do
+  defp download(source, path) do
     tmp = path <> ".#{System.unique_integer([:positive])}.part"
 
     with :ok <- io(File.mkdir_p(Path.dirname(path))),
          {:ok, file} <- io(File.open(tmp, [:write, :binary])),
-         :ok <- fetch_into(repo, file),
+         :ok <- fetch_source(source, file),
          :ok <- io(File.rename(tmp, path)) do
       :ok
     else
@@ -155,29 +171,54 @@ defmodule Mythweaver.Tokenizer do
     end
   end
 
-  defp fetch_into(repo, file) do
+  defp fetch_source(source, file) do
+    case HuggingFace.tokenizer_url(source) do
+      {:ok, url} -> fetch_url(url, file)
+      :error -> fetch_into(source, file, HuggingFace.tokenizer_paths())
+    end
+  end
+
+  defp fetch_url(url, file) do
     result =
-      HuggingFace.get("https://huggingface.co/#{repo}/resolve/main/tokenizer.json",
+      if HuggingFace.hub_url?(url) do
+        HuggingFace.get(url, decode_body: false, into: writer(file, max_bytes()))
+      else
+        [url: url, retry: false, decode_body: false, into: writer(file, max_bytes()), receive_timeout: 30_000]
+        |> Req.new()
+        |> Req.merge(Application.get_env(:mythweaver, :tokenizer_req_options, []))
+        |> Guard.attach(private: :deny, max_body: max_bytes())
+        |> Req.request()
+      end
+
+    _ = File.close(file)
+    fetch_result(result)
+  end
+
+  # Tries each path in turn on a 404; a 404 writes nothing, so the file is still empty for the next.
+  defp fetch_into(repo, file, [path | rest]) do
+    result =
+      HuggingFace.get("https://huggingface.co/#{repo}/resolve/main/#{path}",
         decode_body: false,
         into: writer(file, max_bytes())
       )
 
-    _ = File.close(file)
-
     case result do
-      {:ok, %{status: 200} = resp} ->
-        resp |> Req.Response.get_private(:download_error) |> download_result()
+      {:ok, %{status: 404}} when rest != [] ->
+        fetch_into(repo, file, rest)
 
-      {:ok, %{status: 404}} ->
-        {:error, :not_found}
-
-      {:ok, %{status: status}} ->
-        {:error, {:http_error, status}}
-
-      {:error, exception} ->
-        {:error, {:transport_error, Exception.message(exception)}}
+      _final ->
+        _ = File.close(file)
+        fetch_result(result)
     end
   end
+
+  defp fetch_result({:ok, %{status: 200} = resp}),
+    do: resp |> Req.Response.get_private(:download_error) |> download_result()
+
+  defp fetch_result({:ok, %{status: 404}}), do: {:error, :not_found}
+  defp fetch_result({:ok, %{status: status}}), do: {:error, {:http_error, status}}
+  defp fetch_result({:error, %Guard.Error{reason: :too_large}}), do: {:error, :too_large}
+  defp fetch_result({:error, exception}), do: {:error, {:transport_error, Exception.message(exception)}}
 
   # Only a 200 body is written; an error page is dropped. Byte count and failure ride in
   # `resp.private`, the one channel `into: fun` threads through the fold.

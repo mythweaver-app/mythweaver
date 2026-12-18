@@ -177,13 +177,13 @@ defmodule MythweaverWeb.AI.HFCompare do
             "Hugging Face:"
           )}
           <a
-            href={"https://huggingface.co/#{@compare.tokenizer}"}
+            href={"https://huggingface.co/#{@compare.repo}"}
             target="_blank"
             rel="noopener"
           >
-            {@compare.tokenizer}
+            {@compare.repo}
           </a>
-          <span :if={@compare.tokenizer != @compare.source}>
+          <span :if={@compare.repo != @compare.source}>
             {dpgettext(
               "ai",
               "status: the tokenizer comes from this base model repository",

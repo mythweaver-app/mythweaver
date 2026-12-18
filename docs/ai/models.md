@@ -109,7 +109,7 @@ A rung that names a model you may not run (another user's, or a site model you a
 | **Owner** | Shown on a new model when you may create both kinds: **Personal (only me)** or **Site (every user)**. |
 | **Name** | The name in pickers and lists. It is never sent to the backend. Names are unique per owner. |
 | **API model id** | The exact id the backend expects, sent as `model` with every request, for example `gemma-4` or `anthropic/claude-sonnet-4.5`. A connection link can override it. Required. |
-| **Tokenizer (Hugging Face repo)** | The Hugging Face repo (such as `Qwen/Qwen3-8B`, or a `huggingface.co` link) whose tokenizer counts this model's tokens, for the lore budget, prompt section sizes and cost estimates. Without one, counts are estimated. |
+| **Tokenizer (Hugging Face repo)** | The Hugging Face repo (such as `Qwen/Qwen3-8B`, or a `huggingface.co` link) whose tokenizer counts this model's tokens, for the lore budget, prompt section sizes and cost estimates. You can also paste a direct link to a `tokenizer.json` file, on Hugging Face or any other public site, to use that exact file. Without one, counts are estimated. |
 | **Completion mode** | See [Completion modes](#completion-modes). |
 | **Context window** | How many tokens the model can read at once, prompt and reply together. A chat reply's oldest history is left out so its prompt and **Response tokens** fit. **Max context** in Settings can set a lower limit. |
 | **Notes** | Your own notes about the model. They are never sent anywhere. |
@@ -128,6 +128,10 @@ Administrators always see everything. A personal model's editor ends with a shar
 ### Fill from Hugging Face
 
 With a **Tokenizer (Hugging Face repo)** entered, **Fill from Hugging Face** reads the repo's context window, capabilities and recommended sampler values and opens a comparison: the form's value on one side, Hugging Face's on the other. Toggle the rows you want (**Use Hugging Face value** or **Keep current value**), or use **Copy all** or **Copy missing**, then click **Apply to form**. **Show unchanged** also lists rows that already match. Click **Save** to keep the applied values.
+
+The repo needs a `tokenizer.json`, at its root or in a `tokenizer-compat/` folder (Qwen4 repos keep theirs there, beside a tokenizer that only runs in Python). A quantized repo without one, such as an FP8 or GGUF upload, works when its model card names a **base model** that has one: Mythweaver follows that link, up to three repos deep, and fills the **Tokenizer** field with the repo it found.
+
+To use a tokenizer file that sits somewhere else in the repo, paste the link to the file itself, for example `https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/tokenizer-compat/tokenizer.json`. Mythweaver keeps that link as the **Tokenizer** and still reads the repo's other settings. A link to a file outside Hugging Face also works as the **Tokenizer** after you save, but **Fill from Hugging Face** has no repo to read for it. A link must be a public `http` or `https` address ending in `.json`; addresses on your own network are refused.
 
 > [!NOTE]
 > Gated or private repos need the `HF_TOKEN` environment variable set on the server, followed by a restart. See [Environment variables](../administration/configuration.md).

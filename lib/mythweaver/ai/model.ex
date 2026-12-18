@@ -82,7 +82,7 @@ defmodule Mythweaver.AI.Model do
     field :reasoning_suffix, :string
 
     # Hugging Face repo id whose tokenizer.json counts this model's tokens (lore budget, prompt
-    # inspector); nil = estimate.
+    # inspector), or a direct http(s) link to that file (`HuggingFace.tokenizer_url/1`); nil = estimate.
     field :tokenizer, :string
 
     # Theoretical pricing per million tokens, used only when a provider reports no real charge.
@@ -185,10 +185,15 @@ defmodule Mythweaver.AI.Model do
     |> validate_required([:name, :api_model_id, :completion_mode])
     |> validate_number(:context_window, greater_than: 0)
     |> validate_reasoning_tags()
-    |> update_change(:tokenizer, &HuggingFace.normalize_repo/1)
-    |> validate_format(:tokenizer, HuggingFace.repo_format(),
-      message: dgettext_noop("errors", "must be a Hugging Face repo id like owner/name")
-    )
+    |> update_change(:tokenizer, &HuggingFace.normalize_tokenizer/1)
+    |> validate_length(:tokenizer, max: 255)
+    |> validate_change(:tokenizer, fn :tokenizer, value ->
+      if Regex.match?(HuggingFace.repo_format(), value) or HuggingFace.tokenizer_url(value) == {:ok, value},
+        do: [],
+        else: [
+          tokenizer: dgettext_noop("errors", "must be a Hugging Face repo id like owner/name or a link to a .json file")
+        ]
+    end)
     |> ScalarMap.validate_json(:extra_body)
     |> foreign_key_constraint(:caption_model_id)
     |> foreign_key_constraint(:caption_prompt_id)

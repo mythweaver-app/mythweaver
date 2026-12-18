@@ -83,11 +83,6 @@ msgstr "La prueba de %{model_name} falló: la respuesta no traía ninguna respue
 msgid "%{model_name} test failed: you're not allowed to do that"
 msgstr "La prueba de %{model_name} falló: no tienes permiso para hacer eso"
 
-#: lib/mythweaver_web/live/ai_model_live.ex
-#, elixir-autogen, elixir-format
-msgid "%{model_repo} has no tokenizer.json, and neither does its base model."
-msgstr "%{model_repo} no tiene tokenizer.json, y su modelo base tampoco."
-
 #. Flash after a personal AI connection or model was moved to the site.
 #: lib/mythweaver_web/components/ai_ownership.ex
 #, elixir-autogen, elixir-format
@@ -642,11 +637,6 @@ msgstr "Modelo personal: solo tú lo ves y lo usas."
 msgid "Pick a model to link"
 msgstr "Elige un modelo para enlazar"
 
-#: lib/mythweaver_web/live/ai_model_live.ex
-#, elixir-autogen, elixir-format
-msgid "Qwen/Qwen3-8B or a huggingface.co link"
-msgstr "Qwen/Qwen3-8B o un enlace de huggingface.co"
-
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
 msgid "Report prompt progress (llama.cpp and TabbyAPI only)"
@@ -738,12 +728,6 @@ msgstr "La conexión de IA se eliminó o se movió a otro lugar."
 #, elixir-autogen, elixir-format
 msgid "The AI model was deleted or moved elsewhere."
 msgstr "El modelo de IA se eliminó o se movió a otro lugar."
-
-#. %{fill_button} is the name of the button next to the field, in italics.
-#: lib/mythweaver_web/live/ai_model_live.ex
-#, elixir-autogen, elixir-format
-msgid "The Hugging Face repo whose tokenizer counts this model's tokens, for the lore budget, prompt section sizes and cost estimates; without one, counts are estimated. %{fill_button} also reads the repo's context window, capabilities and recommended sampler values."
-msgstr "El repositorio de Hugging Face cuyo tokenizador cuenta los tokens de este modelo, para el presupuesto de lore, los tamaños de las secciones del prompt y las estimaciones de coste; sin él, los recuentos se estiman. %{fill_button} también lee la ventana de contexto, las capacidades y los valores de sampler recomendados del repositorio."
 
 #. %{reasoning_field} is the response field name, as code.
 #: lib/mythweaver_web/components/ai/capabilities.ex
@@ -3298,3 +3282,29 @@ msgstr "Comprobación de capacidades: vídeo"
 msgctxt "heading: job sending a capability check's plain test message"
 msgid "Capability check: test message"
 msgstr "Comprobación de capacidades: mensaje de prueba"
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{model_repo} has no tokenizer.json (at its root or in tokenizer-compat/), and neither does its base model."
+msgstr "%{model_repo} no tiene tokenizer.json (ni en su raíz ni en tokenizer-compat/), y su modelo base tampoco."
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "No tokenizer file was found at %{tokenizer_url}."
+msgstr "No se encontró ningún archivo de tokenizador en %{tokenizer_url}."
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "Qwen/Qwen3-8B, a huggingface.co link, or a link to a tokenizer.json"
+msgstr "Qwen/Qwen3-8B, un enlace de huggingface.co o un enlace a un tokenizer.json"
+
+#. %{fill_button} is the name of the button next to the field, in italics.
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "The Hugging Face repo whose tokenizer counts this model's tokens, for the lore budget, prompt section sizes and cost estimates, or a direct link to a tokenizer.json anywhere; without one, counts are estimated. %{fill_button} also reads the repo's context window, capabilities and recommended sampler values."
+msgstr "El repositorio de Hugging Face cuyo tokenizador cuenta los tokens de este modelo, para el presupuesto de lore, el tamaño de las secciones del prompt y las estimaciones de coste, o un enlace directo a cualquier tokenizer.json; sin él, los recuentos se estiman. %{fill_button} también lee la ventana de contexto, las capacidades y los valores de sampler recomendados del repositorio."
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "This tokenizer link is not on Hugging Face, so there is no repo to fill the form from. Save the form to use the tokenizer."
+msgstr "Este enlace de tokenizador no está en Hugging Face, así que no hay ningún repositorio con el que rellenar el formulario. Guarda el formulario para usar el tokenizador."

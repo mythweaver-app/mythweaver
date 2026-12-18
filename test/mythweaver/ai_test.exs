@@ -943,6 +943,32 @@ defmodule Mythweaver.AITest do
                  tokenizer: "https://huggingface.co/Qwen/Qwen3-8B/blob/main/README.md"
                })
     end
+
+    test "a link to a tokenizer file saves as that file's download link", %{scope: scope} do
+      assert {:ok,
+              %{tokenizer: "https://huggingface.co/Qwen/Qwen4-35B-A3B/resolve/main/tokenizer-compat/tokenizer.json"}} =
+               AI.create_model(scope, %{
+                 name: "Qwen4 file",
+                 api_model_id: "x",
+                 tokenizer: "hf.co/Qwen/Qwen4-35B-A3B/blob/main/tokenizer-compat/tokenizer.json?download=true"
+               })
+
+      assert {:ok, %{tokenizer: "https://example.com/tok/tokenizer.json"}} =
+               AI.create_model(scope, %{
+                 name: "Elsewhere",
+                 api_model_id: "x",
+                 tokenizer: " https://example.com/tok/tokenizer.json "
+               })
+
+      for bad <- [
+            "https://example.com/tok/tokenizer.txt",
+            "ftp://example.com/tokenizer.json",
+            "https://huggingface.co/datasets/a/b/resolve/main/tokenizer.json"
+          ] do
+        assert {:error, changeset} = AI.create_model(scope, %{name: "Bad #{bad}", api_model_id: "x", tokenizer: bad})
+        assert [_] = errors_on(changeset).tokenizer
+      end
+    end
   end
 
   describe "providers" do

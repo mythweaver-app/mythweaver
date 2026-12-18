@@ -571,7 +571,9 @@ defmodule Mythweaver.Assistant.Tools.AI do
           "Inline tags that open and close this model's reasoning in the raw reply text, e.g. <think> and </think>; set both or neither."
         ),
       "tokenizer" =>
-        string("Hugging Face repo id (owner/name) whose tokenizer counts this model's tokens; null estimates instead."),
+        string(
+          "Hugging Face repo id (owner/name), or a direct http(s) link to a tokenizer.json, whose tokenizer counts this model's tokens; null estimates instead."
+        ),
       "prompt_cost_per_mtok" =>
         num("Theoretical price per million prompt tokens, used only when the provider reports no real charge."),
       "completion_cost_per_mtok" =>

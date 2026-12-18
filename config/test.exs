@@ -76,9 +76,11 @@ config :mythweaver, caption_recheck_ms: 50
 config :mythweaver, finalize_interrupted_bodies_on_boot: false
 config :mythweaver, geoip_req_options: [plug: {Req.Test, GeoIP}]
 
-# The same `Req.Test` seam for `Mythweaver.Tokenizer` downloads, with a throwaway disk cache.
+# The same `Req.Test` seam for `Mythweaver.Tokenizer` downloads, with a throwaway disk cache. A
+# tokenizer linked off the Hub goes through its own stub.
 config :mythweaver,
   hf_req_options: [plug: {Req.Test, HuggingFace}],
+  tokenizer_req_options: [plug: {Req.Test, Mythweaver.Tokenizer}],
   tokenizer_cache_dir: Path.join(System.tmp_dir!(), "mythweaver-tokenizers-test")
 
 # Images fetched from the image proxy for vision-model prompts (`Attachments.model_image/1`).

@@ -79,5 +79,36 @@ defmodule Mythweaver.TokenizerTest do
     assert Path.wildcard(Path.join(Tokenizer.cache_dir(), "*.part")) == []
   end
 
+  test "a linked tokenizer file off the Hub loads from its link, without the HF token" do
+    url = "https://example.com/files/tokenizer.json"
+    test = self()
+
+    Req.Test.stub(Tokenizer, fn conn ->
+      send(test, {:fetched, conn.host, conn.request_path, Plug.Conn.get_req_header(conn, "authorization")})
+      Plug.Conn.send_resp(conn, 200, @fixture)
+    end)
+
+    Req.Test.stub(HuggingFace, fn _conn -> flunk("the Hub was asked for a link off the Hub") end)
+    Application.put_env(:mythweaver, :hf_token, "hf_secret")
+    on_exit(fn -> Application.delete_env(:mythweaver, :hf_token) end)
+
+    assert Tokenizer.count(%Model{tokenizer: url}, "hello brave world") == {3, :exact}
+    assert_received {:fetched, "example.com", "/files/tokenizer.json", []}
+  end
+
+  test "a linked Hub file is fetched at exactly that path" do
+    url = "https://huggingface.co/test/linked/resolve/main/sub/tok.json"
+    test = self()
+
+    Req.Test.stub(HuggingFace, fn conn ->
+      send(test, {:fetched, conn.request_path})
+      Plug.Conn.send_resp(conn, 200, @fixture)
+    end)
+
+    assert Tokenizer.count(%Model{tokenizer: url}, "hello brave world") == {3, :exact}
+    assert_received {:fetched, "/test/linked/resolve/main/sub/tok.json"}
+    refute_received {:fetched, _path}
+  end
+
   defp stub_fixture, do: Req.Test.stub(HuggingFace, &Plug.Conn.send_resp(&1, 200, @fixture))
 end

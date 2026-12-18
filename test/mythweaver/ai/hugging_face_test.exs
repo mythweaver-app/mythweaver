@@ -61,6 +61,7 @@ defmodule Mythweaver.AI.HuggingFaceTest do
                {:ok,
                 %{
                   source: "test/hf-gguf",
+                  repo: "test/hf-base",
                   tokenizer: "test/hf-base",
                   name: "hf-base",
                   completion_mode: :chat,
@@ -126,6 +127,69 @@ defmodule Mythweaver.AI.HuggingFaceTest do
 
       assert {:ok, _meta} = HuggingFace.lookup("test/hf-retry")
     end
+
+    test "a quant whose base ships its tokenizer and template only in tokenizer-compat/" do
+      stub_hub(%{
+        "/api/models/test/hf-fp8" =>
+          {:json,
+           %{
+             "siblings" => [%{"rfilename" => "tiktoken.model"}, %{"rfilename" => "tokenizer_config.json"}],
+             "cardData" => %{"base_model" => "test/hf-qwen4"}
+           }},
+        "/api/models/test/hf-qwen4" =>
+          {:json,
+           %{
+             "siblings" => [
+               %{"rfilename" => "tiktoken.model"},
+               %{"rfilename" => "tokenizer-compat/tokenizer.json"},
+               %{"rfilename" => "tokenizer-compat/chat_template.jinja"}
+             ],
+             "config" => %{"tokenizer_config" => %{"eos_token" => "<|im_end|>"}}
+           }},
+        "/test/hf-qwen4/resolve/main/tokenizer-compat/tokenizer.json" => :tokenizer,
+        "/test/hf-qwen4/resolve/main/tokenizer-compat/chat_template.jinja" =>
+          {:text, "{% if tools %}…{% endif %}<think>…</think>"}
+      })
+
+      assert {:ok, meta} = HuggingFace.lookup("test/hf-fp8")
+      assert meta.tokenizer == "test/hf-qwen4"
+      assert meta.completion_mode == :chat
+      assert meta.supports_tools
+      assert meta.reasoning_tags == {"<think>", "</think>"}
+
+      # The model's counts come from the compat copy, which is now on disk.
+      assert Tokenizer.count(%Model{tokenizer: "test/hf-qwen4"}, "hello brave world") == {3, :exact}
+    end
+
+    test "a linked tokenizer file is used as is; the settings come from its repo" do
+      stub_hub(%{
+        "/api/models/test/hf-linked" =>
+          {:json,
+           %{
+             "siblings" => [%{"rfilename" => "custom/tok.json"}, %{"rfilename" => "chat_template.jinja"}]
+           }},
+        "/test/hf-linked/resolve/main/custom/tok.json" => :tokenizer,
+        "/test/hf-linked/resolve/main/chat_template.jinja" => {:text, "{% if tools %}…{% endif %}"}
+      })
+
+      url = "https://huggingface.co/test/hf-linked/resolve/main/custom/tok.json"
+
+      assert {:ok, meta} = HuggingFace.lookup("https://huggingface.co/test/hf-linked/blob/main/custom/tok.json")
+      assert meta.tokenizer == url
+      assert meta.repo == "test/hf-linked"
+      assert meta.completion_mode == :chat
+      assert meta.supports_tools
+      assert Tokenizer.count(%Model{tokenizer: url}, "hello brave world") == {3, :exact}
+    end
+
+    test "a linked file that is missing, or off the Hub, says so" do
+      stub_hub(%{"/api/models/test/hf-linked" => {:json, %{"siblings" => []}}})
+
+      url = "https://huggingface.co/test/hf-linked/resolve/main/nope.json"
+      assert HuggingFace.lookup(url) == {:error, {:file_not_found, url}}
+
+      assert HuggingFace.lookup("https://example.com/tokenizer.json") == {:error, :not_on_hub}
+    end
   end
 
   describe "compare/2 and form_params/1" do
@@ -168,12 +232,13 @@ defmodule Mythweaver.AI.HuggingFaceTest do
     end
   end
 
-  # Routes keyed by request path: `{:json, map}`, `:tokenizer` (the word-level fixture), or a bare
-  # status. Anything unrouted is a 404.
+  # Routes keyed by request path: `{:json, map}`, `{:text, body}`, `:tokenizer` (the word-level
+  # fixture), or a bare status. Anything unrouted is a 404.
   defp stub_hub(routes) do
     Req.Test.stub(HuggingFace, fn conn ->
       case Map.get(routes, conn.request_path, 404) do
         {:json, body} -> Req.Test.json(conn, body)
+        {:text, body} -> Plug.Conn.send_resp(conn, 200, body)
         :tokenizer -> Plug.Conn.send_resp(conn, 200, @fixture)
         status -> Plug.Conn.send_resp(conn, status, "")
       end

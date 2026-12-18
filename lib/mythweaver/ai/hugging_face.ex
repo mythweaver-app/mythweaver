@@ -3,9 +3,11 @@ defmodule Mythweaver.AI.HuggingFace do
   Hugging Face Hub access: repo-id parsing, the one HTTP helper every Hub request goes through, and
   the metadata lookup behind the model form's "Fill from Hugging Face".
 
-  `lookup/1` reads only the model API, `config.json` and `generation_config.json`, never weights.
-  GGUF/quant repos usually ship no `tokenizer.json`, so the lookup follows `cardData.base_model` to
-  the repo that does.
+  `lookup/1` reads only the model API, `config.json`, `generation_config.json` and, when the API
+  carries no chat template, the repo's `chat_template.jinja`; never weights. GGUF/quant repos
+  usually ship no tokenizer, so the lookup follows `cardData.base_model` to the repo that does. A
+  repo whose own tokenizer needs remote code (Qwen4's `tiktoken.model`) may ship a standard copy in
+  `tokenizer-compat/`; `tokenizer_paths/0` lists where a tokenizer is looked for.
 
   Capability flags are only ever proposed as `true`: a template without a `tools` marker is not
   evidence the model cannot call tools, so Hugging Face never proposes switching one off.
@@ -22,6 +24,9 @@ defmodule Mythweaver.AI.HuggingFace do
   @reasoning_pairs [{"<think>", "</think>"}, {"[THINK]", "[/THINK]"}, {"<thinking>", "</thinking>"}]
   @image_pipelines ~w[image-text-to-text image-to-text visual-question-answering]
   @sampler_keys [:temperature, :top_p, :top_k, :min_p, :repetition_penalty, :typical_p]
+  # Where a repo keeps a `tokenizers`-format tokenizer and a Jinja chat template, in preference order.
+  @tokenizer_paths ~w[tokenizer.json tokenizer-compat/tokenizer.json]
+  @template_paths ~w[chat_template.jinja tokenizer-compat/chat_template.jinja]
 
   defp sampler_label(:temperature), do: dpgettext("ai", "field label: sampler temperature", "Temperature")
   defp sampler_label(:top_p), do: dpgettext("ai", "field label: sampler nucleus sampling cutoff", "Top P")
@@ -35,6 +40,7 @@ defmodule Mythweaver.AI.HuggingFace do
 
   @type metadata :: %{
           source: String.t(),
+          repo: String.t(),
           tokenizer: String.t(),
           name: String.t(),
           completion_mode: :chat | :text,
@@ -50,6 +56,8 @@ defmodule Mythweaver.AI.HuggingFace do
 
   @type lookup_error ::
           :invalid_repo
+          | :not_on_hub
+          | {:file_not_found, String.t()}
           | {:not_found, String.t()}
           | {:http_error, String.t(), pos_integer()}
           | {:transport_error, String.t()}
@@ -72,21 +80,31 @@ defmodule Mythweaver.AI.HuggingFace do
 
   @doc """
   Extracts `owner/name` from a repo id or a `huggingface.co`/`hf.co` model page URL (any subpath,
-  query or fragment). Dataset and Space URLs are not models and return `:error`, as do `.`/`..`
-  segments, which would traverse the Hub URL the repo is interpolated into.
+  query or fragment). A link to any other host, dataset and Space URLs (not models) and `.`/`..`
+  segments (which would traverse the Hub URL the repo is interpolated into) return `:error`.
   """
   @spec parse_repo(String.t() | nil) :: {:ok, String.t()} | :error
   def parse_repo(input) when is_binary(input) do
+    trimmed = String.trim(input)
+    hub? = Regex.match?(~r{\A(https?://)?(www\.)?(huggingface|hf)\.co/}i, trimmed)
+
     rest =
-      input
-      |> String.trim()
-      |> String.replace(~r{\Ahttps?://}i, "")
-      |> String.replace(~r{\Awww\.}i, "")
-      |> String.replace(~r{\A(huggingface\.co|hf\.co)/}i, "")
+      if hub?,
+        do: String.replace(trimmed, ~r{\A(https?://)?(www\.)?(huggingface|hf)\.co/}i, ""),
+        else: trimmed
 
     [path | _] = String.split(rest, ["?", "#"], parts: 2)
 
     case String.split(path, "/", trim: true) do
+      _segments when not hub? and rest != path ->
+        :error
+
+      [owner, name] when not hub? and owner not in [".", ".."] and name not in [".", ".."] ->
+        if Regex.match?(repo_format(), path), do: {:ok, path}, else: :error
+
+      _segments when not hub? ->
+        :error
+
       [first | _] when first in @reserved_prefixes ->
         :error
 
@@ -101,14 +119,72 @@ defmodule Mythweaver.AI.HuggingFace do
 
   def parse_repo(_input), do: :error
 
-  @doc "The parsed repo id of `input`, or `input` unchanged when it does not parse."
-  @spec normalize_repo(String.t()) :: String.t()
-  def normalize_repo(input) do
-    case parse_repo(input) do
-      {:ok, repo} -> repo
-      :error -> input
+  @doc """
+  The tokenizer source `input` names, as `Model.tokenizer` stores it: a direct link to a JSON file
+  (`tokenizer_url/1`) kept as a link, else the repo id of a repo id or model page (`parse_repo/1`),
+  else `input` unchanged.
+  """
+  @spec normalize_tokenizer(String.t()) :: String.t()
+  def normalize_tokenizer(input) do
+    with :error <- tokenizer_url(input),
+         :error <- parse_repo(input) do
+      input
+    else
+      {:ok, source} -> source
     end
   end
+
+  @doc """
+  `{:ok, url}` when `input` is an absolute `http(s)` link to a `.json` file, such as a
+  `tokenizer.json` outside its repo's usual places or off the Hub entirely. A Hugging Face link must
+  name a file in a model repo (`/owner/name/blob|resolve/<revision>/…/<file>.json`, no `.`/`..`
+  segments, since it may carry the `HF_TOKEN`) and is rewritten to the file's raw download (`/blob/`
+  → `/resolve/`, host `huggingface.co`, no query); `hf.co/…` without a scheme counts too. Any other
+  link is kept as typed. `:error` for anything else, page links included.
+  """
+  @spec tokenizer_url(String.t() | nil) :: {:ok, String.t()} | :error
+  def tokenizer_url(input) when is_binary(input) do
+    # A Hub link pasted without its scheme (`hf.co/…`) is still a link; any other host needs one.
+    trimmed = String.trim(input)
+    trimmed = if Regex.match?(~r{\A(www\.)?(huggingface|hf)\.co/}i, trimmed), do: "https://" <> trimmed, else: trimmed
+    uri = URI.parse(trimmed)
+
+    cond do
+      uri.scheme not in ["http", "https"] or uri.host in [nil, ""] ->
+        :error
+
+      not String.ends_with?(String.downcase(uri.path || ""), ".json") ->
+        :error
+
+      hub_host?(uri.host) ->
+        case String.split(uri.path, "/", trim: true) do
+          [owner, name, kind, _revision, _file | _rest] = segments
+          when kind in ["blob", "resolve"] and owner not in @reserved_prefixes ->
+            if Enum.any?(segments, &(&1 in [".", ".."])) or not Regex.match?(repo_format(), owner <> "/" <> name),
+              do: :error,
+              else: {:ok, URI.to_string(%URI{scheme: "https", host: "huggingface.co", path: hub_path(segments)})}
+
+          _other ->
+            :error
+        end
+
+      true ->
+        {:ok, trimmed}
+    end
+  end
+
+  def tokenizer_url(_input), do: :error
+
+  defp hub_path([owner, name, _kind | rest]), do: "/" <> Enum.join([owner, name, "resolve" | rest], "/")
+
+  @doc "Whether `url` points at the Hugging Face Hub, which `get/2` may send the `HF_TOKEN` to."
+  @spec hub_url?(String.t()) :: boolean()
+  def hub_url?(url), do: hub_host?(URI.parse(url).host)
+
+  defp hub_host?(host) when is_binary(host),
+    do: String.downcase(host) in ["huggingface.co", "www.huggingface.co", "hf.co", "www.hf.co"]
+
+  defp hub_host?(_host), do: false
 
   @doc """
   GETs a Hub URL with the `HF_TOKEN` bearer (when set) and retries off. `:hf_req_options` merges
@@ -126,19 +202,46 @@ defmodule Mythweaver.AI.HuggingFace do
   end
 
   @doc """
-  Resolves the repo holding `tokenizer.json` (following `base_model`), loads that tokenizer into
+  The repo paths a `tokenizer.json` may live at, in preference order: the root, then
+  `tokenizer-compat/` (a standard copy shipped beside a tokenizer that needs remote code).
+  """
+  @spec tokenizer_paths() :: [String.t()]
+  def tokenizer_paths, do: @tokenizer_paths
+
+  @doc """
+  Resolves the repo holding a tokenizer (`tokenizer_paths/0`, following `base_model`), loads it into
   the cache, and gathers every model setting the Hub exposes without downloading weights.
+
+  A direct link to a tokenizer file (`tokenizer_url/1`) is loaded as given and stays the proposed
+  tokenizer; the settings come from the Hub repo the link points into, and its base models, whether
+  or not they ship a tokenizer of their own. A link off the Hub has no repo to read: `:not_on_hub`.
 
   Only the repo walk and the tokenizer load can fail the lookup; a failed `config.json` or
   `generation_config.json` request just leaves its fields unset.
   """
   @spec lookup(String.t()) :: {:ok, metadata()} | {:error, lookup_error()}
   def lookup(input) do
+    case tokenizer_url(input) do
+      {:ok, url} -> lookup_file(url)
+      :error -> lookup_repo(input)
+    end
+  end
+
+  defp lookup_repo(input) do
     with {:ok, repo} <- parse_or_error(input),
-         {:ok, chain} <- chain(repo, repo, @max_base_hops, []),
+         {:ok, chain} <- chain(repo, repo, @max_base_hops, [], :require),
          {tokenizer_repo, _info} = List.last(chain),
-         :ok <- ensure_tokenizer(tokenizer_repo) do
-      {:ok, metadata(repo, tokenizer_repo, chain)}
+         :ok <- ensure_tokenizer(tokenizer_repo, tokenizer_repo) do
+      {:ok, metadata(repo, tokenizer_repo, tokenizer_repo, chain)}
+    end
+  end
+
+  defp lookup_file(url) do
+    with true <- hub_url?(url) || {:error, :not_on_hub},
+         {:ok, repo} <- parse_or_error(url),
+         {:ok, chain} <- chain(repo, repo, @max_base_hops, [], :any),
+         :ok <- ensure_tokenizer(url, url) do
+      {:ok, metadata(repo, repo, url, chain)}
     end
   end
 
@@ -243,17 +346,22 @@ defmodule Mythweaver.AI.HuggingFace do
     end
   end
 
-  # `[{repo, info}, …]` from the input repo to the first one shipping `tokenizer.json`.
-  defp chain(source, repo, hops, acc) do
+  # `[{repo, info}, …]` from the input repo to the first one shipping a tokenizer. With `:any`, a
+  # walk that finds none still returns the repos it read (a direct tokenizer link needs no repo file).
+  defp chain(source, repo, hops, acc, need) do
     with {:ok, info} <- model_info(repo) do
       acc = [{repo, info} | acc]
+      files = siblings(info)
 
       cond do
-        "tokenizer.json" in siblings(info) ->
+        Enum.any?(@tokenizer_paths, &(&1 in files)) ->
           {:ok, Enum.reverse(acc)}
 
         (base = base_model(info)) && hops > 0 && not List.keymember?(acc, base, 0) ->
-          chain(source, base, hops - 1, acc)
+          chain(source, base, hops - 1, acc, need)
+
+        need == :any ->
+          {:ok, Enum.reverse(acc)}
 
         true ->
           {:error, {:no_tokenizer, source}}
@@ -299,27 +407,36 @@ defmodule Mythweaver.AI.HuggingFace do
 
   defp json_map(_body), do: :error
 
-  defp ensure_tokenizer(repo) do
-    case Mythweaver.Tokenizer.ensure(repo) do
+  # `source` is what the tokenizer cache is keyed by (a repo id or a direct link); `shown` names it
+  # in the error.
+  defp ensure_tokenizer(source, shown) do
+    case Mythweaver.Tokenizer.ensure(source) do
       {:ok, _tok} -> :ok
-      {:error, :not_found} -> {:error, {:not_found, repo}}
-      {:error, {:http_error, 401}} -> {:error, {:not_found, repo}}
-      {:error, {:http_error, status}} -> {:error, {:http_error, repo, status}}
+      {:error, :not_found} -> {:error, not_found(source, shown)}
+      {:error, {:http_error, 401}} -> {:error, not_found(source, shown)}
+      {:error, {:http_error, status}} -> {:error, {:http_error, shown, status}}
       {:error, {:transport_error, _message} = error} -> {:error, error}
-      {:error, {:invalid_tokenizer, _reason}} -> {:error, {:invalid_tokenizer, repo}}
-      {:error, :too_large} -> {:error, {:too_large, repo}}
-      {:error, {:io_error, _reason}} -> {:error, {:io_error, repo}}
+      {:error, {:invalid_tokenizer, _reason}} -> {:error, {:invalid_tokenizer, shown}}
+      {:error, :too_large} -> {:error, {:too_large, shown}}
+      {:error, {:io_error, _reason}} -> {:error, {:io_error, shown}}
     end
   end
 
-  defp metadata(source, tokenizer_repo, chain) do
+  defp not_found(source, shown) do
+    if tokenizer_url(source) == :error, do: {:not_found, shown}, else: {:file_not_found, shown}
+  end
+
+  # `source` is the repo looked up, `repo` the one the tokenizer and name come from (a base model for a
+  # quant), `tokenizer` what the form's Tokenizer field gets (that repo, or a direct link).
+  defp metadata(source, repo, tokenizer, chain) do
     template = template(chain)
     reasoning_tags = Enum.find(@reasoning_pairs, &both_in?(&1, template))
 
     %{
       source: source,
-      tokenizer: tokenizer_repo,
-      name: tokenizer_repo |> String.split("/") |> List.last(),
+      repo: repo,
+      tokenizer: tokenizer,
+      name: repo |> String.split("/") |> List.last(),
       completion_mode: if(template == "", do: :text, else: :chat),
       context_window: context_window(chain),
       supports_images: true_or_nil(Enum.any?(chain, &images?/1)),
@@ -337,11 +454,27 @@ defmodule Mythweaver.AI.HuggingFace do
   defp true_or_nil(true), do: true
   defp true_or_nil(false), do: nil
 
+  # The API's templates first; else the first repo's `chat_template.jinja`, which the API does not
+  # expose when it sits outside the root (`tokenizer-compat/`).
   defp template(chain) do
-    Enum.find_value(chain, "", fn {_repo, info} ->
+    Enum.find_value(chain, fn {_repo, info} ->
       case repo_template(info) do
         "" -> nil
         template -> template
+      end
+    end) || jinja_template(chain)
+  end
+
+  defp jinja_template(chain) do
+    Enum.find_value(chain, "", fn {repo, info} ->
+      files = siblings(info)
+
+      with path when is_binary(path) <- Enum.find(@template_paths, &(&1 in files)),
+           {:ok, %{status: 200, body: body}} when is_binary(body) <-
+             get("#{@hub}/#{repo}/resolve/main/#{path}", decode_body: false) do
+        body
+      else
+        _ -> nil
       end
     end)
   end

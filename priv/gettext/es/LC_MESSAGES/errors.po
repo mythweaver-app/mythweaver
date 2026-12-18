@@ -503,11 +503,6 @@ msgstr "solo puede usar letras, números y guiones bajos"
 msgid "must be 1 or more (leave blank to inherit)"
 msgstr "debe ser 1 o más (déjalo vacío para heredar)"
 
-#: lib/mythweaver/ai/model.ex
-#, elixir-autogen, elixir-format
-msgid "must be a Hugging Face repo id like owner/name"
-msgstr "debe ser un id de repositorio de Hugging Face como propietario/nombre"
-
 #: lib/mythweaver_web/live/ai_model_live.ex
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
@@ -1225,3 +1220,8 @@ msgstr "el parámetro de herramienta \"%{parameter_name}\" debe ser string, inte
 #, elixir-autogen, elixir-format
 msgid "must be less than the response tokens"
 msgstr "debe ser menor que los tokens de respuesta"
+
+#: lib/mythweaver/ai/model.ex
+#, elixir-autogen, elixir-format
+msgid "must be a Hugging Face repo id like owner/name or a link to a .json file"
+msgstr "debe ser un id de repositorio de Hugging Face como propietario/nombre o un enlace a un archivo .json"

@@ -83,11 +83,6 @@ msgstr "Test von %{model_name} fehlgeschlagen: Die Antwort enthielt keine Vervol
 msgid "%{model_name} test failed: you're not allowed to do that"
 msgstr "Test von %{model_name} fehlgeschlagen: Dazu bist du nicht berechtigt"
 
-#: lib/mythweaver_web/live/ai_model_live.ex
-#, elixir-autogen, elixir-format
-msgid "%{model_repo} has no tokenizer.json, and neither does its base model."
-msgstr "%{model_repo} hat keine tokenizer.json, und sein Basismodell auch nicht."
-
 #. Flash after a personal AI connection or model was moved to the site.
 #: lib/mythweaver_web/components/ai_ownership.ex
 #, elixir-autogen, elixir-format
@@ -642,11 +637,6 @@ msgstr "Persönliches Modell: Nur du siehst und nutzt es."
 msgid "Pick a model to link"
 msgstr "Wähle ein Modell zum Verknüpfen"
 
-#: lib/mythweaver_web/live/ai_model_live.ex
-#, elixir-autogen, elixir-format
-msgid "Qwen/Qwen3-8B or a huggingface.co link"
-msgstr "Qwen/Qwen3-8B oder ein huggingface.co-Link"
-
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
 msgid "Report prompt progress (llama.cpp and TabbyAPI only)"
@@ -738,12 +728,6 @@ msgstr "Die KI-Verbindung wurde gelöscht oder verschoben."
 #, elixir-autogen, elixir-format
 msgid "The AI model was deleted or moved elsewhere."
 msgstr "Das KI-Modell wurde gelöscht oder verschoben."
-
-#. %{fill_button} is the name of the button next to the field, in italics.
-#: lib/mythweaver_web/live/ai_model_live.ex
-#, elixir-autogen, elixir-format
-msgid "The Hugging Face repo whose tokenizer counts this model's tokens, for the lore budget, prompt section sizes and cost estimates; without one, counts are estimated. %{fill_button} also reads the repo's context window, capabilities and recommended sampler values."
-msgstr "Das Hugging-Face-Repo, dessen Tokenizer die Tokens dieses Modells zählt, für das Lore-Budget, Prompt-Abschnittsgrößen und Kostenschätzungen; ohne eines werden die Zahlen geschätzt. %{fill_button} liest außerdem Kontextfenster, Fähigkeiten und empfohlene Sampler-Werte des Repos."
 
 #. %{reasoning_field} is the response field name, as code.
 #: lib/mythweaver_web/components/ai/capabilities.ex
@@ -3298,3 +3282,29 @@ msgstr "Fähigkeitsprüfung: Video"
 msgctxt "heading: job sending a capability check's plain test message"
 msgid "Capability check: test message"
 msgstr "Fähigkeitsprüfung: Testnachricht"
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{model_repo} has no tokenizer.json (at its root or in tokenizer-compat/), and neither does its base model."
+msgstr "%{model_repo} hat keine tokenizer.json (weder im Hauptverzeichnis noch in tokenizer-compat/), und sein Basismodell auch nicht."
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "No tokenizer file was found at %{tokenizer_url}."
+msgstr "Unter %{tokenizer_url} wurde keine Tokenizer-Datei gefunden."
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "Qwen/Qwen3-8B, a huggingface.co link, or a link to a tokenizer.json"
+msgstr "Qwen/Qwen3-8B, ein huggingface.co-Link oder ein Link zu einer tokenizer.json"
+
+#. %{fill_button} is the name of the button next to the field, in italics.
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "The Hugging Face repo whose tokenizer counts this model's tokens, for the lore budget, prompt section sizes and cost estimates, or a direct link to a tokenizer.json anywhere; without one, counts are estimated. %{fill_button} also reads the repo's context window, capabilities and recommended sampler values."
+msgstr "Das Hugging-Face-Repo, dessen Tokenizer die Tokens dieses Modells zählt, für das Lore-Budget, die Größen der Prompt-Abschnitte und Kostenschätzungen, oder ein direkter Link zu einer beliebigen tokenizer.json; ohne eines werden die Zahlen geschätzt. %{fill_button} liest außerdem das Kontextfenster, die Fähigkeiten und die empfohlenen Sampler-Werte des Repos."
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "This tokenizer link is not on Hugging Face, so there is no repo to fill the form from. Save the form to use the tokenizer."
+msgstr "Dieser Tokenizer-Link liegt nicht auf Hugging Face, daher gibt es kein Repo, aus dem das Formular gefüllt werden kann. Speichere das Formular, um den Tokenizer zu verwenden."

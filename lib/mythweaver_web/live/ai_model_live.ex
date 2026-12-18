@@ -652,7 +652,7 @@ defmodule MythweaverWeb.AIModelLive do
       hf_lookup: :idle,
       hf_compare: %{
         source: meta.source,
-        tokenizer: meta.tokenizer,
+        repo: meta.repo,
         rows: HuggingFace.compare(meta, model),
         show_unchanged?: false
       }
@@ -668,6 +668,16 @@ defmodule MythweaverWeb.AIModelLive do
   defp hf_message(:crashed), do: dpgettext("ai", "status: the Hugging Face model lookup crashed", "The lookup crashed.")
   defp hf_message(:invalid_repo), do: dgettext("ai", "Paste a Hugging Face model page or owner/name.")
 
+  defp hf_message(:not_on_hub),
+    do:
+      dgettext(
+        "ai",
+        "This tokenizer link is not on Hugging Face, so there is no repo to fill the form from. Save the form to use the tokenizer."
+      )
+
+  defp hf_message({:file_not_found, url}),
+    do: dgettext("ai", "No tokenizer file was found at %{tokenizer_url}.", tokenizer_url: url)
+
   defp hf_message({:not_found, repo}),
     do:
       dgettext(
@@ -677,7 +687,12 @@ defmodule MythweaverWeb.AIModelLive do
       )
 
   defp hf_message({:no_tokenizer, repo}),
-    do: dgettext("ai", "%{model_repo} has no tokenizer.json, and neither does its base model.", model_repo: repo)
+    do:
+      dgettext(
+        "ai",
+        "%{model_repo} has no tokenizer.json (at its root or in tokenizer-compat/), and neither does its base model.",
+        model_repo: repo
+      )
 
   defp hf_message({:http_error, repo, status}),
     do:
@@ -1116,7 +1131,7 @@ defmodule MythweaverWeb.AIModelLive do
     rich(
       dgettext(
         "ai",
-        "The Hugging Face repo whose tokenizer counts this model's tokens, for the lore budget, prompt section sizes and cost estimates; without one, counts are estimated. %{fill_button} also reads the repo's context window, capabilities and recommended sampler values.",
+        "The Hugging Face repo whose tokenizer counts this model's tokens, for the lore budget, prompt section sizes and cost estimates, or a direct link to a tokenizer.json anywhere; without one, counts are estimated. %{fill_button} also reads the repo's context window, capabilities and recommended sampler values.",
         fill_button: em(fill_from_hf_label())
       )
     )
@@ -1651,7 +1666,12 @@ defmodule MythweaverWeb.AIModelLive do
                       )
                     }
                     id="ai-model-form-tokenizer"
-                    placeholder={dgettext("ai", "Qwen/Qwen3-8B or a huggingface.co link")}
+                    placeholder={
+                      dgettext(
+                        "ai",
+                        "Qwen/Qwen3-8B, a huggingface.co link, or a link to a tokenizer.json"
+                      )
+                    }
                   >
                     <:hint>
                       {tokenizer_hint()}
