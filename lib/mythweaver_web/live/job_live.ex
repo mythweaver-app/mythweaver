@@ -87,9 +87,7 @@ defmodule MythweaverWeb.JobLive do
 
   def handle_event("stop_all", _params, socket) do
     count =
-      Jobs.cancel_all(socket.assigns.current_scope, Jobs.chat_tags() ++ Jobs.worker_tags(),
-        chat_id: socket.assigns.chat_id
-      )
+      Jobs.cancel_all(socket.assigns.current_scope, Jobs.all_tags(), chat_id: socket.assigns.chat_id)
 
     {:noreply, put_flash(socket, :info, stopped_message(count, :all))}
   end
@@ -430,6 +428,7 @@ defmodule MythweaverWeb.JobLive do
   defp tag_label(:caption), do: dpgettext("jobs", "option: kind of generation job", "Caption")
   defp tag_label(:expression), do: dpgettext("jobs", "option: kind of generation job", "Expression")
   defp tag_label(:assistant), do: dpgettext("jobs", "option: kind of generation job", "Assistant")
+  defp tag_label(:capability_check), do: dpgettext("jobs", "option: kind of generation job", "Capability check")
 
   defp active?(%Job{status: status}), do: status in [:queued, :running]
   defp terminal?(%Job{status: status}), do: status in Jobs.terminal_statuses()

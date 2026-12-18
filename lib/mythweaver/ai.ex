@@ -45,6 +45,8 @@ defmodule Mythweaver.AI do
 
   alias Mythweaver.Accounts
   alias Mythweaver.Accounts.Scope
+  alias Mythweaver.AI.Capabilities
+  alias Mythweaver.AI.CapabilityCheck
   alias Mythweaver.AI.Completion
   alias Mythweaver.AI.Embedding
   alias Mythweaver.AI.EmbeddingRequest
@@ -80,6 +82,8 @@ defmodule Mythweaver.AI do
   alias Mythweaver.Sharing.Share
   alias Mythweaver.Sharing.Visibility
   alias Mythweaver.Tokenizer
+
+  require Logger
 
   ## Ownership (`Mythweaver.Ownership`)
 
@@ -424,7 +428,16 @@ defmodule Mythweaver.AI do
   def new_copy(%Scope{user: %{id: uid}}, %Model{} = source) do
     fields =
       Enum.uniq(Model.__schema__(:fields) ++ Model.__schema__(:embeds)) --
-        [:id, :user_id, :frozen_listing_id, :mirror_of_id, :site_visibility, :inserted_at, :updated_at]
+        [
+          :id,
+          :user_id,
+          :frozen_listing_id,
+          :mirror_of_id,
+          :site_visibility,
+          :capability_checks,
+          :inserted_at,
+          :updated_at
+        ]
 
     Model
     |> struct(Map.take(source, fields))
@@ -495,6 +508,7 @@ defmodule Mythweaver.AI do
         |> change_model(attrs)
         |> validate_caption_model()
         |> validate_caption_prompt()
+        |> clear_stale_checks()
 
       scope
       |> Gate.run(changeset, {__MODULE__, :update_model, [{:row, Model, model.id}, attrs]}, [], fn ->
@@ -514,6 +528,13 @@ defmodule Mythweaver.AI do
       |> Changes.notify(:ai)
     end
   end
+
+  # A capability check's marks describe the model the API serves under this id in this mode.
+  defp clear_stale_checks(%Ecto.Changeset{changes: changes} = changeset)
+       when is_map_key(changes, :api_model_id) or is_map_key(changes, :completion_mode),
+       do: Ecto.Changeset.put_change(changeset, :capability_checks, %{})
+
+  defp clear_stale_checks(changeset), do: changeset
 
   defp delete_embeddings(model_id) do
     Repo.delete_all(from(e in EntryEmbedding, where: e.ai_model_id == ^model_id))
@@ -1318,6 +1339,164 @@ defmodule Mythweaver.AI do
         :text ->
           adapter.complete(provider, build_request(model, link, %{prompt: "Hi"}))
       end
+    end
+  end
+
+  @doc "`model`'s links on connections `scope` may edit, enabled ones first: where a capability check can run."
+  @spec checkable_links(Scope.t(), Model.t()) :: [ProviderModel.t()]
+  def checkable_links(%Scope{} = scope, %Model{id: model_id}) do
+    from(pm in ProviderModel,
+      join: p in assoc(pm, :provider),
+      where: pm.ai_model_id == ^model_id,
+      order_by: [desc: pm.enabled, asc: p.name],
+      preload: [:provider, :model]
+    )
+    |> Repo.all()
+    |> Enum.filter(&(authorize_edit(scope, &1.provider) == :ok))
+  end
+
+  # A probe's answer is a number or a word; thinking needs room to reason and still answer.
+  @probe_max_tokens 256
+  @thinking_probe_max_tokens 1024
+
+  @doc """
+  Checks which of `keys` (`Capabilities.probe_keys/0`) chat model `link.model` really has on `link`:
+  one small request per capability, judged on the reply's content (`CapabilityCheck`), sent one
+  after another. A plain "Hi" goes first; when the connection cannot answer that, its error is
+  returned and nothing is checked or stored.
+
+  `on_result` is called with each key and its result as it arrives. Passed and failed results are
+  stored on the model (`Model.capability_checks`) with the time and the connection's name; an
+  inconclusive one keeps the earlier mark. The model's capability flags are not changed. Returns
+  the results and the updated model.
+
+  Each request is a `:capability_check` job (`Mythweaver.Jobs.stream_async/5`) pinned to `link`, so
+  it waits for a free slot on the connection, runs under the model's chat time limits, shows on the
+  Jobs page with its error or reply, and is billed and counted toward the day's budget like any
+  other run. The use is not recorded on the link, a disabled link is still checked, and the model's
+  inline reasoning tags are left out so a reply is judged as the backend sent it. The calling
+  process owns the jobs: when it exits, the job still running is canceled. Every outcome is logged.
+  `link` must have `:provider` and `:model` loaded.
+  """
+  @spec check_capabilities(
+          Scope.t(),
+          ProviderModel.t(),
+          [Capabilities.key()],
+          (Capabilities.key(), CapabilityCheck.result() -> any())
+        ) ::
+          {:ok, %{Capabilities.key() => CapabilityCheck.result()}, Model.t()}
+          | {:error, :unauthorized | :not_chat_model | :not_found | term()}
+  def check_capabilities(
+        %Scope{} = scope,
+        %ProviderModel{provider: %Provider{} = provider, model: %Model{} = model} = link,
+        keys,
+        on_result
+      )
+      when is_list(keys) and is_function(on_result, 2) do
+    with :ok <- authorize_edit(scope, provider),
+         :ok <- authorize_edit(scope, model),
+         :ok <- if(model.completion_mode == :chat, do: :ok, else: {:error, :not_chat_model}),
+         {:ok, _hello} <- baseline(scope, link, model) do
+      results =
+        for key <- Capabilities.probe_keys(), key in keys, into: %{} do
+          result = CapabilityCheck.verdict(key, probe(scope, link, model, key, CapabilityCheck.input(key)))
+          log_probe(model, provider, key, result)
+          on_result.(key, result)
+          {key, result}
+        end
+
+      store_checks(model.id, provider.name, results)
+    end
+  end
+
+  defp baseline(scope, %ProviderModel{provider: provider} = link, model) do
+    case probe(scope, link, model, nil, CapabilityCheck.baseline_input()) do
+      {:ok, _completion} = ok ->
+        ok
+
+      {:error, reason} = error ->
+        Logger.warning(
+          "Capability check of #{model.name} on #{provider.name}: the test message failed, nothing checked: " <>
+            inspect(reason, limit: 20, printable_limit: 500)
+        )
+
+        error
+    end
+  end
+
+  defp log_probe(model, provider, key, %{status: status, reason: reason}) do
+    Logger.info("Capability check of #{model.name} on #{provider.name}: #{key} #{status} (#{inspect(reason)})")
+  end
+
+  defp probe(scope, %ProviderModel{} = link, model, key, input) do
+    sampler = model.sampler || %SamplerParams{}
+
+    sampler =
+      if key == :thinking do
+        level = if sampler.thinking in [nil, :none], do: :low, else: sampler.thinking
+        %{sampler | max_tokens: @thinking_probe_max_tokens, thinking: level, thinking_tokens: nil}
+      else
+        %{sampler | max_tokens: @probe_max_tokens, thinking: nil, thinking_tokens: nil}
+      end
+
+    probe_model = %{model | reasoning_prefix: nil, reasoning_suffix: nil, sampler: sampler}
+
+    {:ok, ref, _job_id} =
+      Jobs.stream_async(scope, probe_model, input, self(),
+        tag: :capability_check,
+        link_id: link.id,
+        label: probe_label(key)
+      )
+
+    await_probe(ref)
+  end
+
+  # The scheduler always ends a job with one terminal message: the result, or its own stop.
+  defp await_probe(ref) do
+    receive do
+      {:ai_stream, ^ref, {:ok, %Completion{} = completion, _link}} -> {:ok, completion}
+      {:ai_stream, ^ref, {:error, _reason} = error} -> error
+      {:ai_stream, ^ref, _event} -> await_probe(ref)
+    end
+  end
+
+  defp probe_label(nil),
+    do:
+      dpgettext("ai", "heading: job sending a capability check's plain test message", "Capability check: test message")
+
+  defp probe_label(:images), do: dpgettext("ai", "heading: capability check job for images", "Capability check: images")
+  defp probe_label(:files), do: dpgettext("ai", "heading: capability check job for PDFs", "Capability check: PDFs")
+  defp probe_label(:audio), do: dpgettext("ai", "heading: capability check job for audio", "Capability check: audio")
+  defp probe_label(:video), do: dpgettext("ai", "heading: capability check job for video", "Capability check: video")
+  defp probe_label(:tools), do: dpgettext("ai", "heading: capability check job for tools", "Capability check: tools")
+
+  defp probe_label(:thinking),
+    do: dpgettext("ai", "heading: capability check job for thinking", "Capability check: thinking")
+
+  defp probe_label(:prefill),
+    do: dpgettext("ai", "heading: capability check job for assistant prefill", "Capability check: assistant prefill")
+
+  defp store_checks(model_id, provider_name, results) do
+    at = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+
+    marks =
+      for {key, %{status: status}} <- results, status in [:passed, :failed], into: %{} do
+        {Atom.to_string(key), %{"status" => Atom.to_string(status), "at" => at, "provider" => provider_name}}
+      end
+
+    case Repo.get(Model, model_id) do
+      nil ->
+        {:error, :not_found}
+
+      model ->
+        model
+        |> Ecto.Changeset.change(capability_checks: Map.merge(model.capability_checks || %{}, marks))
+        |> Repo.update()
+        |> Changes.notify(:ai)
+        |> case do
+          {:ok, updated} -> {:ok, results, Repo.preload(updated, model_preloads())}
+          {:error, changeset} -> {:error, changeset}
+        end
     end
   end
 

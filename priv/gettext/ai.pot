@@ -168,7 +168,7 @@ msgstr ""
 msgid "As for chat, for memory and caption jobs."
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgid "Audio clips are sent to the model. Off, it sees only [Audio: name]."
 msgstr ""
@@ -228,7 +228,7 @@ msgstr ""
 msgid "Connection test failed: you're not allowed to do that"
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgid "Continue sends the unfinished message as a trailing assistant turn for the model to extend word for word, instead of instructing it to carry on. Chat models only, and the backend must continue a final assistant message (llama.cpp and Claude do)."
 msgstr ""
@@ -402,7 +402,7 @@ msgstr ""
 msgid "How long a reply may wait for its first token, prompt processing included, before it stops."
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgid "How many of the chat's newest messages with audio send their clips to the model; older clips go as their descriptions. Empty sends them all."
 msgstr ""
@@ -412,12 +412,12 @@ msgstr ""
 msgid "How many of the chat's newest messages with documents send them in full (as PDFs to a model that reads them, else as their text); older ones go as a short summary, written once by this model. Empty sends them all."
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgid "How many of the chat's newest messages with images send their images to the model, every image of each; older ones go as their descriptions, so a long chat does not re-send every picture. Empty sends them all."
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgid "How many of the chat's newest messages with video send their clips to the model; older clips go as their descriptions. Empty sends them all."
 msgstr ""
@@ -509,6 +509,7 @@ msgstr ""
 msgid "Median; the whisker reaches the 95th percentile. Timed from when the job started running, so queue time is left out."
 msgstr ""
 
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "Messages with audio sent inline"
@@ -519,11 +520,13 @@ msgstr ""
 msgid "Messages with documents sent in full"
 msgstr ""
 
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "Messages with images sent inline"
 msgstr ""
 
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgid "Messages with video sent inline"
@@ -607,7 +610,7 @@ msgstr ""
 msgid "OpenAI-style: penalizes any token that has appeared at all, nudging the model toward new words and topics. 0 turns it off."
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgid "PDFs are sent to the model as files. Off, it reads their extracted text."
 msgstr ""
@@ -742,13 +745,13 @@ msgid "The Hugging Face repo whose tokenizer counts this model's tokens, for the
 msgstr ""
 
 #. %{reasoning_field} is the response field name, as code.
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgid "The backend returns the model's reasoning in its own field (%{reasoning_field}), shown apart from the reply. For a model that thinks inline in its text, set the reasoning prefix and suffix instead."
 msgstr ""
 
 #. %{low}, %{high} and %{auto} are the detail values in bold; %{not_sent} is the select's blank option, in italics.
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgid "The detail hint OpenAI-style backends read with each image: %{low} is a fixed 85 tokens per image, %{high} reads fine detail for many more, %{auto} lets the backend choose. %{not_sent} leaves it out, for backends that reject it."
 msgstr ""
@@ -780,7 +783,7 @@ msgstr ""
 msgid "The longest repeat left unpenalized, so names and set phrases still work. 2 is the usual value."
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgid "The model reads images itself, so chat images are sent to it inline. Off, it reads them only as text descriptions written by a caption model."
 msgstr ""
@@ -795,7 +798,7 @@ msgstr ""
 msgid "The order llama.cpp applies its samplers in; other backends ignore it. Moving Temperature last, for instance, makes it reshape only what Min p and the others keep."
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgid "The prompt this model follows when it describes an image for another model or an avatar. The built-in instruction asks for one short, objective paragraph."
 msgstr ""
@@ -882,7 +885,7 @@ msgstr ""
 msgid "Tokens per day by model"
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgid "Video clips are sent to the model, every visible clip with every reply. Off, it sees only [Video: name]."
 msgstr ""
@@ -1867,6 +1870,7 @@ msgctxt "field label: how many tokens an AI model reads at once"
 msgid "Context window"
 msgstr ""
 
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "field label: image detail hint an AI model sends"
@@ -1903,7 +1907,7 @@ msgctxt "field label: per-token sampling bias"
 msgid "Logit bias"
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgctxt "field label: prompt an AI model follows to describe images"
 msgid "Caption prompt"
@@ -2259,7 +2263,7 @@ msgctxt "option: a sampler switch is on"
 msgid "On"
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgctxt "option: image detail hint left out of requests"
 msgid "Not sent"
@@ -2271,19 +2275,19 @@ msgctxt "option: image detail hint left to the backend"
 msgid "Default"
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgctxt "option: image detail value named inside a sentence"
 msgid "auto"
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgctxt "option: image detail value named inside a sentence"
 msgid "high"
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgctxt "option: image detail value named inside a sentence"
 msgid "low"
@@ -2463,7 +2467,7 @@ msgctxt "option: sampler stage in the sampler order"
 msgid "XTC"
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgctxt "option: the built-in caption instruction, no prompt chosen"
 msgid "Built-in instruction"
@@ -2871,18 +2875,19 @@ msgctxt "status: the tokenizer comes from this base model repository"
 msgid "(base model of %{model_repo})"
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgid "Refine asks the model for find-and-replace edits and applies them to the message, instead of having it write the whole message again. Turn it off for a model that garbles the edits; it then rewrites the message in full."
 msgstr ""
 
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #: lib/mythweaver_web/live/ai_model_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "field label: AI model refines a message by find-and-replace edits"
 msgid "Refine with edits"
 msgstr ""
 
-#: lib/mythweaver_web/live/ai_model_live.ex
+#: lib/mythweaver_web/components/ai/capabilities.ex
 #, elixir-autogen, elixir-format
 msgid "The model can call tools (functions). A chat-mode model with it may use tools in replies when tool calling is on, in Settings or the chat's own settings."
 msgstr ""
@@ -2949,4 +2954,346 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgctxt "field label: most tokens a reply may spend reasoning"
 msgid "Thinking tokens"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "A check mark means the capability worked in a capability check, a cross that it didn't. No mark means it was not checked."
+msgstr ""
+
+#. Flash after applying capability check results to the model form, not yet saved.
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgid "Applied %{capability_count} capability — Save to keep it"
+msgid_plural "Applied %{capability_count} capabilities — Save to keep them"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "Each checked capability sends one small request through this connection and bills its tokens."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "Failed a check on %{connection_name}, %{date}."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "Link this model to a connection you can edit first."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "Only chat models can be checked."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "The connection answered with an error."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "The connection refused the request (HTTP %{http_status})."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "The connection was busy or refused access (HTTP %{http_status}), so this was not checked."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "The model did not continue the unfinished message."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "The model replied without calling the tool."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "The reply carried no separate reasoning."
+msgstr ""
+
+#. %{error_detail} is the network error's own text, in English.
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "The request did not complete (%{error_detail}), so this was not checked."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "The request was accepted, but the reply shows the model never got the attachment."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "Worked in a check on %{connection_name}, %{date}."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "You can't check this model on that connection."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: take a capability off an AI model"
+msgid "Remove capability"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: undo using the capability check's result for this capability"
+msgid "Keep current value"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: use the capability check's result for this capability"
+msgid "Use check result"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "button: apply the chosen capability check results to the model form"
+msgid "Apply to form"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "button: close the capability check without applying"
+msgid "Cancel"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "button: open the dialog that tests an AI model's capabilities"
+msgid "Check capabilities"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "button: start an AI model's capability check"
+msgid "Run check"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "column header: the model form's capability values"
+msgid "Model form"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "column header: what a capability check found"
+msgid "Check result"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "empty state: an AI model has no capabilities"
+msgid "No capabilities added yet."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: AI model capability, calling tools"
+msgid "Tools"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: AI model capability, continuing a message by assistant prefill"
+msgid "Assistant prefill"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: AI model capability, hearing audio"
+msgid "Audio"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: AI model capability, reading PDF files"
+msgid "PDFs"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: AI model capability, reading images"
+msgid "Images"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: AI model capability, returning separate reasoning"
+msgid "Thinking"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: AI model capability, watching video"
+msgid "Video"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: connection a capability check runs on"
+msgid "Connection"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: the model form's capability value, on phones"
+msgid "Model form: "
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: what a capability check found, on phones"
+msgid "Check result: "
+msgstr ""
+
+#: lib/mythweaver_web/live/ai_model_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: an AI model's attachment description settings"
+msgid "Attachments"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: buttons adding a capability to an AI model"
+msgid "Add"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: capabilities a capability check will test"
+msgid "Capabilities"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: dialog testing an AI model's capabilities"
+msgid "Check capabilities"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: what an AI model can do"
+msgid "Capabilities"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "progress: a capability is being checked"
+msgid "Checking…"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "status: a capability check passed"
+msgid "It worked."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "status: a capability is off in the model form"
+msgid "Off"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "status: a capability is on in the model form"
+msgid "On"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "status: a capability's value before applying a capability check"
+msgid "Was %{previous_value}"
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "status: an AI model's capability check crashed"
+msgid "The check crashed."
+msgstr ""
+
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgctxt "status: the checked AI model was deleted"
+msgid "The model no longer exists."
+msgstr ""
+
+#. %{error_detail} is the job's own failure text, such as why it was stopped.
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "The check did not finish (%{error_detail}), so this was not checked."
+msgstr ""
+
+#. %{error_detail} is the job's own failure text, such as an HTTP error or a timeout.
+#: lib/mythweaver_web/components/ai/capabilities.ex
+#, elixir-autogen, elixir-format
+msgid "The connection did not answer a plain test message (%{error_detail}), so nothing was checked."
+msgstr ""
+
+#: lib/mythweaver_web/live/analytics_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "column header: job type in the outcomes chart"
+msgid "Capability check"
+msgstr ""
+
+#: lib/mythweaver/ai.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: capability check job for PDFs"
+msgid "Capability check: PDFs"
+msgstr ""
+
+#: lib/mythweaver/ai.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: capability check job for assistant prefill"
+msgid "Capability check: assistant prefill"
+msgstr ""
+
+#: lib/mythweaver/ai.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: capability check job for audio"
+msgid "Capability check: audio"
+msgstr ""
+
+#: lib/mythweaver/ai.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: capability check job for images"
+msgid "Capability check: images"
+msgstr ""
+
+#: lib/mythweaver/ai.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: capability check job for thinking"
+msgid "Capability check: thinking"
+msgstr ""
+
+#: lib/mythweaver/ai.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: capability check job for tools"
+msgid "Capability check: tools"
+msgstr ""
+
+#: lib/mythweaver/ai.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: capability check job for video"
+msgid "Capability check: video"
+msgstr ""
+
+#: lib/mythweaver/ai.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: job sending a capability check's plain test message"
+msgid "Capability check: test message"
 msgstr ""

@@ -71,6 +71,11 @@ defmodule Mythweaver.AI.Model do
     # for models that garble them.
     field :refine_edits, :boolean, default: true
 
+    # The last capability check's marks, keyed by capability key string (`Mythweaver.AI.Capabilities`):
+    # `%{"status" => "passed" | "failed", "at" => ISO-8601 UTC, "provider" => connection name}`.
+    # Never cast: written only by `Mythweaver.AI.check_capabilities/4` and cleared by `update_model/3`.
+    field :capability_checks, :map, default: %{}
+
     # An inline tag pair (`<think>`/`</think>`) split out of the reply for backends that put thinking
     # in the text instead of a separate field. Parsing only; never sent. Applies to every provider.
     field :reasoning_prefix, :string

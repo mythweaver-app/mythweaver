@@ -10,6 +10,9 @@ defmodule Mythweaver.AITest do
   alias Mythweaver.AI.Request
   alias Mythweaver.AI.SamplerParams
   alias Mythweaver.AI.StreamEvent
+  alias Mythweaver.Analytics.GenerationStat
+  alias Mythweaver.Jobs
+  alias Mythweaver.Jobs.Job
   alias Mythweaver.Lore.EntryEmbedding
   alias Mythweaver.Permissions
   alias Mythweaver.Permissions.Group
@@ -454,6 +457,179 @@ defmodule Mythweaver.AITest do
       refute Map.has_key?(body, "reasoning")
 
       assert AI.get_link(link.id).use_count == 0
+    end
+  end
+
+  describe "check_capabilities/4" do
+    defp sse(conn, delta) do
+      conn = Plug.Conn.send_chunked(conn, 200)
+
+      frames = [
+        "data: " <> Jason.encode!(%{"choices" => [%{"index" => 0, "finish_reason" => nil, "delta" => delta}]}) <> "\n\n",
+        ~s(data: {"choices":[{"finish_reason":"stop","index":0,"delta":{}}]}\n\n),
+        "data: [DONE]\n\n"
+      ]
+
+      Enum.reduce(frames, conn, fn frame, conn ->
+        {:ok, conn} = Plug.Conn.chunk(conn, frame)
+        conn
+      end)
+    end
+
+    # Sees images and calls tools, rejects audio, and greets anything else.
+    defp stub_probes do
+      Req.Test.stub(Mythweaver.AI, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        body = Jason.decode!(raw)
+
+        part_types =
+          for %{"content" => parts} when is_list(parts) <- body["messages"], %{"type" => type} <- parts, do: type
+
+        cond do
+          "image_url" in part_types ->
+            sse(conn, %{"content" => "4172"})
+
+          "input_audio" in part_types ->
+            conn |> Plug.Conn.put_status(400) |> Req.Test.json(%{"error" => "audio input is not supported"})
+
+          body["tools"] ->
+            sse(conn, %{
+              "tool_calls" => [
+                %{
+                  "index" => 0,
+                  "id" => "call_1",
+                  "type" => "function",
+                  "function" => %{"name" => "report_code", "arguments" => ~s({"code":"4172"})}
+                }
+              ]
+            })
+
+          true ->
+            sse(conn, %{"content" => "Hello"})
+        end
+      end)
+    end
+
+    defp linked!(scope) do
+      model = model!(scope, "Gemma 4 31B")
+      provider = provider!(scope, "Local")
+      {:ok, link} = AI.link_model(scope, provider, model)
+      {model, provider, AI.get_link(link.id)}
+    end
+
+    test "probes each capability in order, reports as it goes and stores the marks", %{scope: scope} do
+      stub_probes()
+      {model, provider, link} = linked!(scope)
+      test = self()
+
+      assert {:ok, results, updated} =
+               AI.check_capabilities(scope, link, [:tools, :audio, :images], &send(test, {:checked, &1, &2}))
+
+      assert results == %{
+               images: %{status: :passed, reason: :answered},
+               audio: %{status: :failed, reason: {:http, 400}},
+               tools: %{status: :passed, reason: :answered}
+             }
+
+      assert_received {:checked, :images, %{status: :passed}}
+      assert_received {:checked, :audio, %{status: :failed}}
+      assert_received {:checked, :tools, %{status: :passed}}
+      assert {:messages, []} = Process.info(self(), :messages)
+
+      checks = AI.get_model!(model.id).capability_checks
+      assert updated.capability_checks == checks
+      assert %{"status" => "passed", "provider" => name, "at" => at} = checks["images"]
+      assert name == provider.name
+      assert {:ok, _at, 0} = DateTime.from_iso8601(at)
+      assert checks["audio"]["status"] == "failed"
+      assert Map.keys(checks) == ["audio", "images", "tools"]
+
+      # A check leaves the flags to the form and records no use on the link.
+      refute AI.get_model!(model.id).supports_images
+      assert AI.get_link(link.id).use_count == 0
+    end
+
+    test "every request is a job on that link, with its reply or error", %{scope: scope} do
+      stub_probes()
+      {model, provider, link} = linked!(scope)
+      {:ok, _link} = AI.update_link(scope, link, %{enabled: false})
+
+      assert {:ok, %{images: %{status: :passed}, audio: %{status: :failed}}, _model} =
+               AI.check_capabilities(scope, AI.get_link(link.id), [:images, :audio], fn _key, _result -> :ok end)
+
+      jobs = Jobs.list_jobs(scope, tags: [:capability_check]) |> Enum.sort_by(& &1.inserted_at)
+
+      assert [
+               %Job{label: "Capability check: test message", status: :completed, raw_output: "Hello"},
+               %Job{label: "Capability check: images", status: :completed, raw_output: "4172"},
+               %Job{label: "Capability check: audio", status: :failed, error: "The connection returned HTTP 400: " <> _}
+             ] = jobs
+
+      assert Enum.all?(jobs, &(&1.provider_id == provider.id and &1.ai_model_id == model.id))
+      assert Repo.aggregate(from(s in GenerationStat, where: s.tag == :capability_check), :count) == 3
+    end
+
+    test "a probe the queue stops is inconclusive and keeps the earlier mark", %{scope: scope} do
+      test = self()
+
+      Req.Test.stub(Mythweaver.AI, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+
+        if raw =~ ~s("image_url") do
+          send(test, :probe_hanging)
+          Process.sleep(:infinity)
+        end
+
+        sse(conn, %{"content" => "Hello"})
+      end)
+
+      {model, _provider, link} = linked!(scope)
+      {:ok, _model} = AI.update_model(scope, model, %{chat_first_token_seconds: 1})
+
+      Repo.update_all(from(m in Model, where: m.id == ^model.id),
+        set: [
+          capability_checks: %{
+            "images" => %{"status" => "passed", "at" => "2026-01-01T00:00:00Z", "provider" => "Local"}
+          }
+        ]
+      )
+
+      assert {:ok, %{images: %{status: :inconclusive, reason: {:stopped, :no_tokens}}}, updated} =
+               AI.check_capabilities(scope, AI.get_link(link.id), [:images], fn _key, _result -> :ok end)
+
+      assert_received :probe_hanging
+      assert updated.capability_checks["images"]["at"] == "2026-01-01T00:00:00Z"
+
+      assert [%Job{status: :failed, error: "Stopped: no tokens arrived before the first-token timeout."}] =
+               Jobs.list_jobs(scope, tags: [:capability_check], statuses: [:failed])
+    end
+
+    @tag :capture_log
+    test "a connection that cannot answer a plain message checks and stores nothing", %{scope: scope} do
+      Req.Test.stub(Mythweaver.AI, &Plug.Conn.send_resp(&1, 500, "down"))
+      {model, _provider, link} = linked!(scope)
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert {:error, {:http_error, 500, _body}} =
+                   AI.check_capabilities(scope, link, [:images], fn _key, _result -> flunk("probed") end)
+        end)
+
+      assert log =~ "the test message failed, nothing checked: {:http_error, 500, \"down\"}"
+      assert AI.get_model!(model.id).capability_checks == %{}
+    end
+
+    test "marks last until the model's API id changes", %{scope: scope} do
+      stub_probes()
+      {_model, _provider, link} = linked!(scope)
+      {:ok, _results, model} = AI.check_capabilities(scope, link, [:images], fn _key, _result -> :ok end)
+
+      assert {:ok, renamed} = AI.update_model(scope, model, %{name: "Gemma renamed"})
+      assert Map.keys(renamed.capability_checks) == ["images"]
+
+      assert {:ok, repointed} = AI.update_model(scope, renamed, %{api_model_id: "other"})
+      assert repointed.capability_checks == %{}
+      assert AI.get_model!(model.id).capability_checks == %{}
     end
   end
 

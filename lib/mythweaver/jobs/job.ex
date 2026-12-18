@@ -34,7 +34,8 @@ defmodule Mythweaver.Jobs.Job do
     :memory_assistance,
     :caption,
     :expression,
-    :assistant
+    :assistant,
+    :capability_check
   ]
   @statuses [:queued, :running, :review, :completed, :failed, :canceled, :interrupted]
 

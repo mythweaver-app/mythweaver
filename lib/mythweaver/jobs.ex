@@ -7,7 +7,9 @@ defmodule Mythweaver.Jobs do
   Two kinds of job:
 
     * **Chat generations** (`chat_tags/0`: `:reply`, `:regenerate`, `:continue`, `:refine`) are started by
-      `Generation.Server` through `stream_async/5`, which streams events back to its owner.
+      `Generation.Server` through `stream_async/5`, which streams events back to its owner. A
+      `:capability_check` probe (`Mythweaver.AI.check_capabilities/4`) is started the same way, on
+      the one link it checks (`:link_id`), and runs under the chat limits.
     * **Worker jobs** (`worker_tags/0`: the memory tags plus `:caption` and `:expression`) are started
       with `enqueue/3`; a `Mythweaver.Jobs.Worker` module builds the input and saves the result. A
       chat's memory jobs run one at a time, in order; captions and expression classifications skip
@@ -65,6 +67,8 @@ defmodule Mythweaver.Jobs do
   alias Mythweaver.Sharing.Visibility
 
   @chat_tags [:reply, :regenerate, :continue, :refine, :assistant]
+  # Every tag `stream_async/5` serves: chat generations and capability-check probes.
+  @stream_tags @chat_tags ++ [:capability_check]
   @memory_tags [:memory, :side_prompt, :consolidation, :compaction, :topical_clip, :memory_assistance]
   @worker_tags @memory_tags ++ [:caption, :expression]
   @active [:queued, :running]
@@ -113,6 +117,9 @@ defmodule Mythweaver.Jobs do
   @doc "Every tag `enqueue/3` serves: the memory tags plus `:caption` and `:expression`."
   def worker_tags, do: @worker_tags
 
+  @doc "Every job tag: chat generations, capability-check probes and worker jobs."
+  def all_tags, do: @stream_tags ++ @worker_tags
+
   @doc "Terminal statuses: a job in one of these is finished and may be dismissed."
   def terminal_statuses, do: @terminal
 
@@ -120,7 +127,7 @@ defmodule Mythweaver.Jobs do
   The limits a job of `tag` runs under: `deadline_ms` (wall clock, nil = none), `first_token_ms`,
   `idle_ms` (nil = none), `loop_guard` and `max_chars` (nil = none). App config overrides the defaults.
   """
-  def tag_options(tag) when tag in @chat_tags, do: Keyword.merge(@chat_defaults, configured_options(tag))
+  def tag_options(tag) when tag in @stream_tags, do: Keyword.merge(@chat_defaults, configured_options(tag))
   def tag_options(:caption), do: Keyword.merge(@caption_defaults, configured_options(:caption))
   def tag_options(:expression), do: Keyword.merge(@expression_defaults, configured_options(:expression))
   def tag_options(tag) when tag in @memory_tags, do: Keyword.merge(@memory_defaults, configured_options(tag))
@@ -131,13 +138,13 @@ defmodule Mythweaver.Jobs do
 
   @doc """
   The limits a job of `tag` on `model` runs under: `tag_options/1`, then the model's overrides
-  (`Mythweaver.AI.Model.job_limits/2`, chat values for `chat_tags/0` and background values for the
+  (`Mythweaver.AI.Model.job_limits/2`, chat values for `chat_tags/0` and capability checks, background values for the
   rest), then `overrides` (any of `tag_options/1`'s keys).
   """
   def limits(tag, %Model{} = model, overrides \\ []) do
     tag
     |> tag_options()
-    |> Keyword.merge(Model.job_limits(model, if(tag in @chat_tags, do: :chat, else: :background)))
+    |> Keyword.merge(Model.job_limits(model, if(tag in @stream_tags, do: :chat, else: :background)))
     |> Keyword.merge(Keyword.take(overrides, @option_keys))
   end
 
@@ -161,15 +168,17 @@ defmodule Mythweaver.Jobs do
   `:no_tokens`, `:stalled`, `{:guard, :repetition | :output_cap}`, `:no_provider`. The owner is
   monitored: if it exits, the job is canceled.
 
-  `opts`: `:tag` (required, one of `chat_tags/0`), `:origin` (default `:interactive`), `:chat_id`,
-  `:label`, `:prompt_name` (the name of the prompt that built `input`), `:protected` (the build's
-  `{secret, label, source}` triples, `Mythweaver.Sharing.Protected.pairs/1`, which `live_output/2`
-  scrubs from the reasoning a viewer may not read; default `[]`), and per-job overrides of
-  `tag_options/1`'s keys, which beat the model's own limits too.
+  `opts`: `:tag` (required, one of `chat_tags/0` or `:capability_check`), `:origin` (default
+  `:interactive`), `:chat_id`, `:label`, `:prompt_name` (the name of the prompt that built `input`),
+  `:link_id` (run on this link only, bypassing selection: it waits for a slot on that link's
+  connection, even when the link is disabled, and fails `:no_provider` when the link is gone),
+  `:protected` (the build's `{secret, label, source}` triples, `Mythweaver.Sharing.Protected.pairs/1`,
+  which `live_output/2` scrubs from the reasoning a viewer may not read; default `[]`), and per-job
+  overrides of `tag_options/1`'s keys, which beat the model's own limits too.
   """
   def stream_async(%Scope{} = scope, %Model{} = model, input, owner, opts) when is_map(input) and is_pid(owner) do
     tag = Keyword.fetch!(opts, :tag)
-    true = tag in @chat_tags
+    true = tag in @stream_tags
 
     job =
       insert!(%{
@@ -187,7 +196,14 @@ defmodule Mythweaver.Jobs do
     ticket = ticket(scope, job, model, :stream, opts)
 
     :ok =
-      Scheduler.submit(%{ticket | owner: owner, ref: ref, input: input, protected: Keyword.get(opts, :protected, [])})
+      Scheduler.submit(%{
+        ticket
+        | owner: owner,
+          ref: ref,
+          input: input,
+          link_id: Keyword.get(opts, :link_id),
+          protected: Keyword.get(opts, :protected, [])
+      })
 
     # After the submit, so a listener reading `queue_positions/1` on this broadcast finds the job.
     broadcast(job)

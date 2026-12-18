@@ -635,3 +635,9 @@ msgstr "Die Verbindung hat den Stream mit einem Fehler beendet: %{provider_error
 msgctxt "status: generation job waiting in the AI provider's own queue, with its place in line"
 msgid "Provider queue #%{queue_position}"
 msgstr "Anbieter-Warteschlange #%{queue_position}"
+
+#: lib/mythweaver_web/live/job_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "option: kind of generation job"
+msgid "Capability check"
+msgstr "Fähigkeitsprüfung"

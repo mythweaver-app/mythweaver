@@ -100,6 +100,7 @@ defmodule MythweaverWeb.AIModelLiveTest do
 
   test "creates a model with sampler defaults", %{scope: scope, conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/ai/models/new")
+    view |> element("#ai-model-capability-add-thinking") |> render_click()
 
     view
     |> form("#ai-model-form",
@@ -108,7 +109,6 @@ defmodule MythweaverWeb.AIModelLiveTest do
         api_model_id: "gemma-4",
         completion_mode: "text",
         context_window: "32768",
-        supports_thinking: "true",
         tokenizer: "Qwen/Qwen3-8B",
         sampler: %{
           temperature: "0.7",
@@ -218,28 +218,24 @@ defmodule MythweaverWeb.AIModelLiveTest do
   test "a thinking model with a small max_tokens shows the budget warning", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/ai/models/new")
 
-    change = fn thinking, max_tokens ->
-      view
-      |> form("#ai-model-form",
-        model: %{supports_thinking: thinking, sampler: %{max_tokens: max_tokens}}
-      )
-      |> render_change()
+    change = fn sampler ->
+      view |> form("#ai-model-form", model: %{sampler: sampler}) |> render_change()
     end
 
-    change.("true", "300")
+    view |> element("#ai-model-capability-add-thinking") |> render_click()
+    change.(%{max_tokens: "300"})
+    assert has_element?(view, "#ai-model-capability-thinking #ai-model-form-thinking-warning")
+
+    change.(%{max_tokens: "2048"})
+    refute has_element?(view, "#ai-model-form-thinking-warning")
+
+    change.(%{max_tokens: "300"})
     assert has_element?(view, "#ai-model-form-thinking-warning")
-
-    change.("true", "2048")
+    view |> element("#ai-model-capability-remove-thinking") |> render_click()
     refute has_element?(view, "#ai-model-form-thinking-warning")
 
-    change.("false", "300")
-    refute has_element?(view, "#ai-model-form-thinking-warning")
-
-    view
-    |> form("#ai-model-form",
-      model: %{supports_thinking: "true", sampler: %{max_tokens: "300", thinking_tokens: "100"}}
-    )
-    |> render_change()
+    view |> element("#ai-model-capability-add-thinking") |> render_click()
+    change.(%{max_tokens: "300", thinking_tokens: "100"})
 
     refute has_element?(view, "#ai-model-form-thinking-warning")
   end
@@ -599,6 +595,124 @@ defmodule MythweaverWeb.AIModelLiveTest do
             Plug.Conn.send_resp(conn, 404, "")
         end
       end)
+    end
+  end
+
+  describe "Capabilities" do
+    # Reads the probe image and nothing else: every other request gets a plain greeting.
+    defp stub_vision_only do
+      Req.Test.stub(Mythweaver.AI, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+
+        text = if raw =~ ~s("image_url"), do: "4172", else: "Hello"
+
+        delta =
+          Jason.encode!(%{"choices" => [%{"index" => 0, "finish_reason" => nil, "delta" => %{"content" => text}}]})
+
+        conn = Plug.Conn.send_chunked(conn, 200)
+        {:ok, conn} = Plug.Conn.chunk(conn, "data: #{delta}\n\n")
+        {:ok, conn} = Plug.Conn.chunk(conn, ~s(data: {"choices":[{"finish_reason":"stop","index":0,"delta":{}}]}\n\n))
+        {:ok, conn} = Plug.Conn.chunk(conn, "data: [DONE]\n\n")
+        conn
+      end)
+    end
+
+    test "a capability's options sit in its row, and rows are added and removed", %{scope: scope, conn: conn} do
+      model = model!(scope, "Gemma", %{supports_images: true})
+      {:ok, view, _html} = live(conn, ~p"/ai/models/#{model.id}/edit")
+
+      assert has_element?(view, "#ai-model-capability-images #ai-model-form-inline_image_limit")
+      refute has_element?(view, "#ai-model-capability-audio")
+      refute has_element?(view, "#ai-model-capability-add-images")
+
+      view |> element("#ai-model-capability-add-audio") |> render_click()
+      assert has_element?(view, "#ai-model-capability-audio #ai-model-form-inline_audio_limit")
+
+      view |> element("#ai-model-capability-remove-images") |> render_click()
+      refute has_element?(view, "#ai-model-capability-images")
+      assert has_element?(view, "#ai-model-capability-add-images")
+
+      # Nothing is saved until the form is.
+      assert AI.get_model!(model.id).supports_images
+
+      view |> form("#ai-model-form") |> render_submit()
+
+      saved = AI.get_model!(model.id)
+      assert saved.supports_audio
+      refute saved.supports_images
+    end
+
+    test "a check shows what worked, marks the model and applies only to the form", %{scope: scope, conn: conn} do
+      stub_vision_only()
+      {:ok, provider} = AI.create_provider(scope, %{name: "Local", base_url: "http://localhost:8080/v1"})
+      model = model!(scope, "Gemma", %{supports_tools: true})
+      {:ok, _link} = AI.link_model(scope, provider, model)
+
+      {:ok, view, _html} = live(conn, ~p"/ai/models/#{model.id}/edit")
+
+      view |> element("#ai-model-capability-check") |> render_click()
+      view |> form("#capability-check-form", check: %{keys: ["images", "tools"]}) |> render_submit()
+      render_async(view)
+
+      assert has_element?(view, "#capability-check-row-images [data-status='passed']")
+      assert has_element?(view, "#capability-check-row-tools [data-status='failed']")
+      refute has_element?(view, "#capability-check-row-audio")
+
+      view |> element("#capability-check-apply") |> render_click()
+
+      refute has_element?(view, "#capability-check-modal")
+      assert has_element?(view, "#ai-model-form-supports_images[value='true']")
+      assert has_element?(view, "#ai-model-form-supports_tools[value='false']")
+      assert has_element?(view, "#ai-model-capability-mark-images.capability-mark--passed")
+
+      stored = AI.get_model!(model.id)
+      refute stored.supports_images
+      assert stored.supports_tools
+      assert stored.capability_checks["tools"]["status"] == "failed"
+
+      view |> form("#ai-model-form") |> render_submit()
+
+      saved = AI.get_model!(model.id)
+      assert saved.supports_images
+      refute saved.supports_tools
+      assert Map.keys(saved.capability_checks) == ["images", "tools"]
+    end
+
+    @tag :capture_log
+    test "a connection that cannot answer reports it and checks nothing", %{scope: scope, conn: conn} do
+      Req.Test.stub(Mythweaver.AI, &Plug.Conn.send_resp(&1, 500, "down"))
+      {:ok, provider} = AI.create_provider(scope, %{name: "Local", base_url: "http://localhost:8080/v1"})
+      model = model!(scope, "Gemma")
+      {:ok, _link} = AI.link_model(scope, provider, model)
+
+      {:ok, view, _html} = live(conn, ~p"/ai/models/#{model.id}/edit")
+      view |> element("#ai-model-capability-check") |> render_click()
+      view |> form("#capability-check-form") |> render_submit()
+      render_async(view)
+
+      assert view |> element("#capability-check-error") |> render() =~ "HTTP 500"
+      assert has_element?(view, "#capability-check-run")
+      assert AI.get_model!(model.id).capability_checks == %{}
+    end
+
+    test "a model with no connection cannot be checked", %{scope: scope, conn: conn} do
+      model = model!(scope, "Gemma")
+      {:ok, view, _html} = live(conn, ~p"/ai/models/#{model.id}/edit")
+
+      view |> element("#ai-model-capability-check") |> render_click()
+
+      assert has_element?(view, "#capability-check-no-links")
+      refute has_element?(view, "#capability-check-run")
+    end
+
+    test "only a saved chat model offers the check", %{scope: scope, conn: conn} do
+      text = model!(scope, "Texty", %{completion_mode: :text})
+
+      {:ok, view, _html} = live(conn, ~p"/ai/models/#{text.id}/edit")
+      refute has_element?(view, "#ai-model-capability-check")
+
+      {:ok, view, _html} = live(conn, ~p"/ai/models/new")
+      refute has_element?(view, "#ai-model-capability-check")
     end
   end
 end

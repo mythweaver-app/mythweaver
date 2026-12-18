@@ -56,6 +56,7 @@ Common failure messages include *Stopped: the stream went silent.*, *Stopped: no
 | **Caption** | Describing an image for models that can't see images. |
 | **Expression** | Classifying a message's expression. |
 | **Assistant** | A reply in a Chat with Mythweaver conversation. |
+| **Capability check** | One request of a model's capability check. **Raw output** shows the model's reply. See [Models](../ai/models.md#to-check-what-a-model-can-do). |
 
 > [!NOTE]
 > Finished chat generations are deleted from the list after a day, and other finished jobs after 30 days. Analytics keeps its own records, so the charts are not affected.

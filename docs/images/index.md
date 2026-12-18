@@ -38,7 +38,7 @@ On a model's edit page under **AI** (see [Models](../ai/models.md)):
 
 | Field | What it does |
 | --- | --- |
-| **Supports images** | The model reads images itself, so chat images are sent to it inline. Off, it reads them only as descriptions. |
+| **Images** (under **Capabilities**) | The model reads images itself, so chat images are sent to it inline. Without it, it reads them only as descriptions. |
 | **Describe images, audio and video with** | The caption model that describes attachments this model can't take. With none, they appear as `[Image]` and the like. |
 | **Caption prompt** | For a vision model, the prompt it follows when it describes an image for another model or an avatar. The built-in instruction asks for one short, objective paragraph. |
 | **Caption max tokens** | Caps the length of the descriptions this model writes. |

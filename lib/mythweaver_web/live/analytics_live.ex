@@ -267,6 +267,10 @@ defmodule MythweaverWeb.AnalyticsLive do
   defp tag_label(:caption), do: dpgettext("ai", "column header: job type in the outcomes chart", "Caption")
   defp tag_label(:expression), do: dpgettext("ai", "column header: job type in the outcomes chart", "Expression")
   defp tag_label(:assistant), do: dpgettext("ai", "column header: job type in the outcomes chart", "Assistant")
+
+  defp tag_label(:capability_check),
+    do: dpgettext("ai", "column header: job type in the outcomes chart", "Capability check")
+
   defp tag_label(:embedding), do: dpgettext("ai", "column header: job type in the outcomes chart", "Embedding")
 
   ## Totals

@@ -13,7 +13,9 @@ defmodule Mythweaver.Jobs.Scheduler do
   other ticket asks `Mythweaver.AI.next_provider_model/3` for a link on a provider with a free slot
   (`Provider.max_concurrency`); one that gets none waits, and the scan continues, so a reply for an
   idle provider is never stuck behind a memory job for a busy one. Only connections the ticket's
-  `run_owner` may spend are candidates. A ticket that gets no link while no provider is full can
+  `run_owner` may spend are candidates. A ticket pinned to one link (`Ticket.link_id`, a capability
+  check) skips selection: it waits for a slot on that link's provider and fails `:no_provider` once
+  the link is gone. A ticket that gets no link while no provider is full can
   never run and fails with `:no_provider`; one whose owner-key share lost its connection fails
   `{:owner_key_withdrawn, model}`, and one past the initiator's quota on the chosen link
   (`Mythweaver.Permissions.Quota.check_spend/2`) fails `:quota_exceeded`.
@@ -200,6 +202,9 @@ defmodule Mythweaver.Jobs.Scheduler do
       {:error, :no_provider} when full == [] ->
         {drop_queued(state, ticket, :no_provider), counts, lanes}
 
+      {:error, :link_gone} ->
+        {drop_queued(state, ticket, :no_provider), counts, lanes}
+
       {:error, :quota_exceeded} ->
         {drop_queued(state, ticket, :quota_exceeded), counts, lanes}
 
@@ -213,6 +218,19 @@ defmodule Mythweaver.Jobs.Scheduler do
 
   # The link the ticket's run owner may spend, charged to the initiator's quota on that connection
   # (`Quota.check_spend/2`): the check at submit saw the link selection would have picked then.
+  # A pinned ticket gets its own link, with no use recorded, once its provider has a free slot.
+  defp select_link(%Ticket{link_id: link_id} = ticket, full) when is_binary(link_id) do
+    case AI.get_link(link_id) do
+      nil ->
+        {:error, :link_gone}
+
+      link ->
+        if link.provider_id in full,
+          do: {:error, :busy},
+          else: with(:ok <- spend_check(ticket.scope, link), do: {:ok, link})
+    end
+  end
+
   defp select_link(%Ticket{} = ticket, full) do
     with {:ok, link} <- AI.next_provider_model(ticket.model, ticket.run_owner, except_provider_ids: full),
          :ok <- spend_check(ticket.scope, link),

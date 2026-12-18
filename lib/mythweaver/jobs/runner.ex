@@ -69,7 +69,11 @@ defmodule Mythweaver.Jobs.Runner do
     if !tripped?() do
       case result do
         {:ok, completion, _link} ->
-          Jobs.finish(ticket.job_id, :completed, %{usage: usage(ticket, completion)})
+          Jobs.finish(
+            ticket.job_id,
+            :completed,
+            Map.merge(%{usage: usage(ticket, completion)}, kept_output(ticket, completion))
+          )
 
         {:error, reason} ->
           error = Mythweaver.Locale.with_user_locale(ticket.scope, fn -> Jobs.error_message(reason) end)
@@ -78,6 +82,21 @@ defmodule Mythweaver.Jobs.Runner do
 
       send(ticket.owner, {:ai_stream, ticket.ref, result})
     end
+  end
+
+  # A capability check's reply is kept on its row, so the Jobs page shows what the model
+  # said when a probe is judged failed. Chat replies already live on their messages.
+  defp kept_output(%Ticket{tag: :capability_check}, completion), do: %{raw_output: probe_output(completion)}
+  defp kept_output(_ticket, _completion), do: %{}
+
+  defp probe_output(%{text: text, reasoning: reasoning, tool_calls: calls}) do
+    [
+      reasoning not in [nil, ""] && "[reasoning]\n#{reasoning}",
+      text,
+      calls != [] && "[tool calls]\n" <> Enum.map_join(calls, "\n", &"#{&1.name}(#{&1.arguments})")
+    ]
+    |> Enum.filter(&is_binary/1)
+    |> Enum.join("\n\n")
   end
 
   defp run_worker(ticket, link) do

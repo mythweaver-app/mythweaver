@@ -18,6 +18,8 @@ defmodule Mythweaver.Jobs.Ticket do
       initiator): only connections they may spend serve it (`Mythweaver.AI.next_provider_model/3`).
     * `protected`: a `:stream` job's `{secret, label, source}` triples (`Mythweaver.Jobs.stream_async/5`'s
       `:protected`), handed to its `Mythweaver.Jobs.LiveOutput` buffer; a worker sets its own at build.
+    * `link_id`: a `:stream` ticket pinned to one link (`Mythweaver.Jobs.stream_async/5`'s `:link_id`):
+      the scheduler runs it there and nowhere else, without weighted selection.
   """
 
   @enforce_keys [:job_id, :tag, :origin, :model, :kind]
@@ -34,6 +36,7 @@ defmodule Mythweaver.Jobs.Ticket do
     :ref,
     :worker,
     :input,
+    :link_id,
     :deadline_ms,
     :first_token_ms,
     :idle_ms,

@@ -21,6 +21,7 @@ defmodule MythweaverWeb.AIModelLive do
 
   use MythweaverWeb, :live_view
 
+  import MythweaverWeb.AI.Capabilities, only: [capabilities_table: 1, capability_check: 1, check_icon: 1]
   import MythweaverWeb.AI.HFCompare
   import MythweaverWeb.BulkComponents
   import MythweaverWeb.Pane
@@ -29,6 +30,7 @@ defmodule MythweaverWeb.AIModelLive do
 
   alias Mythweaver.Accounts.Scope
   alias Mythweaver.AI
+  alias Mythweaver.AI.Capabilities
   alias Mythweaver.AI.HuggingFace
   alias Mythweaver.AI.Model
   alias Mythweaver.AI.SamplerParams
@@ -36,11 +38,11 @@ defmodule MythweaverWeb.AIModelLive do
   alias Mythweaver.Jobs
   alias Mythweaver.Permissions
   alias Mythweaver.Prompts
+  alias MythweaverWeb.AI.Capabilities, as: CapabilityUI
   alias MythweaverWeb.AIOwnership
   alias MythweaverWeb.Bulk
   alias MythweaverWeb.Bulk.Field
   alias MythweaverWeb.Bulk.Spec
-  alias MythweaverWeb.EnumLabels
   alias MythweaverWeb.JSONText
   alias MythweaverWeb.LiveSync
   alias Phoenix.HTML.Form
@@ -122,6 +124,7 @@ defmodule MythweaverWeb.AIModelLive do
        thinking_budget_warning?: false,
        hf_lookup: :idle,
        hf_compare: nil,
+       capability_check: nil,
        selected_id: nil,
        new_owner: "personal",
        model_group_ids: nil,
@@ -138,8 +141,11 @@ defmodule MythweaverWeb.AIModelLive do
 
   @impl true
   def handle_params(params, _uri, socket) do
-    {:noreply, apply_action(socket, socket.assigns.live_action, params)}
+    {:noreply, socket |> close_capability_check() |> apply_action(socket.assigns.live_action, params)}
   end
+
+  # A killed run stores nothing.
+  defp close_capability_check(socket), do: socket |> cancel_async(:capability_check) |> assign(capability_check: nil)
 
   # Clears what `assign_editor/3` sets; resetting `hf_lookup` drops a lookup still in flight.
   defp apply_action(socket, :index, _params) do
@@ -248,6 +254,7 @@ defmodule MythweaverWeb.AIModelLive do
         |> assign(hf_lookup: lookup, hf_compare: compare)
       end,
       force: :tags in kinds,
+      ignore: [:capability_checks],
       gone: ~p"/ai/models",
       gone_message: gone_flash()
     )
@@ -406,6 +413,104 @@ defmodule MythweaverWeb.AIModelLive do
     end
   end
 
+  def handle_event(event, %{"key" => key}, socket) when event in ["add_capability", "remove_capability"] do
+    case Capabilities.get(key) do
+      nil -> {:noreply, socket}
+      cap -> {:noreply, rebuild_form(socket, %{Atom.to_string(cap.flag) => to_string(event == "add_capability")})}
+    end
+  end
+
+  def handle_event("open_capability_check", _params, %{assigns: %{editing_model: %Model{} = model}} = socket) do
+    links = AI.checkable_links(socket.assigns.current_scope, model)
+
+    {:noreply,
+     assign(socket,
+       capability_check: %{
+         stage: :setup,
+         links: links,
+         link_id: links |> List.first() |> then(&(&1 && &1.id)),
+         selected: Capabilities.probe_keys(),
+         ref: nil,
+         error: nil,
+         rows: []
+       }
+     )}
+  end
+
+  def handle_event("close_capability_check", _params, socket), do: {:noreply, close_capability_check(socket)}
+
+  def handle_event(
+        "capability_check_setup",
+        %{"check" => params},
+        %{assigns: %{capability_check: %{stage: :setup} = check}} = socket
+      ), do: {:noreply, assign(socket, capability_check: check_setup(check, params))}
+
+  # `start_async` as for "fill_from_hf": several model calls must not block the LiveView. Each
+  # result is sent here as it arrives, tagged with this run's ref so a closed run's are dropped.
+  # The submit carries the same fields as the change event, so it is read the same way.
+  def handle_event("run_capability_check", params, %{assigns: %{capability_check: %{stage: :setup} = check}} = socket) do
+    check = check_setup(check, params["check"] || %{})
+
+    case {check.selected, Enum.find(check.links, &(&1.id == check.link_id))} do
+      {[_ | _] = selected, %{} = link} ->
+        scope = socket.assigns.current_scope
+        form = socket.assigns.form
+        {ref, lv} = {make_ref(), self()}
+
+        rows =
+          for key <- selected,
+              do: %{key: key, current: checked?(form[Capabilities.get(key).flag]), result: :pending, apply?: false}
+
+        {:noreply,
+         socket
+         |> assign(capability_check: %{check | stage: :running, ref: ref, error: nil, rows: rows})
+         |> start_async(
+           :capability_check,
+           Mythweaver.Locale.carry(fn ->
+             AI.check_capabilities(scope, link, selected, &send(lv, {:capability_checked, ref, &1, &2}))
+           end)
+         )}
+
+      _nothing_to_run ->
+        {:noreply, assign(socket, capability_check: check)}
+    end
+  end
+
+  def handle_event(
+        "capability_check_toggle",
+        %{"key" => key},
+        %{assigns: %{capability_check: %{stage: :results} = check}} = socket
+      ) do
+    rows =
+      Enum.map(check.rows, fn row ->
+        if Atom.to_string(row.key) == key and CapabilityUI.changed?(row), do: %{row | apply?: not row.apply?}, else: row
+      end)
+
+    {:noreply, assign(socket, capability_check: %{check | rows: rows})}
+  end
+
+  def handle_event(
+        "apply_capability_check",
+        _params,
+        %{assigns: %{capability_check: %{stage: :results, rows: rows}}} = socket
+      ) do
+    patch =
+      for row <- rows, row.apply? and CapabilityUI.changed?(row), into: %{} do
+        {Atom.to_string(Capabilities.get(row.key).flag), to_string(row.result.status == :passed)}
+      end
+
+    {:noreply,
+     socket
+     |> rebuild_form(patch)
+     |> assign(capability_check: nil)
+     |> put_flash(:info, capabilities_applied_flash(map_size(patch)))}
+  end
+
+  # A click that raced the dialog's stage or its closing.
+  def handle_event(event, _params, socket)
+      when event in ~w(capability_check_setup run_capability_check capability_check_toggle apply_capability_check),
+      do: {:noreply, socket}
+
   # Rows are looked up by key in server-held state, never taken from the client.
   def handle_event(_event, _params, %{assigns: %{hf_compare: nil}} = socket) do
     {:noreply, socket}
@@ -468,6 +573,77 @@ defmodule MythweaverWeb.AIModelLive do
       {:noreply, socket}
     end
   end
+
+  def handle_async(:capability_check, result, %{assigns: %{capability_check: %{stage: :running} = check}} = socket) do
+    case result do
+      {:ok, {:ok, results, model}} ->
+        rows =
+          for row <- check.rows do
+            row = %{row | result: Map.fetch!(results, row.key)}
+            %{row | apply?: CapabilityUI.changed?(row)}
+          end
+
+        {:noreply,
+         socket
+         |> assign(
+           capability_check: %{check | stage: :results, rows: rows},
+           editing_model: %{socket.assigns.editing_model | capability_checks: model.capability_checks}
+         )
+         |> stream_models()}
+
+      {:ok, {:error, reason}} ->
+        {:noreply, assign(socket, capability_check: %{check | stage: :setup, rows: [], error: reason})}
+
+      # A raise or exit inside the task.
+      {:exit, _reason} ->
+        {:noreply, assign(socket, capability_check: %{check | stage: :setup, rows: [], error: :crashed})}
+    end
+  end
+
+  def handle_async(:capability_check, _result, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_info(
+        {:capability_checked, ref, key, result},
+        %{assigns: %{capability_check: %{ref: ref, stage: :running} = check}} = socket
+      ) do
+    rows = Enum.map(check.rows, &if(&1.key == key, do: %{&1 | result: result}, else: &1))
+    {:noreply, assign(socket, capability_check: %{check | rows: rows})}
+  end
+
+  def handle_info(_message, socket), do: {:noreply, socket}
+
+  # The dialog's connection and capability choices, read from its form; a connection that is not
+  # one of the offered links is ignored, and an absent field keeps the held choice.
+  defp check_setup(check, params) do
+    link_id = if Enum.any?(check.links, &(&1.id == params["link_id"])), do: params["link_id"], else: check.link_id
+
+    selected =
+      case params["keys"] do
+        keys when is_list(keys) -> Enum.filter(Capabilities.probe_keys(), &(Atom.to_string(&1) in keys))
+        _absent -> check.selected
+      end
+
+    %{check | link_id: link_id, selected: selected}
+  end
+
+  defp capabilities_applied_flash(applied) do
+    gettext_comment("Flash after applying capability check results to the model form, not yet saved.")
+
+    dngettext(
+      "ai",
+      "Applied %{capability_count} capability — Save to keep it",
+      "Applied %{capability_count} capabilities — Save to keep them",
+      applied,
+      capability_count: Format.number(applied)
+    )
+  end
+
+  # Only a saved chat model has links to probe, and the form must still say chat.
+  defp can_check?(%Model{completion_mode: :chat}, form),
+    do: Ecto.Changeset.get_field(form.source, :completion_mode) == :chat
+
+  defp can_check?(_model, _form), do: false
 
   defp hf_result(socket, {:ok, {:ok, meta}}) do
     model = Ecto.Changeset.apply_changes(socket.assigns.form.source)
@@ -982,37 +1158,6 @@ defmodule MythweaverWeb.AIModelLive do
     )
   end
 
-  defp image_detail_hint do
-    gettext_comment(
-      "%{low}, %{high} and %{auto} are the detail values in bold; %{not_sent} is the select's blank option, in italics."
-    )
-
-    rich(
-      dgettext(
-        "ai",
-        "The detail hint OpenAI-style backends read with each image: %{low} is a fixed 85 tokens per image, %{high} reads fine detail for many more, %{auto} lets the backend choose. %{not_sent} leaves it out, for backends that reject it.",
-        low: strong(dpgettext("ai", "option: image detail value named inside a sentence", "low")),
-        high: strong(dpgettext("ai", "option: image detail value named inside a sentence", "high")),
-        auto: strong(dpgettext("ai", "option: image detail value named inside a sentence", "auto")),
-        not_sent: em(image_detail_prompt())
-      )
-    )
-  end
-
-  defp image_detail_prompt, do: dpgettext("ai", "option: image detail hint left out of requests", "Not sent")
-
-  defp supports_thinking_hint do
-    gettext_comment("%{reasoning_field} is the response field name, as code.")
-
-    rich(
-      dgettext(
-        "ai",
-        "The backend returns the model's reasoning in its own field (%{reasoning_field}), shown apart from the reply. For a model that thinks inline in its text, set the reasoning prefix and suffix instead.",
-        reasoning_field: code("reasoning_content")
-      )
-    )
-  end
-
   defp thinking_warning do
     gettext_comment(
       "Warning under Supports thinking when the response token limit is low. Response tokens and Thinking tokens are field names."
@@ -1215,12 +1360,6 @@ defmodule MythweaverWeb.AIModelLive do
         color: var(--muted-foreground);
       }
 
-      .ai-model-form-warning {
-        margin: 0;
-        font-size: 0.85rem;
-        color: var(--destructive);
-      }
-
       .ai-model-copy-notice {
         margin: 0;
         font-size: 0.85rem;
@@ -1355,21 +1494,27 @@ defmodule MythweaverWeb.AIModelLive do
                 {dpgettext("ai", "badge: a personal AI model", "personal")}
               </.badge>
               <.badge :if={model.supports_images}>
+                <.check_icon model={model} key={:images} />
                 {dpgettext("ai", "badge: an AI model reads images", "images")}
               </.badge>
               <.badge :if={model.supports_files}>
+                <.check_icon model={model} key={:files} />
                 {dpgettext("ai", "badge: an AI model reads PDF files", "files")}
               </.badge>
               <.badge :if={model.supports_audio}>
+                <.check_icon model={model} key={:audio} />
                 {dpgettext("ai", "badge: an AI model hears audio", "audio")}
               </.badge>
               <.badge :if={model.supports_video}>
+                <.check_icon model={model} key={:video} />
                 {dpgettext("ai", "badge: an AI model watches video", "video")}
               </.badge>
               <.badge :if={model.supports_tools}>
+                <.check_icon model={model} key={:tools} />
                 {dpgettext("ai", "badge: an AI model can call tools", "tools")}
               </.badge>
               <.badge :if={model.supports_thinking}>
+                <.check_icon model={model} key={:thinking} />
                 {dpgettext("ai", "badge: an AI model returns separate reasoning", "thinking")}
               </.badge>
             </span>
@@ -1607,291 +1752,80 @@ defmodule MythweaverWeb.AIModelLive do
                     )}
                   </:hint>
                 </.input>
-                <.input
-                  field={@form[:supports_images]}
-                  type="checkbox"
-                  label={
-                    dpgettext("ai", "field label: AI model reads images itself", "Supports images")
-                  }
-                  id="ai-model-form-supports_images"
-                >
-                  <:hint>
-                    {dgettext(
+                <.capabilities_table
+                  form={@form}
+                  model={@editing_model}
+                  caption_prompt_options={@caption_prompt_options}
+                  thinking_warning={if(@thinking_budget_warning?, do: thinking_warning())}
+                  can_check?={can_check?(@editing_model, @form)}
+                />
+                <fieldset class="ai-model-form-timeouts">
+                  <legend>
+                    {dpgettext(
                       "ai",
-                      "The model reads images itself, so chat images are sent to it inline. Off, it reads them only as text descriptions written by a caption model."
+                      "heading: an AI model's attachment description settings",
+                      "Attachments"
                     )}
-                  </:hint>
-                </.input>
-                <.input
-                  field={@form[:supports_files]}
-                  type="checkbox"
-                  label={
-                    dpgettext("ai", "field label: AI model reads PDF files itself", "Reads PDFs")
-                  }
-                  id="ai-model-form-supports_files"
-                >
-                  <:hint>
-                    {dgettext(
-                      "ai",
-                      "PDFs are sent to the model as files. Off, it reads their extracted text."
-                    )}
-                  </:hint>
-                </.input>
-                <.input
-                  field={@form[:inline_document_limit]}
-                  type="number"
-                  label={dgettext("ai", "Messages with documents sent in full")}
-                  id="ai-model-form-inline_document_limit"
-                  min="0"
-                >
-                  <:hint>
-                    {dgettext(
-                      "ai",
-                      "How many of the chat's newest messages with documents send them in full (as PDFs to a model that reads them, else as their text); older ones go as a short summary, written once by this model. Empty sends them all."
-                    )}
-                  </:hint>
-                </.input>
-                <.input
-                  field={@form[:supports_audio]}
-                  type="checkbox"
-                  label={dpgettext("ai", "field label: AI model hears audio itself", "Hears audio")}
-                  id="ai-model-form-supports_audio"
-                >
-                  <:hint>
-                    {dgettext(
-                      "ai",
-                      "Audio clips are sent to the model. Off, it sees only [Audio: name]."
-                    )}
-                  </:hint>
-                </.input>
-                <.input
-                  :if={checked?(@form[:supports_audio])}
-                  field={@form[:inline_audio_limit]}
-                  type="number"
-                  min="0"
-                  label={dgettext("ai", "Messages with audio sent inline")}
-                  id="ai-model-form-inline_audio_limit"
-                >
-                  <:hint>
-                    {dgettext(
-                      "ai",
-                      "How many of the chat's newest messages with audio send their clips to the model; older clips go as their descriptions. Empty sends them all."
-                    )}
-                  </:hint>
-                </.input>
-                <.input
-                  field={@form[:supports_video]}
-                  type="checkbox"
-                  label={
-                    dpgettext("ai", "field label: AI model watches video itself", "Watches video")
-                  }
-                  id="ai-model-form-supports_video"
-                >
-                  <:hint>
-                    {dgettext(
-                      "ai",
-                      "Video clips are sent to the model, every visible clip with every reply. Off, it sees only [Video: name]."
-                    )}
-                  </:hint>
-                </.input>
-                <.input
-                  :if={checked?(@form[:supports_video])}
-                  field={@form[:inline_video_limit]}
-                  type="number"
-                  min="0"
-                  label={dgettext("ai", "Messages with video sent inline")}
-                  id="ai-model-form-inline_video_limit"
-                >
-                  <:hint>
-                    {dgettext(
-                      "ai",
-                      "How many of the chat's newest messages with video send their clips to the model; older clips go as their descriptions. Empty sends them all."
-                    )}
-                  </:hint>
-                </.input>
-                <%!-- A model that cannot take images, audio or video can have another model describe
-                     them first; a vision model has its own caption prompt and limits for when it describes. --%>
-                <.input
-                  :if={
-                    not (checked?(@form[:supports_images]) and checked?(@form[:supports_audio]) and
-                           checked?(@form[:supports_video]))
-                  }
-                  field={@form[:caption_model_id]}
-                  type="select"
-                  label={
-                    dpgettext(
-                      "ai",
-                      "field label: model that describes media for an AI model",
-                      "Describe images, audio and video with"
-                    )
-                  }
-                  prompt={dpgettext("ai", "option: no caption model chosen", "None")}
-                  options={@caption_model_options}
-                  id="ai-model-form-caption_model_id"
-                >
-                  <:hint>
-                    {caption_model_hint()}
-                  </:hint>
-                </.input>
-                <%= if checked?(@form[:supports_images]) do %>
+                  </legend>
                   <.input
-                    field={@form[:caption_prompt_id]}
-                    type="select"
-                    label={
-                      dpgettext(
-                        "ai",
-                        "field label: prompt an AI model follows to describe images",
-                        "Caption prompt"
-                      )
-                    }
-                    prompt={
-                      dpgettext(
-                        "ai",
-                        "option: the built-in caption instruction, no prompt chosen",
-                        "Built-in instruction"
-                      )
-                    }
-                    options={@caption_prompt_options}
-                    id="ai-model-form-caption_prompt_id"
-                  >
-                    <:hint>
-                      {dgettext(
-                        "ai",
-                        "The prompt this model follows when it describes an image for another model or an avatar. The built-in instruction asks for one short, objective paragraph."
-                      )}
-                    </:hint>
-                  </.input>
-                  <.input
-                    field={@form[:inline_image_limit]}
+                    field={@form[:inline_document_limit]}
                     type="number"
-                    label={dgettext("ai", "Messages with images sent inline")}
-                    id="ai-model-form-inline_image_limit"
+                    label={dgettext("ai", "Messages with documents sent in full")}
+                    id="ai-model-form-inline_document_limit"
                     min="0"
                   >
                     <:hint>
                       {dgettext(
                         "ai",
-                        "How many of the chat's newest messages with images send their images to the model, every image of each; older ones go as their descriptions, so a long chat does not re-send every picture. Empty sends them all."
+                        "How many of the chat's newest messages with documents send them in full (as PDFs to a model that reads them, else as their text); older ones go as a short summary, written once by this model. Empty sends them all."
                       )}
                     </:hint>
                   </.input>
+                  <%!-- A model that cannot take images, audio or video can have another model describe
+                     them first; a vision model has its own caption prompt and limits for when it describes. --%>
                   <.input
-                    field={@form[:image_detail]}
+                    :if={
+                      not (checked?(@form[:supports_images]) and checked?(@form[:supports_audio]) and
+                             checked?(@form[:supports_video]))
+                    }
+                    field={@form[:caption_model_id]}
                     type="select"
                     label={
                       dpgettext(
                         "ai",
-                        "field label: image detail hint an AI model sends",
-                        "Image detail"
+                        "field label: model that describes media for an AI model",
+                        "Describe images, audio and video with"
                       )
                     }
-                    prompt={image_detail_prompt()}
-                    options={
-                      for detail <- [:low, :auto, :high],
-                          do: {EnumLabels.label(Model, :image_detail, detail), detail}
-                    }
-                    id="ai-model-form-image_detail"
+                    prompt={dpgettext("ai", "option: no caption model chosen", "None")}
+                    options={@caption_model_options}
+                    id="ai-model-form-caption_model_id"
                   >
                     <:hint>
-                      {image_detail_hint()}
+                      {caption_model_hint()}
                     </:hint>
                   </.input>
-                <% end %>
-                <.input
-                  field={@form[:caption_max_tokens]}
-                  type="number"
-                  label={
-                    dpgettext(
-                      "ai",
-                      "field label: longest description an AI model writes",
-                      "Caption max tokens"
-                    )
-                  }
-                  id="ai-model-form-caption_max_tokens"
-                  min="1"
-                >
-                  <:hint>
-                    {dgettext(
-                      "ai",
-                      "The longest a description or summary this model writes may run. Longer descriptions cost more and take up more of the reading model's prompt."
-                    )}
-                  </:hint>
-                </.input>
-                <.input
-                  field={@form[:supports_tools]}
-                  type="checkbox"
-                  label={dpgettext("ai", "field label: AI model can call tools", "Supports tools")}
-                  id="ai-model-form-supports_tools"
-                >
-                  <:hint>
-                    {dgettext(
-                      "ai",
-                      "The model can call tools (functions). A chat-mode model with it may use tools in replies when tool calling is on, in Settings or the chat's own settings."
-                    )}
-                  </:hint>
-                </.input>
-                <.input
-                  field={@form[:supports_thinking]}
-                  type="checkbox"
-                  label={
-                    dpgettext(
-                      "ai",
-                      "field label: AI model returns separate reasoning",
-                      "Supports thinking"
-                    )
-                  }
-                  id="ai-model-form-supports_thinking"
-                >
-                  <:hint>
-                    {supports_thinking_hint()}
-                  </:hint>
-                </.input>
-                <p
-                  :if={@thinking_budget_warning?}
-                  id="ai-model-form-thinking-warning"
-                  class="ai-model-form-warning"
-                  role="status"
-                >
-                  {thinking_warning()}
-                </p>
-                <.input
-                  field={@form[:continue_prefill]}
-                  type="checkbox"
-                  label={
-                    dpgettext(
-                      "ai",
-                      "field label: AI model continues a message by assistant prefill",
-                      "Continue by assistant prefill"
-                    )
-                  }
-                  id="ai-model-form-continue_prefill"
-                >
-                  <:hint>
-                    {dgettext(
-                      "ai",
-                      "Continue sends the unfinished message as a trailing assistant turn for the model to extend word for word, instead of instructing it to carry on. Chat models only, and the backend must continue a final assistant message (llama.cpp and Claude do)."
-                    )}
-                  </:hint>
-                </.input>
-                <.input
-                  field={@form[:refine_edits]}
-                  type="checkbox"
-                  label={
-                    dpgettext(
-                      "ai",
-                      "field label: AI model refines a message by find-and-replace edits",
-                      "Refine with edits"
-                    )
-                  }
-                  id="ai-model-form-refine_edits"
-                >
-                  <:hint>
-                    {dgettext(
-                      "ai",
-                      "Refine asks the model for find-and-replace edits and applies them to the message, instead of having it write the whole message again. Turn it off for a model that garbles the edits; it then rewrites the message in full."
-                    )}
-                  </:hint>
-                </.input>
+                  <.input
+                    field={@form[:caption_max_tokens]}
+                    type="number"
+                    label={
+                      dpgettext(
+                        "ai",
+                        "field label: longest description an AI model writes",
+                        "Caption max tokens"
+                      )
+                    }
+                    id="ai-model-form-caption_max_tokens"
+                    min="1"
+                  >
+                    <:hint>
+                      {dgettext(
+                        "ai",
+                        "The longest a description or summary this model writes may run. Longer descriptions cost more and take up more of the reading model's prompt."
+                      )}
+                    </:hint>
+                  </.input>
+                </fieldset>
                 <.input
                   field={@form[:reasoning_prefix]}
                   type="text"
@@ -2868,6 +2802,7 @@ defmodule MythweaverWeb.AIModelLive do
             </.pane_section>
 
             <.hf_compare :if={@hf_compare} compare={@hf_compare} />
+            <.capability_check :if={@capability_check} check={@capability_check} />
             <.live_component
               :if={@editing_model}
               module={MythweaverWeb.SharePanel}

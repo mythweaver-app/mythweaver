@@ -23,6 +23,28 @@ To add one by hand:
 
 Open the connection the model is linked to, open the model's row under **Model connections** and click **Send test message**. Mythweaver sends one short "Hi" through that link and shows the start of the reply. See [Connections](connections.md#to-test-a-linked-model).
 
+## To check what a model can do
+
+A capability check sends small real requests through one connection and judges each capability by what the model says back. Some connections accept an attachment and never pass it to the model; the check catches that. It needs a saved chat-mode model linked to a connection you can edit.
+
+1. Open the model at `/ai/models` and click **Check capabilities** in the **Capabilities** section.
+2. Choose the **Connection** and untick any capability you don't want checked.
+3. Click **Run check**. Each result appears as its request finishes.
+4. Review the rows. A capability whose result differs from the form is preselected to change; use the arrow button on a row to keep the form's value instead.
+5. Click **Apply to form**, then **Save**.
+
+The check tests **Images**, **PDFs**, **Audio**, **Video**, **Tools**, **Thinking** and **Assistant prefill**. It asks the model to read back a number or a word from a test attachment, to call a test tool, to return separate reasoning and to continue an unfinished message.
+
+Each checked capability is then marked in the **Capabilities** section and on the model list: a check mark means it worked, a cross means it didn't, and no mark means it was not checked. Hover a mark to see the connection and date. The marks are kept whether or not you apply the results, and are cleared when you change the model's **API model id** or **Completion mode**.
+
+Each request is a job: it waits for a free slot on the connection, shows on the **Jobs** page at `/jobs` as **Capability check**, and stops under the model's chat time limits like a reply. A job that fails shows the connection's error, and a finished one keeps the model's reply under **Raw output**. **Cancel** on one job skips that capability and the check goes on to the next; closing the dialog stops the whole check.
+
+> [!NOTE]
+> Each checked capability sends one request and bills its tokens, plus one short test message first. The requests count toward your daily AI budget. If the connection can't answer that test message, nothing is checked and the dialog shows why. A result that says the connection was busy, refused access, or stopped before answering leaves the earlier mark alone.
+
+> [!NOTE]
+> A result holds for the connection it ran on. Another connection serving the same model may accept different attachments.
+
 ## To customize a site model
 
 You can't change a site model unless you manage the site's AI, but you can save your own copy of one with different settings.
@@ -119,28 +141,42 @@ With a **Tokenizer (Hugging Face repo)** entered, **Fill from Hugging Face** rea
 
 Leave both empty to skip estimates. Costs appear at `/analytics`; see [Jobs and analytics](../tools/jobs-and-analytics.md).
 
-### Capabilities and attachments
+### Capabilities
+
+The **Capabilities** section lists what the model can do, one row per capability, with that capability's options inside its row. Click a button next to **Add** to add a capability, and the **Remove capability** button on a row to take it off. Changes apply when you click **Save**.
+
+| Capability | What it does |
+|---|---|
+| **Images** | The model reads images itself, so chat images are sent to it inline. Without it, the model reads them only as text descriptions written by a caption model. |
+| **PDFs** | PDFs are sent to the model as files. Without it, the model reads their extracted text. |
+| **Audio** | Audio clips are sent to the model. Without it, the model sees only `[Audio: name]`. |
+| **Video** | Video clips are sent to the model. Without it, the model sees only `[Video: name]`. |
+| **Tools** | The model can call tools. A chat-mode model with it may use tools in replies when tool calling is on. See [Tool calling](../chats/tool-calling.md). |
+| **Thinking** | The backend returns the model's reasoning in its own field, shown apart from the reply. For a model that thinks inline in its text, set the reasoning prefix and suffix instead. |
+| **Assistant prefill** | **Continue** sends the unfinished message as a trailing assistant turn for the model to extend word for word, instead of instructing it to carry on. Chat mode only, and the backend must support it (llama.cpp and Claude do). |
+| **Refine with edits** | On by default. **Refine** asks the model for find-and-replace edits and applies them to the message, instead of having it write the whole message again. Remove it for a model that garbles the edits; it then rewrites the message in full. |
+
+Options inside a row:
+
+| Field | Row | What it does |
+|---|---|---|
+| **Messages with images sent inline** | **Images** | How many of the chat's newest messages with images send their images inline. Older ones go as their descriptions. Empty sends them all. |
+| **Image detail** | **Images** | The detail hint OpenAI-style backends read with each image: **low** (a fixed 85 tokens per image), **high** (fine detail, many more tokens) or **auto** (the backend chooses). **Not sent** leaves it out, for backends that reject it. |
+| **Caption prompt** | **Images** | For a model that describes attachments: the prompt it follows. **Built-in instruction** asks for one short, objective paragraph. |
+| **Messages with audio sent inline** | **Audio** | How many of the newest messages with audio send their clips; older clips go as their descriptions. Empty sends them all. |
+| **Messages with video sent inline** | **Video** | As above, for video. |
+
+To verify the capabilities against a real connection, see [To check what a model can do](#to-check-what-a-model-can-do).
+
+### Attachments and reasoning tags
 
 | Field | What it does |
 |---|---|
-| **Supports images** | The model reads images itself, so chat images are sent to it inline. Off, it reads them only as text descriptions written by a caption model. |
-| **Messages with images sent inline** | How many of the chat's newest messages with images send their images inline. Older ones go as their descriptions. Empty sends them all. |
-| **Image detail** | The detail hint OpenAI-style backends read with each image: **low** (a fixed 85 tokens per image), **high** (fine detail, many more tokens) or **auto** (the backend chooses). **Not sent** leaves it out, for backends that reject it. |
-| **Reads PDFs** | PDFs are sent to the model as files. Off, it reads their extracted text. |
-| **Messages with documents sent in full** | How many of the newest messages with documents send them in full; older ones go as a short summary. Empty sends them all. |
-| **Hears audio** | Audio clips are sent to the model. Off, it sees only `[Audio: name]`. |
-| **Messages with audio sent inline** | How many of the newest messages with audio send their clips; older clips go as their descriptions. Empty sends them all. |
-| **Watches video** | Video clips are sent to the model. Off, it sees only `[Video: name]`. |
-| **Messages with video sent inline** | As above, for video. |
-| **Describe images, audio and video with** | A caption model: a chat model that can read what this one can't, and describes each attachment as text. With **None**, attachments appear as `[Image: name]`, `[Audio: name]` or `[Video: name]`. See [Images and attachments](../images/index.md). |
-| **Caption prompt** | For a model that describes attachments: the prompt it follows. **Built-in instruction** asks for one short, objective paragraph. |
+| **Describe images, audio and video with** | A caption model: a chat model that can read what this one can't, and describes each attachment as text. With **None**, attachments appear as `[Image: name]`, `[Audio: name]` or `[Video: name]`. Hidden for a model with **Images**, **Audio** and **Video**. See [Images and attachments](../images/index.md). |
 | **Caption max tokens** | The longest a description or summary this model writes may run (default 300). |
-| **Supports tools** | The model can call tools. A chat-mode model with it may use tools in replies when tool calling is on. See [Tool calling](../chats/tool-calling.md). |
-| **Supports thinking** | The backend returns the model's reasoning in its own field, shown apart from the reply. For a model that thinks inline in its text, set the reasoning prefix and suffix instead. |
+| **Messages with documents sent in full** | How many of the newest messages with documents send them in full; older ones go as a short summary. Empty sends them all. |
 | **Reasoning prefix** | The tag that opens inline thinking, such as `<think>`. A reply that starts with it is reasoning up to the suffix. Leave both tags empty for a model without inline thinking. |
 | **Reasoning suffix** | The tag that closes inline thinking, such as `</think>`. A block that never closes is all reasoning. |
-| **Continue by assistant prefill** | **Continue** sends the unfinished message as a trailing assistant turn for the model to extend word for word, instead of instructing it to carry on. Chat mode only, and the backend must support it (llama.cpp and Claude do). |
-| **Refine with edits** | On by default. **Refine** asks the model for find-and-replace edits and applies them to the message, instead of having it write the whole message again. Turn it off for a model that garbles the edits; it then rewrites the message in full. |
 | **Extra request body** | A JSON object merged into every request body, for backend-specific keys this form has no field for. The connection's extra body overrides it, then the link's. |
 
 ### Time limits

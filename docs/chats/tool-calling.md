@@ -8,7 +8,7 @@ With tool calling on, a character's reply can call tools while it is being writt
 
 ## To turn tool calling on
 
-1. Make sure the chat's model is a chat-mode model with **Supports tools** checked. See [Models](../ai/models.md).
+1. Make sure the chat's model is a chat-mode model with the **Tools** capability. See [Models](../ai/models.md#capabilities).
 2. Turn on **Let characters use tools** in **Settings** at `/settings`, under **Models** › **Tool calling**. This applies to every chat that uses your setting.
 3. Or, for one chat only: open **Chat settings**, go to the **Replies** tab, set **Tool calling** to **On** (or **Off**), and select **Save**. **Use my setting** follows **Let characters use tools**.
 
