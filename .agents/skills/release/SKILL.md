@@ -82,13 +82,23 @@ Write the notes while CI runs, and apply them once the release exists.
   readme or agent-instruction changes, the release commit itself, and fixes for bugs that never
   shipped in a release. A `docs:` change that alters the published docs site does count.
 - Every entry gives its 12-character commit id and issue number, e.g. `(51c8db09a560, #13)`.
-- Layout: `## Highlights` (the 3–5 biggest features, a bold lead sentence each), then sections by
-  area (`## Chat`, `## AI providers`, `## Documentation`, …), then `## Known limits` if any commit
-  lists some. Name controls by their visible UI labels in bold, as `docs/` does.
+- Start with `## Highlights` (the 3–5 biggest features, a bold lead sentence each). Then use one of
+  two layouts for the rest; ask the user which if they haven't said:
+  - **By area:** a section per area (`## Chat`, `## AI providers`, `## Documentation`, …).
+  - **Flat list:** one `## Bugs and other changes` section listing every user-facing commit that
+    isn't a `feat` or `docs` change, each entry led by its area in bold (`- **Chat:** …`) and
+    grouped by area. Fixes shown under Highlights are listed here too, so the list is complete on
+    its own. Check it against the history: every commit id from step 1 that isn't excluded above
+    appears once.
+- End with `## Known limits` if any commit lists some. Name controls by their visible UI labels in
+  bold, as `docs/` does.
 - Keep GitHub's generated `**Full Changelog**: …/compare/vPREV...vX.Y.Z` line at the end.
+- **Before publishing, have the user review the notes manually.** Give them the draft's path or
+  full text, point out entries you were unsure about (e.g. fixes that may be for bugs that never
+  shipped), and wait for their approval or edits. Don't run `gh release edit` until they sign off.
 
 ```bash
-gh release edit vX.Y.Z --notes-file notes.md
+gh release edit vX.Y.Z --notes-file notes.md     # only after the user has approved the notes
 gh release view vX.Y.Z --json url,isDraft,isPrerelease
 ```
 
@@ -98,7 +108,7 @@ Give the user a fenced Markdown block to paste. It must stay under Discord's 2,0
 message limit (check with `wc -m`).
 
 - Title line `# Mythweaver vX.Y.Z is out`, then the release URL
-  `https://github.com/mythweaver-app/mythweaver/releases/tag/vX.Y.Z`.
+  `<https://github.com/mythweaver-app/mythweaver/releases/tag/vX.Y.Z>`.
 - `## Highlights`: the same headline features as the notes, written casually, one or two lines each.
 - `## Also new`: one line per smaller change, without commit ids.
 - The image: `ghcr.io/mythweaver-app/mythweaver:X.Y.Z` (or `latest`).
