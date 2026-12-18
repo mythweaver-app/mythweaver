@@ -979,6 +979,7 @@ defmodule MythweaverWeb.Chat.Participants do
                 else: dgettext("chat", "You have no characters to bring")
             }
             tag_kind={:character}
+            autofocus
             viewer_id={@viewer_id}
             tag_graph={@tag_graph}
             tag_vocabulary={@tag_vocabulary}

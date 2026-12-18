@@ -40,6 +40,8 @@ defmodule MythweaverWeb.MultiSelect do
     * `tag_vocabulary`: the caller's `@tag_vocabulary`, the chip input's suggestions (default `[]`).
     * `disabled`: read-only, so the boxes and All/None are disabled; search and filters still
       narrow the rows (default `false`).
+    * `autofocus`: focus the search on mount, e.g. in a `<.modal>`, whose `showModal()` otherwise
+      focuses its first control, the close button (default `false`).
     * `hint`: slot, help shown by a `?` after the legend.
     * `toolbar`: slot, the caller's own controls after Checked only (e.g. a "New …" button); with
       no `phx-target` they reach the LiveView.
@@ -82,6 +84,7 @@ defmodule MythweaverWeb.MultiSelect do
       |> assign_new(:hint, fn -> [] end)
       |> assign_new(:toolbar, fn -> [] end)
       |> assign_new(:disabled, fn -> false end)
+      |> assign_new(:autofocus, fn -> false end)
 
     selected = MapSet.new(List.wrap(socket.assigns.selected))
     count = Enum.count(socket.assigns.options, fn {_, value} -> MapSet.member?(selected, value) end)
@@ -309,6 +312,7 @@ defmodule MythweaverWeb.MultiSelect do
                 )
               }
               autocomplete="off"
+              autofocus={@autofocus}
               phx-change="filter"
               phx-target={@myself}
               phx-debounce="150"
