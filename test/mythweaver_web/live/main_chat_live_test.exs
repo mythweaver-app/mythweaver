@@ -4444,8 +4444,9 @@ defmodule MythweaverWeb.MainChatLiveTest do
 
       # Character books are not part of the settings form: saving the cast leaves them alone.
       render_patch(view, ~p"/chats/#{group.id}/memory?tab=settings")
-      view |> form("#memory-settings-form", memory_settings: %{cast_ids: [c3.id]}) |> render_submit()
-      assert settings.().cast_ids == [c3.id]
+      assert has_element?(view, "#memory-settings-cast-#{c1.id}")
+      view |> form("#memory-settings-form", memory_settings: %{cast_ids: [c1.id, c3.id]}) |> render_submit()
+      assert settings.().cast_ids == [c1.id, c3.id]
       assert settings.().character_book_ids == %{c2.id => book.id}
       render_patch(view, ~p"/chats/#{group.id}/memory?tab=characters")
 

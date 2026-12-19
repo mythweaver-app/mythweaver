@@ -1055,7 +1055,6 @@ defmodule MythweaverWeb.MainChatLive.MemoryPanel do
       book_options: Enum.map(Memory.list_memory_books(scope, chat), &{&1.name, &1.id}),
       participant_options:
         Enum.map(chat.participants, &{Chat.participant_name(chat, &1.character_id), &1.character_id}),
-      bot_options: Enum.map(bots, &{Chat.participant_name(chat, &1.character_id), &1.character_id}),
       character_rows:
         Enum.map(bots, fn bot ->
           lock = locks[bot.character_id]

@@ -178,7 +178,12 @@ defmodule Mythweaver.Assistant.Tools.Memory do
     "context_entry_ids" => Map.put(@strings, "description", "Additional-context lore entry ids, in order."),
     "side_prompt_book_ids" => Map.put(@id_map, "description", "Side prompt id to the book it writes to."),
     "character_book_ids" => Map.put(@id_map, "description", "Character id to its character memory book."),
-    "cast_ids" => Map.put(@strings, "description", "Silent-witness character ids; each a non-player participant."),
+    "cast_ids" =>
+      Map.put(
+        @strings,
+        "description",
+        "Silent-witness character ids; each a participant of the chat, the player included."
+      ),
     "side_prompt_set_mode" => %{
       "type" => "string",
       "enum" => ~w(default individual set),

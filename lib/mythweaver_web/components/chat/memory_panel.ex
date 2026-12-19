@@ -752,7 +752,7 @@ defmodule MythweaverWeb.Chat.MemoryPanel do
             />
           </div>
         </div>
-        <div :if={not @panel.solo? and @panel.bot_options != []} class="memory-field">
+        <div :if={not @panel.solo? and @panel.participant_options != []} class="memory-field">
           <.live_component
             module={MythweaverWeb.MultiSelect}
             id="memory-settings-cast"
@@ -764,7 +764,7 @@ defmodule MythweaverWeb.Chat.MemoryPanel do
                 "Always present (silent witnesses)"
               )
             }
-            options={@panel.bot_options}
+            options={@panel.participant_options}
             selected={@panel.settings_form[:cast_ids].value || []}
             errors={picker_errors(@panel.settings_form, :cast_ids)}
             empty={

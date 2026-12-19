@@ -10,7 +10,7 @@ Character books give each character their own memories. In a group chat, every n
 
 When a memory is saved in a chat with character books:
 
-- It is copied into the character book of every character in the scene: those who spoke, plus anyone listed under **Always present (silent witnesses)**. When none of them speaks, every character is included.
+- It is copied into the character book of every character in the scene: those who spoke, plus anyone listed under **Always present (silent witnesses)**. When none of them speaks, every character is included. Your own player character never gets a copy, even when you list it as a silent witness.
 - Each copy is filtered to its character. In the chat it was made in, the copy activates on that character's turn instead of the chat's shared memory.
 - With a **Character memory prompt** on the profile, each copy is rewritten from that character's perspective. Without one, the copy is the memory verbatim. The built-in **Default** profile has none; pick **Memory: Character** to enable perspective copies (see [Memory profiles](profiles.md)).
 

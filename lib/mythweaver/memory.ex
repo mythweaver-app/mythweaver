@@ -201,7 +201,7 @@ defmodule Mythweaver.Memory do
   a character memory book) must be one the chat's owner may edit (and, for a chat editor, one the
   editor may use: `list_memory_books/2`), the profile and the side prompt set
   usable by the owner, the Additional Context entries usable and readable by the owner, and every
-  present-cast character a non-player participant, so a chat never points at another user's content
+  present-cast character a participant of the chat, so a chat never points at another user's content
   nor writes into a site book a non-admin owner cannot edit. `scope` may `:manage` the chat
   (`Chats.authorize/3`: its owner or a chat editor).
   """
@@ -213,14 +213,14 @@ defmodule Mythweaver.Memory do
       chat = Repo.one!(from(c in Chat, where: c.id == ^settings.chat_id, preload: :participants))
       profile = Ecto.Changeset.get_change(changeset, :profile_id)
       entries = (Ecto.Changeset.get_change(changeset, :context_entry_ids) || []) -- settings.context_entry_ids
-      bots = MapSet.new(Chat.bots(chat), & &1.character_id)
+      members = MapSet.new(chat.participants, & &1.character_id)
       cast = Ecto.Changeset.get_change(changeset, :cast_ids) || []
       set = Ecto.Changeset.get_change(changeset, :side_prompt_set_id)
 
       if all_in?(memory_books(scope, chat), newly_chosen_books(changeset, settings)) and
            all_in?(Ownership.for_owner(Profile, chat.user_id), List.wrap(profile)) and
            all_in?(LoreEntry |> Ownership.for_owner(chat.user_id) |> Visibility.readable_entries(scope), entries) and
-           Enum.all?(cast, &MapSet.member?(bots, &1)) and
+           Enum.all?(cast, &MapSet.member?(members, &1)) and
            all_in?(Ownership.for_owner(SidePromptSet, chat.user_id), List.wrap(set)),
          do: Repo.update(changeset),
          else: {:error, :unauthorized}
@@ -1527,13 +1527,13 @@ defmodule Mythweaver.Memory do
   defp participant_ids(_chat, _ids), do: {:error, :invalid_participants}
 
   # The chat's present cast joins the detected speakers (speakers first), among the chat's
-  # non-player participants; an explicit participant list replaces both.
+  # participants (the player included); an explicit participant list replaces both.
   defp with_cast(scope, chat, messages, nil) do
-    bots = MapSet.new(Chat.bots(chat), & &1.character_id)
+    members = MapSet.new(chat.participants, & &1.character_id)
 
     with [_ | _] = cast_ids <- chat_settings(scope, chat).cast_ids,
          [_ | _] = ids <-
-           Enum.filter(Enum.uniq(Scene.speakers(chat, messages, nil) ++ cast_ids), &MapSet.member?(bots, &1)) do
+           Enum.filter(Enum.uniq(Scene.speakers(chat, messages, nil) ++ cast_ids), &MapSet.member?(members, &1)) do
       ids
     else
       [] -> nil

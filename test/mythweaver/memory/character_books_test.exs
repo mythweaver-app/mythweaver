@@ -396,14 +396,35 @@ defmodule Mythweaver.Memory.CharacterBooksTest do
       assert CharacterBooks.character_book(scope, chat, ctx.alice.id).id == book.id
     end
 
-    test "the present cast must be the chat's characters", %{scope: scope, chat: chat} = ctx do
+    test "the present cast must be the chat's participants, the player included", %{scope: scope, chat: chat} = ctx do
       stranger = character!(scope, "Stranger")
       settings = Memory.chat_settings(scope, chat)
 
       assert Memory.update_chat_settings(scope, settings, %{"cast_ids" => [stranger.id]}) == {:error, :unauthorized}
-      assert Memory.update_chat_settings(scope, settings, %{"cast_ids" => [ctx.player.id]}) == {:error, :unauthorized}
+
+      assert {:ok, %{cast_ids: [player_id]}} =
+               Memory.update_chat_settings(scope, settings, %{"cast_ids" => [ctx.player.id]})
+
+      assert player_id == ctx.player.id
+      settings = Memory.chat_settings(scope, chat)
       assert {:ok, %{cast_ids: [bob_id]}} = Memory.update_chat_settings(scope, settings, %{"cast_ids" => [ctx.bob.id]})
       assert bob_id == ctx.bob.id
+    end
+
+    test "the player as silent witness joins the memory's participants but gets no copy",
+         %{scope: scope, chat: chat} = ctx do
+      alice_book = book!(scope, "Alice's memories")
+      settings!(scope, chat, %{"character_book_ids" => %{ctx.alice.id => alice_book.id}, "cast_ids" => [ctx.player.id]})
+      messages!(ctx, ctx.alice, 4)
+      stub_reply(@memory)
+
+      {:ok, job} = Memory.create_memory(scope, chat, 0, 3, review: false)
+      assert %Job{status: :completed, result: %{"record_id" => id}} = await_job(scope, job)
+      assert job.params["participant_ids"] == [ctx.alice.id, ctx.player.id]
+
+      assert [copy] = copies(Repo.get!(Record, id))
+      assert copy.lore_book_id == alice_book.id
+      assert filter(copy) == [ctx.alice.id]
     end
 
     test "a character book must be one the user may edit", %{scope: scope, chat: chat} = ctx do

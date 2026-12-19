@@ -19,7 +19,7 @@ defmodule Mythweaver.Memory.ChatSettings do
   `character_book_ids` maps a non-player character id to this chat's character memory book for it:
   the book that receives that character's copies of new memories, unless the character is locked to
   a book (`Mythweaver.Memory.CharacterBook`). `cast_ids` lists characters present in every scene
-  (silent witnesses) besides those who speak. Neither has a foreign key.
+  (silent witnesses) besides those who speak; the player may be one. Neither has a foreign key.
 
   `side_prompt_set_mode` picks what runs automatically: `:default` follows the
   `memory.side_prompt_set_solo`/`_group` setting, `:individual` the enabled side prompts, `:set`
