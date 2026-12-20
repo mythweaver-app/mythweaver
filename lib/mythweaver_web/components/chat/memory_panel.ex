@@ -60,6 +60,9 @@ defmodule MythweaverWeb.Chat.MemoryPanel do
       }
 
       .memory-section-title {
+        display: flex;
+        align-items: baseline;
+        gap: var(--size-2);
         margin: 0;
         font-size: 0.95rem;
       }
@@ -208,6 +211,75 @@ defmodule MythweaverWeb.Chat.MemoryPanel do
       .memory-entry-meta {
         color: var(--muted-foreground);
         font-size: 0.85rem;
+      }
+
+      .memory-record {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "title actions" "meta actions" "warning warning";
+        column-gap: var(--size-3);
+        row-gap: var(--size-1);
+        align-items: center;
+        padding: var(--size-2) var(--size-3);
+        border: 1px solid var(--border-grey);
+        border-radius: var(--radius-2);
+      }
+
+      .memory-record-title {
+        grid-area: title;
+        min-width: 0;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+
+      .memory-record-meta {
+        grid-area: meta;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--size-2);
+        color: var(--muted-foreground);
+        font-size: 0.85rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .memory-record-actions {
+        grid-area: actions;
+        display: flex;
+        gap: var(--size-1);
+        align-self: center;
+      }
+
+      .memory-record > .memory-warning {
+        grid-area: warning;
+      }
+
+      .memory-record--consolidated {
+        border-style: dashed;
+      }
+
+      .memory-record--consolidated .memory-record-title {
+        color: var(--muted-foreground);
+        font-weight: 500;
+      }
+
+      .memory-section-count {
+        color: var(--muted-foreground);
+        font-weight: 400;
+        font-size: var(--font-size-0);
+      }
+
+      details.memory-consolidated {
+        --disclosure-summary-padding: var(--size-1) 0;
+      }
+
+      details.memory-consolidated > .memory-list {
+        margin-top: var(--size-2);
+      }
+
+      details.memory-consolidated .disclosure-title {
+        font-weight: 500;
+        color: var(--muted-foreground);
       }
 
       .memory-compare {
@@ -1889,98 +1961,161 @@ defmodule MythweaverWeb.Chat.MemoryPanel do
 
   defp entries_tab(assigns) do
     # `list_records/2` runs oldest first; the newest memory leads each group.
-    groups = assigns.panel.records |> Enum.chunk_by(&{&1.kind, &1.tier}) |> Enum.map(&Enum.reverse/1)
+    groups =
+      assigns.panel.records
+      |> Enum.chunk_by(&{&1.kind, &1.tier})
+      |> Enum.map(fn chunk ->
+        [first | _] = records = Enum.reverse(chunk)
+        {consolidated, active} = Enum.split_with(records, & &1.consolidated_into_id)
+
+        %{
+          key: "#{first.kind}-#{first.tier}",
+          name: group_name(first),
+          count: length(records),
+          active: active,
+          consolidated: consolidated
+        }
+      end)
+
     assigns = assign(assigns, groups: groups)
 
     ~H"""
     <p :if={@panel.records == []} id="memory-entries-empty" class="memory-empty">
       {dpgettext("memory", "empty state: chat's memory book has no records", "No memories yet")}
     </p>
-    <section :for={[first | _] = records <- @groups} class="memory-section">
-      <h3 class="memory-section-title">{group_name(first)}</h3>
-      <ul class="memory-list">
-        <li :for={record <- records} id={"memory-entry-#{record.id}"} class="memory-entry">
-          <span class="memory-entry-title">{record.entry.name}</span>
-          <span :if={record.range_start} class="memory-entry-meta">
-            {dpgettext(
-              "memory",
-              "status: message range a memory entry covers",
-              "#%{first_message_number}–#%{last_message_number}",
-              first_message_number: Format.number(record.range_start + 1),
-              last_message_number: Format.number(record.range_end + 1)
-            )}
-          </span>
-          <span class="memory-entry-meta">
-            {if Memory.record_enabled?(record),
-              do: dpgettext("memory", "status: memory entry", "Enabled"),
-              else: dpgettext("memory", "status: memory entry", "Disabled")}
-          </span>
-          <span :if={record.consolidated_into_id} class="memory-entry-meta">
-            {dpgettext("memory", "status: memory entry merged into a higher tier", "Consolidated")}
-          </span>
-          <span :if={record.canonical_id} class="memory-entry-meta">
-            {dpgettext(
-              "memory",
-              "badge: memory entry copied into a character's book",
-              "Character copy"
-            )}
-          </span>
-          <.button
-            :if={
-              record.kind in [:memory, :consolidation, :side_prompt] and
-                is_nil(record.consolidated_into_id) and not is_nil(record.chat_id) and
-                is_nil(record.canonical_id)
-            }
-            size="sm"
-            id={"memory-entry-regenerate-#{record.id}"}
-            phx-click="memory_entry_regenerate"
-            phx-value-id={record.id}
-          >
-            <.lucide name="refresh-cw" />
-            {dpgettext("memory", "button: write a memory entry again", "Regenerate")}
-          </.button>
-          <.button
-            size="sm"
-            id={"memory-entry-compact-#{record.id}"}
-            phx-click="memory_entry_compact"
-            phx-value-id={record.id}
-          >
-            <.lucide name="shrink" /> {dpgettext(
-              "memory",
-              "button: shorten a memory entry",
-              "Compact"
-            )}
-          </.button>
-          <.button
-            size="sm"
-            id={"memory-entry-edit-#{record.id}"}
-            navigate={~p"/lore/#{record.lore_book_id}/entries/#{record.lore_entry_id}/edit"}
-          >
-            <.lucide name="pencil" /> {dpgettext("memory", "button: edit a memory entry", "Edit")}
-          </.button>
-          <.token_warning
-            :if={@panel.regenerate_warning && @panel.regenerate_warning.record_id == record.id}
-            id="memory-regenerate-warning"
-            tokens={@panel.regenerate_warning.tokens}
-            threshold={@panel.prefs.token_warning_threshold}
-          >
-            <.button
-              id="memory-entry-regenerate-confirm"
-              variant="primary"
-              size="sm"
-              phx-click="memory_entry_regenerate_confirm"
-              phx-value-id={record.id}
-            >
-              {dpgettext(
-                "memory",
-                "button: write a memory entry again despite the token warning",
-                "Regenerate anyway"
-              )}
-            </.button>
-          </.token_warning>
-        </li>
+    <section
+      :for={group <- @groups}
+      id={"memory-entries-group-#{group.key}"}
+      class="memory-section"
+    >
+      <h3 class="memory-section-title">
+        {group.name} <span class="memory-section-count">{Format.number(group.count)}</span>
+      </h3>
+      <ul :if={group.active != []} class="memory-list">
+        <.memory_record :for={record <- group.active} record={record} panel={@panel} />
       </ul>
+      <.disclosure
+        :if={group.consolidated != []}
+        id={"memory-entries-consolidated-#{group.key}"}
+        class="memory-consolidated"
+      >
+        <:title>
+          {dpngettext(
+            "memory",
+            "heading: collapsed list of memory entries merged into a higher tier",
+            "%{entry_count} consolidated entry",
+            "%{entry_count} consolidated entries",
+            length(group.consolidated),
+            entry_count: Format.number(length(group.consolidated))
+          )}
+        </:title>
+        <ul class="memory-list">
+          <.memory_record
+            :for={record <- group.consolidated}
+            record={record}
+            panel={@panel}
+            consolidated
+          />
+        </ul>
+      </.disclosure>
     </section>
+    """
+  end
+
+  attr :record, :map, required: true
+  attr :panel, :map, required: true
+  attr :consolidated, :boolean, default: false, doc: "inside the group's consolidated disclosure"
+
+  defp memory_record(assigns) do
+    ~H"""
+    <li
+      id={"memory-entry-#{@record.id}"}
+      class={["memory-record", @consolidated && "memory-record--consolidated"]}
+    >
+      <span class="memory-record-title">{@record.entry.name}</span>
+      <span class="memory-record-meta">
+        <span :if={@record.range_start} class="memory-record-range">
+          {dpgettext(
+            "memory",
+            "status: message range a memory entry covers",
+            "#%{first_message_number}–#%{last_message_number}",
+            first_message_number: Format.number(@record.range_start + 1),
+            last_message_number: Format.number(@record.range_end + 1)
+          )}
+        </span>
+        <span class="memory-badge">
+          {if Memory.record_enabled?(@record),
+            do: dpgettext("memory", "status: memory entry", "Enabled"),
+            else: dpgettext("memory", "status: memory entry", "Disabled")}
+        </span>
+        <span :if={@record.canonical_id} class="memory-badge">
+          {dpgettext(
+            "memory",
+            "badge: memory entry copied into a character's book",
+            "Character copy"
+          )}
+        </span>
+      </span>
+      <div class="memory-record-actions">
+        <.button
+          :if={
+            @record.kind in [:memory, :consolidation, :side_prompt] and
+              is_nil(@record.consolidated_into_id) and not is_nil(@record.chat_id) and
+              is_nil(@record.canonical_id)
+          }
+          icon
+          size="sm"
+          id={"memory-entry-regenerate-#{@record.id}"}
+          phx-click="memory_entry_regenerate"
+          phx-value-id={@record.id}
+          aria-label={record_action_label(:regenerate)}
+          title={record_action_label(:regenerate)}
+        >
+          <.lucide name="refresh-cw" />
+        </.button>
+        <.button
+          icon
+          size="sm"
+          id={"memory-entry-compact-#{@record.id}"}
+          phx-click="memory_entry_compact"
+          phx-value-id={@record.id}
+          aria-label={record_action_label(:compact)}
+          title={record_action_label(:compact)}
+        >
+          <.lucide name="shrink" />
+        </.button>
+        <.button
+          icon
+          size="sm"
+          id={"memory-entry-edit-#{@record.id}"}
+          navigate={~p"/lore/#{@record.lore_book_id}/entries/#{@record.lore_entry_id}/edit"}
+          aria-label={record_action_label(:edit)}
+          title={record_action_label(:edit)}
+        >
+          <.lucide name="pencil" />
+        </.button>
+      </div>
+      <.token_warning
+        :if={@panel.regenerate_warning && @panel.regenerate_warning.record_id == @record.id}
+        id="memory-regenerate-warning"
+        tokens={@panel.regenerate_warning.tokens}
+        threshold={@panel.prefs.token_warning_threshold}
+      >
+        <.button
+          id="memory-entry-regenerate-confirm"
+          variant="primary"
+          size="sm"
+          phx-click="memory_entry_regenerate_confirm"
+          phx-value-id={@record.id}
+        >
+          {dpgettext(
+            "memory",
+            "button: write a memory entry again despite the token warning",
+            "Regenerate anyway"
+          )}
+        </.button>
+      </.token_warning>
+    </li>
     """
   end
 
@@ -2769,6 +2904,15 @@ defmodule MythweaverWeb.Chat.MemoryPanel do
 
   defp group_name(%{kind: :side_prompt}),
     do: dpgettext("memory", "heading: group of side prompt entries", "Side prompts")
+
+  defp record_action_label(:regenerate),
+    do: dpgettext("memory", "tooltip: icon button that writes a memory entry again", "Regenerate")
+
+  defp record_action_label(:compact),
+    do: dpgettext("memory", "tooltip: icon button that shortens a memory entry", "Compact")
+
+  defp record_action_label(:edit),
+    do: dpgettext("memory", "tooltip: icon button that opens a memory entry in the lore editor", "Edit")
 
   defp token_count(tokens) do
     dpngettext(

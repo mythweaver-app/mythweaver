@@ -78,7 +78,7 @@ After each new message, the chat checks whether enough unprocessed messages have
 
 ## Entries
 
-The **Entries** tab lists the chat's memory book, newest first within each kind and tier. Each entry shows its message range, whether it is **Enabled** or **Disabled**, and badges such as **Consolidated** or **Character copy**.
+The **Entries** tab lists the chat's memory book, newest first within each kind and tier. Each entry shows its message range, it's enabled status, and a **Character copy** badge when it is a character's copy. On the right are a series of actions one can perform on said memory; hover over one to see its name. Entries already merged into a higher tier are folded into a collapsed **N consolidated entries** section at the end of their group.
 
 | Action | What it does |
 | --- | --- |

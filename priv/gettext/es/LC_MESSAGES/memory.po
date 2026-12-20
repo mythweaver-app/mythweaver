@@ -694,12 +694,6 @@ msgstr "Redactar"
 
 #: lib/mythweaver_web/components/chat/memory_panel.ex
 #, elixir-autogen, elixir-format
-msgctxt "button: edit a memory entry"
-msgid "Edit"
-msgstr "Editar"
-
-#: lib/mythweaver_web/components/chat/memory_panel.ex
-#, elixir-autogen, elixir-format
 msgctxt "button: load more search results"
 msgid "More"
 msgstr "Más"
@@ -802,12 +796,6 @@ msgstr "Establecer"
 
 #: lib/mythweaver_web/components/chat/memory_panel.ex
 #, elixir-autogen, elixir-format
-msgctxt "button: shorten a memory entry"
-msgid "Compact"
-msgstr "Compactar"
-
-#: lib/mythweaver_web/components/chat/memory_panel.ex
-#, elixir-autogen, elixir-format
 msgctxt "button: show a message's full text"
 msgid "Full text"
 msgstr "Texto completo"
@@ -851,12 +839,6 @@ msgstr "Actualizar fragmento"
 #: lib/mythweaver_web/components/chat/memory_panel.ex
 #, elixir-autogen, elixir-format
 msgctxt "button: write a memory draft again"
-msgid "Regenerate"
-msgstr "Regenerar"
-
-#: lib/mythweaver_web/components/chat/memory_panel.ex
-#, elixir-autogen, elixir-format
-msgctxt "button: write a memory entry again"
 msgid "Regenerate"
 msgstr "Regenerar"
 
@@ -2445,12 +2427,6 @@ msgctxt "status: memory entry"
 msgid "Enabled"
 msgstr "Activada"
 
-#: lib/mythweaver_web/components/chat/memory_panel.ex
-#, elixir-autogen, elixir-format
-msgctxt "status: memory entry merged into a higher tier"
-msgid "Consolidated"
-msgstr "Consolidada"
-
 #. Flash when the memory profile being opened no longer exists or is not editable.
 #: lib/mythweaver_web/live/memory_profile_live.ex
 #, elixir-autogen, elixir-format
@@ -2896,3 +2872,29 @@ msgstr "No se pudo duplicar %{profile_name}"
 msgctxt "option: use the default memory profile, with the name of the profile it resolves to"
 msgid "Default (%{profile_name})"
 msgstr "Predeterminado (%{profile_name})"
+
+#: lib/mythweaver_web/components/chat/memory_panel.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: icon button that opens a memory entry in the lore editor"
+msgid "Edit"
+msgstr "Editar"
+
+#: lib/mythweaver_web/components/chat/memory_panel.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: icon button that shortens a memory entry"
+msgid "Compact"
+msgstr "Compactar"
+
+#: lib/mythweaver_web/components/chat/memory_panel.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: icon button that writes a memory entry again"
+msgid "Regenerate"
+msgstr "Regenerar"
+
+#: lib/mythweaver_web/components/chat/memory_panel.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: collapsed list of memory entries merged into a higher tier"
+msgid "%{entry_count} consolidated entry"
+msgid_plural "%{entry_count} consolidated entries"
+msgstr[0] "%{entry_count} entrada consolidada"
+msgstr[1] "%{entry_count} entradas consolidadas"

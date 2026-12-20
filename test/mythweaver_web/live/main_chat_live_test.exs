@@ -4729,6 +4729,8 @@ defmodule MythweaverWeb.MainChatLiveTest do
       assert has_element?(view, "[id^='memory-entry-']", "[ARC 001] - Edited arc")
       assert has_element?(view, "#memory-entry-#{one.id}", "Disabled")
       refute has_element?(view, "#memory-entry-regenerate-#{one.id}")
+      assert has_element?(view, "#memory-entries-consolidated-memory-0 #memory-entry-#{one.id}")
+      refute has_element?(view, "#memory-entries-consolidated-memory-0[open]")
     end
 
     test "the Consolidate tab keeps the sources the picker posts", %{scope: scope, conn: conn, chat: chat} do
@@ -4752,7 +4754,7 @@ defmodule MythweaverWeb.MainChatLiveTest do
         view
         |> render()
         |> LazyHTML.from_fragment()
-        |> LazyHTML.query("li.memory-entry")
+        |> LazyHTML.query("li.memory-record")
         |> LazyHTML.attribute("id")
 
       assert ids == ["memory-entry-#{newer.id}", "memory-entry-#{older.id}"]
