@@ -852,6 +852,20 @@ defmodule MythweaverWeb.Layouts do
         max-inline-size: min(28rem, calc(100vw - 2 * var(--panel-gap)));
         pointer-events: none;
       }
+
+      /* Brief resume blips reconnect within 2s; only a longer outage shows the offline flash. */
+      #client-error:not([hidden]) {
+        animation: client-error-in 0s 2s both;
+      }
+
+      @keyframes client-error-in {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
     </style>
 
     <div id={@id} aria-live="polite">
