@@ -176,7 +176,7 @@ defmodule Mythweaver.Memory.Auto do
   defp tokens(_scope, _chat, _model, []), do: 0
 
   defp tokens(scope, chat, model, [first | _] = positions) do
-    text = scope |> Messages.list_messages_between(chat, first, List.last(positions)) |> Scene.text()
+    text = scope |> Messages.list_scene_messages(chat, first, List.last(positions)) |> Scene.text()
     model |> Tokenizer.count(text) |> elem(0)
   end
 

@@ -21,7 +21,7 @@ defmodule MythweaverWeb.MainChatLive.Swipes do
 
   @events ~w(swipe_prev swipe_next open_swipe_inspector close_swipe_inspector toggle_swipe toggle_swipe_diff
              open_prompt_inspector close_prompt_inspector prompt_inspector_view toggle_prompt_section
-             activate_swipe)
+             activate_swipe load_prompt_preview)
 
   def events, do: @events
 
@@ -58,6 +58,21 @@ defmodule MythweaverWeb.MainChatLive.Swipes do
   end
 
   def handle_event("toggle_swipe_diff", _params, socket), do: {:noreply, socket}
+
+  # The breakdown tooltip opened on a row that has only its snapshot's id (the transcript's
+  # preload): loads the active swipe's breakdown into that row. A later repaint from the database
+  # drops it again, and the next hover reloads it.
+  def handle_event("load_prompt_preview", %{"message_id" => id}, socket) do
+    with %{} = message <- chat_message(socket, id),
+         false <- Map.has_key?(socket.assigns.streaming_messages, message.id),
+         %{} = body <- Message.active_body(message),
+         %PromptSnapshot{} = snapshot <- Messages.get_prompt_preview(socket.assigns.current_scope, body.id) do
+      bodies = Enum.map(message.bodies, &if(&1.id == body.id, do: %{&1 | prompt_snapshot: snapshot}, else: &1))
+      {:noreply, MessageWindow.restream(socket, %{message | bodies: bodies})}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
 
   # The inspector shows the active swipe's snapshot, redacted; the stored row stays unredacted. The
   # images a section sent inline are loaded by id (one since deleted just no longer shows).

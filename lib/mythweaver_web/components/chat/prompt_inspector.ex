@@ -659,9 +659,12 @@ defmodule MythweaverWeb.Chat.PromptInspector do
   end
 
   @doc """
-  The footer tooltip's data for a body whose `prompt_snapshot` is loaded: the chart, its total and
-  caption, and the 5 largest sections. nil without a snapshot or chart.
+  The footer tooltip's data for a body whose `prompt_snapshot` carries its sections
+  (`Messages.get_prompt_preview/2`): the chart, its total and caption, and the 5 largest sections.
+  nil without a snapshot or chart, and for the transcript's id-only snapshot.
   """
+  def preview(%{prompt_snapshot: %PromptSnapshot{sections: sections}}) when sections in [nil, []], do: nil
+
   def preview(%{prompt_snapshot: %PromptSnapshot{sections: sections, context: context}, prompt_tokens: prompt_tokens}) do
     sum = Enum.reduce(sections, 0, &(&1["tokens"] + &2))
     estimated? = Enum.any?(sections, & &1["estimated"])

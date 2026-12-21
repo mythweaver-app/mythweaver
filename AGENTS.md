@@ -100,7 +100,8 @@ Facts that are cheap to state and expensive to rediscover. Each is verified at t
   deleting a book leaves its exclusive entries unlinked.
 - Vector lore (`activation: :vector`) never calls the API while a reply is built: `Lore.Embeddings`
   embeds entries and every message body in the background (`sync_chat_later/1`, one pass per chat
-  via `Lore.EmbeddingRegistry`, triggered by the `Messages` broadcasts and `MainChatLive` mount), and
+  via `Lore.EmbeddingRegistry`, triggered by the `Messages` broadcasts and, once `MainChatLive` has
+  resolved an opened chat's embedding models after its transcript loads, by that), and
   `Activation` only compares stored pgvector rows (`lore_entry_embeddings`, `message_body_embeddings`;
   score = best match over the scan window). Embedding models are `AI.Model` `completion_mode:
   :embedding`; classifier models `:classifier`. Only `Model.text_modes/0` (chat, text) run

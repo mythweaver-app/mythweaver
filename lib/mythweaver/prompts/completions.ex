@@ -128,6 +128,13 @@ defmodule Mythweaver.Prompts.Completions do
   end
 
   @doc """
+  `template/2`'s shape with nothing in it, for an editor mounted before its data has loaded: an
+  editor picks its language when it mounts, and only takes new completion data afterwards.
+  """
+  @spec pending() :: map()
+  def pending, do: %{variables: [], properties: %{}, tags: [], filters: []}
+
+  @doc """
   Completion data for a template; `chat_id` scopes `vars` to that chat's variables. A chat `scope` may
   not act on contributes no chat variables. Outlets and globals are those `scope` may use (own plus
   site, one per key).

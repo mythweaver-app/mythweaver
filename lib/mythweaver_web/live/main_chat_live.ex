@@ -206,6 +206,8 @@ defmodule MythweaverWeb.MainChatLive do
        discarding_scratchpad_id: nil,
        memory_boundary: nil,
        memory_progress: nil,
+       # The meter's computation in flight: nil, `:running`, or `:stale` when it must run once more.
+       memory_progress_task: nil,
        hide_muted?: false,
        # The participants rail's name and tag filter (`participant_search?` opens it), and the
        # participants' expanded character tags it matches, loaded only while it has tag chips.
@@ -287,8 +289,6 @@ defmodule MythweaverWeb.MainChatLive do
       Messages.subscribe(chat)
       Phoenix.PubSub.subscribe(Mythweaver.PubSub, Memory.topic(chat.id))
       Attachments.subscribe(chat.id)
-      # Backfills what the chat is still missing: imported messages, a changed model, new Vector entries.
-      Lore.Embeddings.sync_chat_later(chat.id)
     end
 
     socket =
@@ -333,7 +333,10 @@ defmodule MythweaverWeb.MainChatLive do
           scratchpad_edit: nil,
           discarding_scratchpad_id: nil,
           memory_boundary: chat && Memory.boundary_position(socket.assigns.current_scope, chat),
-          template_completions: chat && Completions.template(socket.assigns.current_scope, chat.id)
+          # Both arrive after the switch (`:memory_progress`, `:template_completions`). The composer
+          # is a template editor from its first render, so it gets the empty set meanwhile.
+          memory_progress: nil,
+          template_completions: chat && Completions.pending()
         )
         |> assign(selected_chat: chat, posting_as: nil, player_rows_added: [])
         |> MessageWindow.open()
@@ -347,6 +350,17 @@ defmodule MythweaverWeb.MainChatLive do
           # The transcript follows the reply that switches chats (`MessageWindow.open/1`). The dead
           # render never loads it: the connected mount does, and the page would show it unscrolled.
           if chat && connected?(socket), do: send(self(), {:load_messages, chat.id})
+        end)
+        |> then(fn socket ->
+          # Only typing `{{` in the composer reads them.
+          if chat,
+            do:
+              start_async(
+                socket,
+                :template_completions,
+                Mythweaver.Locale.carry(fn -> {chat.id, Completions.template(scope, chat.id)} end)
+              ),
+            else: socket
         end)
       else
         socket
@@ -469,9 +483,29 @@ defmodule MythweaverWeb.MainChatLive do
     )
   end
 
-  # The Memory button's meter toward the next automatic memory; nil hides it.
-  defp assign_memory_progress(%{assigns: %{selected_chat: %{} = chat}} = socket),
-    do: assign(socket, memory_progress: Memory.Auto.progress(socket.assigns.current_scope, chat))
+  # The Memory button's meter toward the next automatic memory; nil hides it. Counting tokens reads
+  # and tokenizes the chat's unprocessed messages, so it runs in a task (`:memory_progress`) and the
+  # shown value stays until the new one lands. One task at a time: a call while one runs marks it
+  # stale, and it reruns once when it finishes, so a burst of broadcasts costs one more pass.
+  defp assign_memory_progress(%{assigns: %{selected_chat: %Chat{} = chat}} = socket) do
+    cond do
+      not connected?(socket) ->
+        socket
+
+      socket.assigns.memory_progress_task != nil ->
+        assign(socket, memory_progress_task: :stale)
+
+      true ->
+        scope = socket.assigns.current_scope
+
+        socket
+        |> assign(memory_progress_task: :running)
+        |> start_async(
+          :memory_progress,
+          Mythweaver.Locale.carry(fn -> {chat.id, Memory.Auto.progress(scope, chat)} end)
+        )
+    end
+  end
 
   defp assign_memory_progress(socket), do: assign(socket, memory_progress: nil)
 
@@ -1335,6 +1369,7 @@ defmodule MythweaverWeb.MainChatLive do
         else: &1
       )
     )
+    |> then(&if(:lore in kinds, do: MessageWindow.resolve_embedding_models(&1), else: &1))
     |> then(&if(Enum.any?([:memory, :lore, :prompts], fn k -> k in kinds end), do: MemoryPanel.reload(&1), else: &1))
     |> then(&if(:settings in kinds, do: assign_appearance_settings(&1), else: &1))
     |> then(
@@ -2178,6 +2213,45 @@ defmodule MythweaverWeb.MainChatLive do
      |> assign(quick_reply_chat_id: nil)
      |> put_flash(:error, dgettext("chat", "The quick reply script crashed."))}
   end
+
+  # The open chat's embedding models (`MessageWindow.resolve_embedding_models/1`). A window still
+  # loading starts its own resolve from `load_latest/1`.
+  def handle_async(:embedding_models, {:ok, {chat_id, model_ids}}, socket) do
+    if current_chat?(socket, chat_id) and not socket.assigns.message_window.loading? do
+      # Backfills what the chat is still missing: imported messages, a changed model, new Vector
+      # entries. A chat without Vector lore has nothing to embed.
+      if model_ids != [], do: Lore.Embeddings.sync_chat_later(chat_id)
+      {:noreply, MessageWindow.embedding_models_resolved(socket, model_ids)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_async(:embedding_models, {:exit, _reason}, socket), do: {:noreply, socket}
+
+  def handle_async(:memory_progress, result, socket) do
+    stale? = socket.assigns.memory_progress_task == :stale
+    socket = assign(socket, memory_progress_task: nil)
+
+    socket =
+      case result do
+        {:ok, {chat_id, progress}} ->
+          if current_chat?(socket, chat_id), do: assign(socket, memory_progress: progress), else: socket
+
+        {:exit, _reason} ->
+          socket
+      end
+
+    {:noreply, if(stale?, do: assign_memory_progress(socket), else: socket)}
+  end
+
+  def handle_async(:template_completions, {:ok, {chat_id, completions}}, socket) do
+    if current_chat?(socket, chat_id),
+      do: {:noreply, assign(socket, template_completions: completions)},
+      else: {:noreply, socket}
+  end
+
+  def handle_async(:template_completions, {:exit, _reason}, socket), do: {:noreply, socket}
 
   # Patches the cached message's body `body_id` with `fun` instead of re-reading the row per token:
   # the DB only catches up on the Server's debounce. One `get_message/1` per stream (or when a new

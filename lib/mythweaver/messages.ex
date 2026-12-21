@@ -328,6 +328,25 @@ defmodule Mythweaver.Messages do
     |> Repo.preload(message_preloads())
   end
 
+  @doc "`list_messages_between/4` for scene text: only each message's author name and active body content."
+  @spec list_scene_messages(Scope.t(), Chat.t(), integer(), integer()) :: [Message.t()]
+  def list_scene_messages(%Scope{} = scope, %Chat{} = chat, first, last) do
+    if Chats.authorize(scope, chat, :read) == :ok do
+      Repo.all(
+        from(m in transcript_query(chat),
+          where: m.position >= ^first and m.position <= ^last,
+          order_by: [asc: m.position],
+          preload: [
+            author_character: ^from(c in Character, select: struct(c, [:id, :name])),
+            bodies: ^from(b in MessageBody, where: b.active, select: struct(b, [:id, :message_id, :content, :active]))
+          ]
+        )
+      )
+    else
+      []
+    end
+  end
+
   @doc "Transcript messages of `chat` whose active body is among `body_ids`, oldest first."
   @spec list_messages_by_active_body(Scope.t(), Chat.t(), [Ecto.UUID.t()]) :: [Message.t()]
   def list_messages_by_active_body(%Scope{} = scope, %Chat{} = chat, body_ids) when is_list(body_ids) do
@@ -831,24 +850,14 @@ defmodule Mythweaver.Messages do
     messages
   end
 
-  # The snapshot preload carries ids, `context` and each section's name, source, tokens and
-  # `estimated` flag (no content) for the footer's prompt preview, without loading the payloads; the
-  # inspector modal loads the full row through `get_prompt_snapshot/2`.
+  # The transcript carries only a snapshot's id, which is a row's "has a snapshot" test: reading
+  # anything of `sections` makes Postgres detoast the whole prompt. `get_prompt_preview/2` loads the
+  # footer tooltip's data on hover, `get_prompt_snapshot/2` the full row for the inspector modal.
   defp bodies_query do
     from(b in MessageBody,
       order_by: [asc: b.inserted_at, asc: b.id],
       preload: [
-        prompt_snapshot:
-          ^from(s in PromptSnapshot,
-            select: struct(s, [:id, :message_body_id, :context]),
-            select_merge: %{
-              sections:
-                fragment(
-                  "ARRAY(SELECT jsonb_build_object('block_name', e->'block_name', 'source', e->'source', 'tokens', e->'tokens', 'estimated', e->'estimated') FROM unnest(?) WITH ORDINALITY AS t(e, n) ORDER BY n)",
-                  s.sections
-                )
-            }
-          ),
+        prompt_snapshot: ^from(s in PromptSnapshot, select: struct(s, [:id, :message_body_id])),
         guide_attachments: [],
         expression_sprite: :attachment
       ]
@@ -881,13 +890,39 @@ defmodule Mythweaver.Messages do
   @doc "The full, unredacted snapshot for a body, or `nil` (also when the scope may not inspect its chat)."
   @spec get_prompt_snapshot(Scope.t(), Ecto.UUID.t()) :: PromptSnapshot.t() | nil
   def get_prompt_snapshot(%Scope{} = scope, body_id) do
+    if inspectable_body?(scope, body_id), do: Repo.get_by(PromptSnapshot, message_body_id: body_id)
+  end
+
+  @doc """
+  A body's snapshot cut down to what the footer's prompt preview draws: ids, `context` and each
+  section's name, source, tokens and `estimated` flag (no content). `nil` as `get_prompt_snapshot/2`.
+  """
+  @spec get_prompt_preview(Scope.t(), Ecto.UUID.t()) :: PromptSnapshot.t() | nil
+  def get_prompt_preview(%Scope{} = scope, body_id) do
+    if inspectable_body?(scope, body_id) do
+      Repo.one(
+        from(s in PromptSnapshot,
+          where: s.message_body_id == ^body_id,
+          select: struct(s, [:id, :message_body_id, :context]),
+          select_merge: %{
+            sections:
+              fragment(
+                "ARRAY(SELECT jsonb_build_object('block_name', e->'block_name', 'source', e->'source', 'tokens', e->'tokens', 'estimated', e->'estimated') FROM unnest(?) WITH ORDINALITY AS t(e, n) ORDER BY n)",
+                s.sections
+              )
+          }
+        )
+      )
+    end
+  end
+
+  defp inspectable_body?(scope, body_id) do
     chat_id =
       Repo.one(
         from(b in MessageBody, join: m in Message, on: m.id == b.message_id, where: b.id == ^body_id, select: m.chat_id)
       )
 
-    if chat_id && Chats.authorize(scope, chat_id, :inspect) == :ok,
-      do: Repo.get_by(PromptSnapshot, message_body_id: body_id)
+    chat_id != nil and Chats.authorize(scope, chat_id, :inspect) == :ok
   end
 
   # Round-trips through JSON so atom keys and values come back exactly as the database returns them.

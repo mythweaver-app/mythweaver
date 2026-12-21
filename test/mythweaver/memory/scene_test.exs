@@ -51,6 +51,15 @@ defmodule Mythweaver.Memory.SceneTest do
     end
   end
 
+  test "list_scene_messages/4 reads the same scene text as the full preload", %{scope: scope, chat: chat} = ctx do
+    [_first, _second, third] = messages!(ctx, 3)
+    {:ok, _swipe} = Messages.add_body(third, %{content: "A second take"})
+
+    slim = Messages.list_scene_messages(scope, chat, 0, 2)
+    assert Memory.Scene.text(slim) == Memory.Scene.text(Messages.list_messages_between(scope, chat, 0, 2))
+    assert Memory.Scene.text(slim) =~ "A second take"
+  end
+
   describe "create_memory/4" do
     test "saves an entry in an auto-created book bound to the chat", %{scope: scope, chat: chat} = ctx do
       messages!(ctx, 6)

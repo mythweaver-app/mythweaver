@@ -22,13 +22,19 @@ defmodule MythweaverWeb.MainChatLive.MessageWindow do
   order with the chat's broadcasts, so the invariant still holds: a broadcast handled before it is
   already in what it reads, and a `loading?` window takes no row from one (`receive_created/3`).
 
-  It also keeps the `:embedding_status` assign (`Mythweaver.Lore.Embeddings.status/3`) the rows'
-  embedding icons read. Every reset of the window reads it afresh, `on?` included; a page adds its
-  bodies to `embedded`. `bodies_embedded/2` and `restream_swiped/2` keep it current between loads.
+  It also keeps the `:embedding_status` assign the rows' embedding icons read: `on?`, the chat's
+  embedding `models` and the loaded bodies `embedded` under all of them. A chat's first load shows
+  no icons and resolves the models in a task (`resolve_embedding_models/1`, which reads the chat's
+  lore); `embedding_models_resolved/2` then repaints the rows of a chat that has Vector lore. Later
+  resets and pages only look up their bodies under the known models. `bodies_embedded/2` and
+  `restream_swiped/2` keep it current between loads.
   """
   import Phoenix.Component, only: [assign: 2]
-  import Phoenix.LiveView, only: [stream: 4, stream_insert: 4, stream_delete: 3, stream_delete_by_dom_id: 3]
 
+  import Phoenix.LiveView,
+    only: [start_async: 3, stream: 4, stream_insert: 4, stream_delete: 3, stream_delete_by_dom_id: 3]
+
+  alias Mythweaver.Chats.Chat
   alias Mythweaver.Lore.Embeddings
   alias Mythweaver.Messages
   alias Mythweaver.Messages.Message
@@ -53,7 +59,7 @@ defmodule MythweaverWeb.MainChatLive.MessageWindow do
   def max_loaded, do: @max_loaded
 
   @doc "The `:embedding_status` of a window without Vector lore: no icons."
-  def embedding_off, do: %{on?: false, embedded: MapSet.new()}
+  def embedding_off, do: %{on?: false, embedded: MapSet.new(), models: []}
 
   @doc """
   Empties the transcript for a newly selected chat without reading it; `load_latest/1` fills it.
@@ -378,9 +384,45 @@ defmodule MythweaverWeb.MainChatLive.MessageWindow do
     )
   end
 
-  defp reset_embedding_status(socket, page) do
-    %{current_scope: scope, selected_chat: chat} = socket.assigns
-    assign(socket, embedding_status: Embeddings.status(scope, chat, active_body_ids(page)))
+  # The models are known: only the page's bodies are looked up.
+  defp reset_embedding_status(%{assigns: %{embedding_status: %{on?: true} = status}} = socket, page) do
+    assign(socket,
+      embedding_status: %{status | embedded: Embeddings.embedded(status.models, active_body_ids(page))}
+    )
+  end
+
+  defp reset_embedding_status(socket, _page) do
+    socket |> assign(embedding_status: embedding_off()) |> resolve_embedding_models()
+  end
+
+  @doc """
+  Reads the open chat's embedding models off the LiveView process, since that loads its lore. The
+  result arrives as `MainChatLive`'s `:embedding_models` async, which calls `embedding_models_resolved/2`.
+  """
+  def resolve_embedding_models(%{assigns: %{selected_chat: %Chat{kind: :roleplay} = chat}} = socket) do
+    scope = socket.assigns.current_scope
+    start_async(socket, :embedding_models, Mythweaver.Locale.carry(fn -> {chat.id, Embeddings.models(scope, chat)} end))
+  end
+
+  def resolve_embedding_models(socket), do: socket
+
+  @doc """
+  Takes the open chat's embedding models. A change repaints the loaded rows, since stream rows gain
+  or lose the icon only when re-inserted; a chat without Vector lore that stays so repaints nothing.
+  """
+  def embedding_models_resolved(%{assigns: %{embedding_status: %{models: models}}} = socket, models), do: socket
+
+  def embedding_models_resolved(socket, model_ids) do
+    rows = loaded_messages(socket)
+
+    status =
+      case model_ids do
+        [] -> embedding_off()
+        _ -> %{on?: true, models: model_ids, embedded: Embeddings.embedded(model_ids, active_body_ids(rows))}
+      end
+
+    socket = assign(socket, embedding_status: status)
+    Enum.reduce(rows, socket, &restream(&2, Map.get(&2.assigns.streaming_messages, &1.id, &1)))
   end
 
   # `on?` stays as the last reset read it, so every loaded row agrees on whether icons show.
@@ -390,7 +432,7 @@ defmodule MythweaverWeb.MainChatLive.MessageWindow do
         socket
 
       ids ->
-        %{embedded: embedded} = Embeddings.status(socket.assigns.current_scope, socket.assigns.selected_chat, ids)
+        embedded = Embeddings.embedded(status.models, ids)
         assign(socket, embedding_status: %{status | embedded: MapSet.union(status.embedded, embedded)})
     end
   end

@@ -805,6 +805,27 @@ defmodule Mythweaver.MessagesTest do
       assert message.author_character.name == "Alice"
     end
 
+    test "a page carries only a snapshot's id; get_prompt_preview/2 loads its breakdown", %{scope: scope, chat: chat} do
+      {[%{bodies: [body]}], _} = Messages.list_messages_page(scope, chat, limit: 1)
+
+      {:ok, _snapshot} =
+        Messages.create_prompt_snapshot(body, %{
+          sections: [
+            %{block_name: "Main", source: "template", role: "system", content: "Be brief.", tokens: 3, estimated: true},
+            %{block_name: "Lore", source: "template", role: "system", content: "Dragons", tokens: 5, estimated: true}
+          ]
+        })
+
+      {[%{bodies: [paged]}], _} = Messages.list_messages_page(scope, chat, limit: 1)
+      assert paged.prompt_snapshot.id
+      assert paged.prompt_snapshot.sections in [nil, []]
+
+      assert [first, second] = Messages.get_prompt_preview(scope, body.id).sections
+      assert first == %{"block_name" => "Main", "source" => "template", "tokens" => 3, "estimated" => true}
+      assert Enum.sort(Map.keys(second)) == ~w(block_name estimated source tokens)
+      assert Messages.get_prompt_preview(%Scope{}, body.id) == nil
+    end
+
     test "an empty chat has no page" do
       %{scope: scope, chat: chat} = setup_chat()
       assert Messages.list_messages_page(scope, chat, limit: 2) == {[], false}

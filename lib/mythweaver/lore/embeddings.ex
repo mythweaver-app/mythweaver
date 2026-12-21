@@ -169,17 +169,18 @@ defmodule Mythweaver.Lore.Embeddings do
           left_join: e in MessageEmbedding,
           on: e.message_body_id == b.id and e.ai_model_id == ^model.id,
           where: m.chat_id == ^chat.id and m.draft == false and b.active and not b.generating,
+          # Staleness is tested in the database, so a body with a current vector is never read.
+          # `content_hash` is the sha256 of the content's UTF-8 bytes (`hash/1`).
+          where:
+            not is_nil(b.content) and fragment("? ~ '[^[:space:]]'", b.content) and
+              (is_nil(e.content_hash) or e.content_hash != fragment("sha256(convert_to(?, 'UTF8'))", b.content)),
           order_by: [desc: m.position, desc: m.inserted_at],
-          select: {b.id, b.content, e.content_hash}
+          select: {b.id, b.content}
         )
       )
 
-    stale =
-      for {id, content, stored} <- bodies,
-          is_binary(content) and String.trim(content) != "",
-          digest = hash(content),
-          stored != digest,
-          do: {id, content, digest}
+    # The trim also catches whitespace only Unicode knows.
+    stale = for {id, content} <- bodies, String.trim(content) != "", do: {id, content, hash(content)}
 
     embed_chunks(
       scope,
@@ -366,23 +367,27 @@ defmodule Mythweaver.Lore.Embeddings do
 
   @doc """
   The embedding state of `body_ids` in `chat`: `on?` is whether the chat has Vector entries with a
-  model (`Activation.vector_groups/2`), and `embedded` holds the bodies with a vector under every one
-  of those models. One query; none when `on?` is false.
+  model (`models/2`), and `embedded` holds the bodies with a vector under every one of those models
+  (`embedded/2`). One query; none when `on?` is false.
   """
   @spec status(Scope.t(), Chat.t(), [Ecto.UUID.t()]) :: %{on?: boolean(), embedded: MapSet.t()}
   def status(%Scope{} = scope, %Chat{} = chat, body_ids) do
-    case Activation.vector_groups(scope, chat) do
-      [] ->
-        %{on?: false, embedded: MapSet.new()}
-
-      groups ->
-        %{on?: true, embedded: embedded_under_all(Enum.map(groups, &elem(&1, 0)), body_ids)}
+    case models(scope, chat) do
+      [] -> %{on?: false, embedded: MapSet.new()}
+      ids -> %{on?: true, embedded: embedded(ids, body_ids)}
     end
   end
 
-  defp embedded_under_all(_model_ids, []), do: MapSet.new()
+  @doc "The embedding models `chat`'s Vector entries need (`Activation.vector_groups/2`); none means no Vector lore."
+  @spec models(Scope.t(), Chat.t()) :: [Ecto.UUID.t()]
+  def models(%Scope{} = scope, %Chat{} = chat), do: scope |> Activation.vector_groups(chat) |> Enum.map(&elem(&1, 0))
 
-  defp embedded_under_all(model_ids, body_ids) do
+  @doc "Those of `body_ids` with a vector under every one of `model_ids`. One query; none without models or bodies."
+  @spec embedded([Ecto.UUID.t()], [Ecto.UUID.t()]) :: MapSet.t()
+  def embedded([], _body_ids), do: MapSet.new()
+  def embedded(_model_ids, []), do: MapSet.new()
+
+  def embedded(model_ids, body_ids) do
     from(m in MessageEmbedding,
       where: m.message_body_id in ^body_ids and m.ai_model_id in ^model_ids,
       group_by: m.message_body_id,

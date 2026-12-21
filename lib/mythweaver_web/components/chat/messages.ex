@@ -463,6 +463,11 @@ defmodule MythweaverWeb.Chat.Messages do
         gap: var(--size-2);
       }
 
+      /* Its breakdown loads on the first hover (`load_prompt_preview`): no empty box meanwhile. */
+      .chat-message-prompt-preview[data-loaded="false"]:popover-open {
+        display: none;
+      }
+
       @supports (anchor-name: --a) {
         .chat-message-prompt-preview {
           inset: auto;
@@ -3205,7 +3210,7 @@ defmodule MythweaverWeb.Chat.Messages do
                       id={"prompt-inspector-#{message.id}"}
                       data-radial-item
                       data-radial-slot="10"
-                      interestfor={row.prompt_preview && "prompt-preview-#{message.id}"}
+                      interestfor={"prompt-preview-#{message.id}"}
                       phx-click="open_prompt_inspector"
                       phx-value-message_id={message.id}
                       aria-label={
@@ -3219,12 +3224,15 @@ defmodule MythweaverWeb.Chat.Messages do
                       <.lucide name="scan-search" />
                     </button>
                     <%!-- `popover="hint"`, so showing it on hover closes no open `auto` popover; a
-                     click opens the inspector instead. --%>
+                     click opens the inspector instead. Its content loads when it first opens
+                     (`.MessagesScroll` sends `load_prompt_preview`). --%>
                     <div
-                      :if={row.snapshot? and @access.inspect? and row.prompt_preview}
+                      :if={row.snapshot? and @access.inspect?}
                       id={"prompt-preview-#{message.id}"}
                       class="chat-message-prompt-preview"
                       popover="hint"
+                      data-message-id={message.id}
+                      data-loaded={to_string(row.prompt_preview != nil)}
                       aria-label={
                         dpgettext(
                           "chat",
@@ -3233,42 +3241,44 @@ defmodule MythweaverWeb.Chat.Messages do
                         )
                       }
                     >
-                      <PromptInspector.prompt_chart
-                        id={"prompt-preview-#{message.id}-chart"}
-                        class="chat-message-prompt-preview-chart"
-                        chart={row.prompt_preview.chart}
-                        chart_total={row.prompt_preview.chart_total}
-                        caption={row.prompt_preview.caption}
-                        popups={false}
-                      />
-                      <p class="chat-message-prompt-preview-title">
-                        {dpgettext(
-                          "chat",
-                          "heading: prompt breakdown tooltip, the largest sections",
-                          "Largest sections"
-                        )}
-                      </p>
-                      <ol class="chat-message-prompt-preview-list">
-                        <li
-                          :for={section <- row.prompt_preview.top}
-                          id={"prompt-preview-#{message.id}-#{section.key}"}
-                        >
-                          <span class="chat-message-prompt-preview-label">{section.label}</span>
-                          <span class="chat-message-prompt-preview-bar"><span style={
+                      <%= if row.prompt_preview do %>
+                        <PromptInspector.prompt_chart
+                          id={"prompt-preview-#{message.id}-chart"}
+                          class="chat-message-prompt-preview-chart"
+                          chart={row.prompt_preview.chart}
+                          chart_total={row.prompt_preview.chart_total}
+                          caption={row.prompt_preview.caption}
+                          popups={false}
+                        />
+                        <p class="chat-message-prompt-preview-title">
+                          {dpgettext(
+                            "chat",
+                            "heading: prompt breakdown tooltip, the largest sections",
+                            "Largest sections"
+                          )}
+                        </p>
+                        <ol class="chat-message-prompt-preview-list">
+                          <li
+                            :for={section <- row.prompt_preview.top}
+                            id={"prompt-preview-#{message.id}-#{section.key}"}
+                          >
+                            <span class="chat-message-prompt-preview-label">{section.label}</span>
+                            <span class="chat-message-prompt-preview-bar"><span style={
                           "--pct: #{Float.round(section.share * 100, 1)}%; --chart-color: var(--chart-#{section.color})"
                         }></span></span>
-                          <span class="chat-message-prompt-preview-tokens">
-                            {dpngettext(
-                              "chat",
-                              "status: tokens of a prompt section in the breakdown tooltip",
-                              "%{token_count} token",
-                              "%{token_count} tokens",
-                              section.tokens,
-                              token_count: Format.number(section.tokens)
-                            )}
-                          </span>
-                        </li>
-                      </ol>
+                            <span class="chat-message-prompt-preview-tokens">
+                              {dpngettext(
+                                "chat",
+                                "status: tokens of a prompt section in the breakdown tooltip",
+                                "%{token_count} token",
+                                "%{token_count} tokens",
+                                section.tokens,
+                                token_count: Format.number(section.tokens)
+                              )}
+                            </span>
+                          </li>
+                        </ol>
+                      <% end %>
                     </div>
                   </div>
 
@@ -3542,6 +3552,21 @@ defmodule MythweaverWeb.Chat.Messages do
           mounted() {
             this.atBottom = true;
             this.loading = false;
+            // A prompt breakdown tooltip opening without its data asks for it. `beforetoggle` does
+            // not bubble, hence the capture.
+            this.onPreviewToggle = (e) => {
+              const el = e.target;
+              if (
+                e.newState !== "open" ||
+                !el.classList?.contains("chat-message-prompt-preview")
+              )
+                return;
+              if (el.dataset.loaded !== "true")
+                this.pushEvent("load_prompt_preview", {
+                  message_id: el.dataset.messageId,
+                });
+            };
+            this.el.addEventListener("beforetoggle", this.onPreviewToggle, true);
             this.el.addEventListener(
               "scroll",
               () => {
@@ -3623,6 +3648,7 @@ defmodule MythweaverWeb.Chat.Messages do
           destroyed() {
             this.observer.disconnect();
             this.resizeObserver.disconnect();
+            this.el.removeEventListener("beforetoggle", this.onPreviewToggle, true);
           },
           flag(name) {
             return this.el.dataset[name] === "true";

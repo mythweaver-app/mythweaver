@@ -1575,7 +1575,8 @@ defmodule MythweaverWeb.MainChatLiveTest do
     end
 
     # The generation writes and broadcasts from another process, so the rendered result arrives after
-    # the click returns. There is no `start_async` in this LiveView, so `render_async/1` does not apply.
+    # the click returns. `render_async/1` waits only for the LiveView's own `start_async` tasks, not
+    # for those broadcasts.
     defp eventually(fun, tries \\ 50) do
       fun.()
     rescue
@@ -3347,7 +3348,12 @@ defmodule MythweaverWeb.MainChatLiveTest do
       {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
       preview = "#prompt-preview-#{message.id}"
 
-      assert has_element?(view, "#{preview}[popover]")
+      # The transcript loads without the breakdown; the tooltip asks for it when it first opens.
+      assert has_element?(view, "#{preview}[popover][data-loaded='false']")
+      refute has_element?(view, "#{preview}-chart-caption")
+      render_hook(view, "load_prompt_preview", %{"message_id" => message.id})
+
+      assert has_element?(view, "#{preview}[popover][data-loaded='true']")
       assert has_element?(view, "#prompt-inspector-#{message.id}[interestfor='prompt-preview-#{message.id}']")
       assert has_element?(view, "#{preview}-chart-section-1[style*='--tokens: 5']")
       refute has_element?(view, "#{preview}-chart-section-1-popup")
@@ -3968,6 +3974,14 @@ defmodule MythweaverWeb.MainChatLiveTest do
     defp active_body_content(message), do: Enum.find(message.bodies, & &1.active).content
   end
 
+  test "the composer is a template editor at once, and its completions arrive after", %{conn: conn, chat: chat} do
+    {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+    assert has_element?(view, "#message-composer-content[data-language='liquid']")
+
+    render_async(view)
+    assert has_element?(view, "#message-composer-content[data-language='liquid'][data-completions*='anchors']")
+  end
+
   describe "embedding status" do
     # "dragon" texts embed to [1, 0], the rest to [0, 1]; each request's input goes to the test.
     defp stub_embeddings do
@@ -4023,6 +4037,7 @@ defmodule MythweaverWeb.MainChatLiveTest do
       [message] = Messages.list_messages(chat)
 
       {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+      render_async(view)
       assert has_element?(view, "#message-embedding-#{message.id}[data-embedded='false'][title^='Not embedded yet']")
 
       assert :ok = Embeddings.embed_messages(scope, chat, model)
@@ -4044,6 +4059,7 @@ defmodule MythweaverWeb.MainChatLiveTest do
       {:ok, _swipe} = Messages.add_body(message, %{content: "Hello again"})
 
       {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+      render_async(view)
       assert has_element?(view, "#message-embedding-#{message.id}[data-embedded='false']")
 
       view |> element("#messages-#{message.id} .chat-message-swipe--prev") |> render_click()
@@ -4056,6 +4072,7 @@ defmodule MythweaverWeb.MainChatLiveTest do
       [message] = Messages.list_messages(chat)
 
       {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+      render_async(view)
       assert has_element?(view, "#messages-#{message.id}")
       refute has_element?(view, "#message-embedding-#{message.id}")
     end
@@ -4565,6 +4582,7 @@ defmodule MythweaverWeb.MainChatLiveTest do
 
     test "the Memory button's meter counts toward the next automatic memory", %{scope: scope, conn: conn, chat: chat} do
       {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+      render_async(view)
       refute has_element?(view, "#chat-memory-progress")
 
       {:ok, _} =
@@ -4576,17 +4594,20 @@ defmodule MythweaverWeb.MainChatLiveTest do
 
       Memory.broadcast_changed(chat.id)
       count = length(Messages.list_messages(chat))
+      settle(view)
       assert has_element?(view, "#chat-memory-progress[aria-valuenow='#{count}'][aria-valuemax='50']")
       # Nothing buffered: no pending part.
       assert has_element?(view, "#chat-memory-progress-text", "(#{count}/50)")
 
       {:ok, _} = Messages.send_message(scope, chat, chat.player_character_id, "One more")
+      settle(view)
       assert has_element?(view, "#chat-memory-progress[aria-valuenow='#{count + 1}']")
       assert has_element?(view, "#chat-memory-button[title='#{49 - count} messages until the next automatic memory']")
 
       # The newest Buffer messages are held back, and the tooltip says so.
       {:ok, _} = Memory.update_chat_settings(scope, Memory.chat_settings(scope, chat), %{auto_buffer: 2})
       Memory.broadcast_changed(chat.id)
+      settle(view)
       assert has_element?(view, "#chat-memory-progress[aria-valuenow='#{count + 1 - 2}']")
       assert has_element?(view, "#chat-memory-progress-text", "(#{count - 1}+2/50)")
       assert has_element?(view, "#chat-memory-progress[style*='--memory-pending: 0.04']")
@@ -4595,7 +4616,14 @@ defmodule MythweaverWeb.MainChatLiveTest do
       refute has_element?(view, "#chat-memory-button[title*='Processed up to']")
 
       {:ok, _} = Memory.set_highest_processed(scope, chat, 1)
+      settle(view)
       assert has_element?(view, "#chat-memory-button[title$='Processed up to #2']")
+    end
+
+    # The meter is computed in a task, and a change landing while one runs starts one more.
+    defp settle(view) do
+      render_async(view)
+      render_async(view)
     end
 
     test "a running memory job is listed in progress", %{scope: scope, conn: conn, chat: chat} do
