@@ -1394,7 +1394,8 @@ defmodule MythweaverWeb.Chat.Messages do
       }
 
       /* The Memory button's meter toward the next automatic memory: a hairline along its bottom
-         edge, inside the border and its rounded corners. */
+         edge, inside the border and its rounded corners, the done fill followed by a hue-shifted
+         segment for what the buffer holds back. */
       .chat-memory-button {
         position: relative;
         overflow: hidden;
@@ -1421,7 +1422,21 @@ defmodule MythweaverWeb.Chat.Messages do
         transition: transform 300ms ease;
       }
 
+      /* The newest Buffer messages: counted once newer ones push them past it. */
+      .chat-memory-progress::before {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: calc(var(--memory-progress) * 100%);
+        inline-size: calc(var(--memory-pending) * 100%);
+        background: oklch(from var(--primary-accent) l c calc(h + 60));
+        transition:
+          inset-inline-start 300ms ease,
+          inline-size 300ms ease;
+      }
+
       @media (prefers-reduced-motion: reduce) {
+        .chat-memory-progress::before,
         .chat-memory-progress::after {
           transition: none;
         }
@@ -1770,9 +1785,11 @@ defmodule MythweaverWeb.Chat.Messages do
                   "button: open the chat's memory",
                   "Memory"
                 )}
-                <span :if={@memory_progress} class="chat-memory-progress-text">{memory_progress_text(
-                  @memory_progress
-                )}</span>
+                <span
+                  :if={@memory_progress}
+                  id="chat-memory-progress-text"
+                  class="chat-memory-progress-text"
+                >{memory_progress_text(@memory_progress)}</span>
                 <.badge :if={@review_count > 0} id="chat-memory-reviews">
                   {Format.number(@review_count)}
                 </.badge>
@@ -1791,7 +1808,7 @@ defmodule MythweaverWeb.Chat.Messages do
                   aria-valuemin="0"
                   aria-valuemax={@memory_progress.total}
                   aria-valuenow={@memory_progress.done}
-                  style={"--memory-progress: #{@memory_progress.done / @memory_progress.total}"}
+                  style={"--memory-progress: #{@memory_progress.done / @memory_progress.total}; --memory-pending: #{min(@memory_progress.pending, @memory_progress.total - @memory_progress.done) / @memory_progress.total}"}
                 ></span>
               </.button>
               <.button
@@ -4634,9 +4651,20 @@ defmodule MythweaverWeb.Chat.Messages do
   defp memory_progress_title(nil), do: nil
 
   defp memory_progress_title(progress) do
-    [memory_progress_due(progress), buffer_note(progress.held)]
+    [memory_progress_due(progress), buffer_note(progress.held), processed_note(progress.processed)]
     |> Enum.reject(&is_nil/1)
     |> Enum.join("\n")
+  end
+
+  defp processed_note(nil), do: nil
+
+  defp processed_note(position) do
+    dpgettext(
+      "chat",
+      "tooltip: last message memory has processed",
+      "Processed up to #%{message_number}",
+      message_number: Format.number(position + 1)
+    )
   end
 
   defp buffer_note(0), do: nil
@@ -4675,6 +4703,17 @@ defmodule MythweaverWeb.Chat.Messages do
       "About %{token_count} tokens until the next automatic memory",
       n,
       token_count: Format.number(n)
+    )
+  end
+
+  defp memory_progress_text(%{done: done, pending: pending, total: total}) when pending > 0 do
+    dpgettext(
+      "chat",
+      "status: amount done plus amount held in the buffer, toward the next automatic memory",
+      "(%{done_amount}+%{pending_amount}/%{total_amount})",
+      done_amount: Format.number(done),
+      pending_amount: Format.number(pending),
+      total_amount: Format.number(total)
     )
   end
 

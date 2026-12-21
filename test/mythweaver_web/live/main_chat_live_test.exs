@@ -4577,6 +4577,8 @@ defmodule MythweaverWeb.MainChatLiveTest do
       Memory.broadcast_changed(chat.id)
       count = length(Messages.list_messages(chat))
       assert has_element?(view, "#chat-memory-progress[aria-valuenow='#{count}'][aria-valuemax='50']")
+      # Nothing buffered: no pending part.
+      assert has_element?(view, "#chat-memory-progress-text", "(#{count}/50)")
 
       {:ok, _} = Messages.send_message(scope, chat, chat.player_character_id, "One more")
       assert has_element?(view, "#chat-memory-progress[aria-valuenow='#{count + 1}']")
@@ -4586,8 +4588,14 @@ defmodule MythweaverWeb.MainChatLiveTest do
       {:ok, _} = Memory.update_chat_settings(scope, Memory.chat_settings(scope, chat), %{auto_buffer: 2})
       Memory.broadcast_changed(chat.id)
       assert has_element?(view, "#chat-memory-progress[aria-valuenow='#{count + 1 - 2}']")
+      assert has_element?(view, "#chat-memory-progress-text", "(#{count - 1}+2/50)")
+      assert has_element?(view, "#chat-memory-progress[style*='--memory-pending: 0.04']")
       assert has_element?(view, "#chat-memory-button[title^='#{51 - count} messages until the next automatic memory']")
       assert has_element?(view, "#chat-memory-button[title*='The newest 2 messages are held back as the buffer']")
+      refute has_element?(view, "#chat-memory-button[title*='Processed up to']")
+
+      {:ok, _} = Memory.set_highest_processed(scope, chat, 1)
+      assert has_element?(view, "#chat-memory-button[title$='Processed up to #2']")
     end
 
     test "a running memory job is listed in progress", %{scope: scope, conn: conn, chat: chat} do

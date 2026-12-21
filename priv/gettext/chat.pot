@@ -4413,3 +4413,15 @@ msgstr ""
 msgctxt "tooltip: scroll to the previous message's start"
 msgid "Previous message"
 msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "status: amount done plus amount held in the buffer, toward the next automatic memory"
+msgid "(%{done_amount}+%{pending_amount}/%{total_amount})"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: last message memory has processed"
+msgid "Processed up to #%{message_number}"
+msgstr ""
