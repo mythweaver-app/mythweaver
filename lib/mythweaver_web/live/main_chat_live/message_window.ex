@@ -11,7 +11,8 @@ defmodule MythweaverWeb.MainChatLive.MessageWindow do
   both the DB and the window. Positions move only on a split (`Messages.split_message/4`), and
   `receive_split/3` moves the bounds with them.
 
-  A chat opens on its newest `page_size/0` messages; paging either way fetches `page_size/0` more.
+  A chat opens on its newest `first_page_size/0` messages, a short page because the browser's time to
+  show a chat grows with its rows; paging either way fetches `page_size/0` more.
   Past `max_loaded/0` rows the far end is unloaded, so `older?`/`newer?` say whether messages exist
   beyond each loaded edge. A jump to an unloaded message (`load_around/2`) replaces the window with
   one page around it.
@@ -39,7 +40,9 @@ defmodule MythweaverWeb.MainChatLive.MessageWindow do
   alias Mythweaver.Messages
   alias Mythweaver.Messages.Message
 
-  # Rows fetched per page, initial load included.
+  # Rows a chat opens on, and resets to on a jump to the latest.
+  @first_page_size 25
+  # Rows fetched per page after that.
   @page_size 50
   # Most rows the transcript holds; loading past it unloads the far end. May become configuration.
   @max_loaded 200
@@ -55,6 +58,7 @@ defmodule MythweaverWeb.MainChatLive.MessageWindow do
           loading?: boolean()
         }
 
+  def first_page_size, do: @first_page_size
   def page_size, do: @page_size
   def max_loaded, do: @max_loaded
 
@@ -82,7 +86,7 @@ defmodule MythweaverWeb.MainChatLive.MessageWindow do
 
   def load_latest(socket) do
     {page, older?} =
-      Messages.list_messages_page(socket.assigns.current_scope, socket.assigns.selected_chat, limit: @page_size)
+      Messages.list_messages_page(socket.assigns.current_scope, socket.assigns.selected_chat, limit: @first_page_size)
 
     window =
       case page do

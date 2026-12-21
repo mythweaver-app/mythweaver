@@ -924,7 +924,7 @@ defmodule MythweaverWeb.Chat.Messages do
         padding: 0 var(--size-2);
       }
 
-      /* Controls stay visible but dimmed until the post is hovered or holds focus. */
+      /* Dimmed until the post is hovered or holds focus. */
       .chat-message-crud,
       .chat-message-swipes,
       .chat-message-replies {
@@ -933,6 +933,21 @@ defmodule MythweaverWeb.Chat.Messages do
         gap: var(--size-1);
         opacity: 0.2;
         transition: opacity 150ms ease;
+      }
+
+      /* Only the newest message shows its buttons at rest; any other row shows them while it is
+         hovered or holds focus. `display: none`, not opacity: a hidden button's icon is not styled
+         at all, and across a page of rows the icons were about a third of what the browser styled
+         to show a chat. The groups stay (the header and footer keep their size, the swipe count
+         stays readable), and a message hidden from the AI keeps its header buttons, for the
+         eye-off toggle. Hidden buttons take no Tab stop, so the row itself is one. */
+      .chat-message:not(:hover, :focus-within, :last-child)
+        :is(.chat-message-swipes, .chat-message-replies)
+        > button,
+      .chat-message:not(:hover, :focus-within, :last-child, .chat-message-hidden)
+        .chat-message-crud
+        > button {
+        display: none;
       }
 
       /* Keeps the reply actions right-aligned when the post has no swipe group. */
@@ -2156,7 +2171,7 @@ defmodule MythweaverWeb.Chat.Messages do
               data-type={row.last_origin}
               data-swipe-count={row.swipe_count}
               data-character={to_string(message.author_is_character)}
-              tabindex="-1"
+              tabindex="0"
               data-radial-menu={
                 dpgettext("chat", "aria label: radial menu of a message", "Message by %{author_name}",
                   author_name: author_name(message)

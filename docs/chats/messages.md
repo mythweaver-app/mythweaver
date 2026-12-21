@@ -6,7 +6,7 @@ description: Read, edit, regenerate, continue, refine and tidy up the messages o
 
 Every post in a chat is a message. A message can hold several versions of its text, called swipes, so you can try a reply again without losing the earlier attempts. This page covers what you can do with a message once it is in the chat.
 
-Most controls sit in each message's header (edit, visibility, split, merge, delete) and footer (swipes, regenerate, continue). Some only appear on the latest message. In a shared chat you see only the controls your role allows; see [Sharing and the catalog](sharing.md).
+Most controls sit in each message's header (edit, visibility, split, merge, delete) and footer (swipes, regenerate, continue). The latest message always shows its controls; an earlier message shows them while the pointer is over it or it has keyboard focus, and on a touch screen after you tap it. Some only appear on the latest message. In a shared chat you see only the controls your role allows; see [Sharing and the catalog](sharing.md).
 
 ## To move between messages
 

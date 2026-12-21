@@ -3859,7 +3859,7 @@ defmodule MythweaverWeb.MainChatLiveTest do
       messages = fill!(chat, c2, total - 1)
       {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
       assert_push_event(view, "scroll_to_bottom", %{})
-      load_older(view, div(total, page))
+      load_older(view, div(total, page) + 1)
       {view, messages}
     end
 
@@ -3868,7 +3868,7 @@ defmodule MythweaverWeb.MainChatLiveTest do
       {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
 
       ids = row_ids(view)
-      assert length(ids) == MessageWindow.page_size()
+      assert length(ids) == MessageWindow.first_page_size()
       assert List.last(ids) == "messages-#{List.last(messages).id}"
       assert has_element?(view, "#messages[data-has-older='true']")
       refute has_element?(view, "#jump-to-latest")
@@ -3880,7 +3880,7 @@ defmodule MythweaverWeb.MainChatLiveTest do
       {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
 
       render_hook(view, "load_older_messages", %{})
-      assert length(row_ids(view)) == 2 * MessageWindow.page_size()
+      assert length(row_ids(view)) == MessageWindow.first_page_size() + MessageWindow.page_size()
 
       render_hook(view, "load_older_messages", %{})
       ids = row_ids(view)
@@ -3913,7 +3913,7 @@ defmodule MythweaverWeb.MainChatLiveTest do
       render_click(element(view, "#jump-to-latest"))
 
       ids = row_ids(view)
-      assert length(ids) == MessageWindow.page_size()
+      assert length(ids) == MessageWindow.first_page_size()
       assert List.last(ids) == "messages-#{late.id}"
       assert has_element?(view, "#messages[data-has-newer='false']")
       refute has_element?(view, "#jump-to-latest")
@@ -3943,7 +3943,7 @@ defmodule MythweaverWeb.MainChatLiveTest do
       {:ok, _} = Messages.add_edited_body(scope, Messages.get_message!(scope, oldest.id), %{"content" => "changed"})
 
       refute has_element?(view, "#messages-#{oldest.id}")
-      assert length(row_ids(view)) == MessageWindow.page_size()
+      assert length(row_ids(view)) == MessageWindow.first_page_size()
     end
 
     test "select all selects only the loaded rows", %{conn: conn, chat: chat, c2: c2} do
@@ -3954,7 +3954,8 @@ defmodule MythweaverWeb.MainChatLiveTest do
       render_click(element(view, "#bulk-select-all"))
       render_click(element(view, "#bulk-toggle-visibility"))
 
-      assert chat |> Messages.list_messages() |> Enum.count(&(not &1.visible_to_ai)) == MessageWindow.page_size()
+      assert chat |> Messages.list_messages() |> Enum.count(&(not &1.visible_to_ai)) ==
+               MessageWindow.first_page_size()
     end
 
     test "sending your own message snaps back to the latest", %{conn: conn, chat: chat, c2: c2} do
@@ -3965,7 +3966,7 @@ defmodule MythweaverWeb.MainChatLiveTest do
       mine = chat |> Messages.list_messages() |> List.last()
       assert active_body_content(mine) == "mine"
       ids = row_ids(view)
-      assert length(ids) == MessageWindow.page_size()
+      assert length(ids) == MessageWindow.first_page_size()
       assert List.last(ids) == "messages-#{mine.id}"
       assert has_element?(view, "#messages[data-has-newer='false']")
       assert_push_event(view, "scroll_to_bottom", %{})
