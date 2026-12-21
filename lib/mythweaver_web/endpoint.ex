@@ -18,7 +18,12 @@ defmodule MythweaverWeb.Endpoint do
 
   # Peer address, forwarding headers and user agent feed account fingerprints (`MythweaverWeb.Signals`).
   socket "/live", Socket,
-    websocket: [connect_info: [:peer_data, :x_headers, :user_agent, session: @session_options]],
+    # Twice Phoenix's 60 s default: a hidden tab's timers run once a minute, so its 30 s
+    # heartbeats arrive about 60 s apart and would race the default.
+    websocket: [
+      timeout: 120_000,
+      connect_info: [:peer_data, :x_headers, :user_agent, session: @session_options]
+    ],
     longpoll: [connect_info: [:peer_data, :x_headers, :user_agent, session: @session_options]]
 
   # Serve at "/" the static files from "priv/static" directory.

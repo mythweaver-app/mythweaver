@@ -45,7 +45,6 @@ const csrfToken = document
 
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
-  reconnectAfterMs: (tries: number) => [100, 250, 500, 1000, 2000][tries - 1] ?? 5000,
   // `timezone` lets a LiveView group by the reader's local day (`Mythweaver.Analytics.timezone/1`);
   // `fingerprint` feeds moderation's account fingerprints (`MythweaverWeb.Signals`).
   params: {
@@ -72,16 +71,6 @@ const liveSocket = new LiveSocket("/live", Socket, {
 
 // connect if there are any LiveViews on the page
 liveSocket.connect();
-
-// Android freezes background tabs, so the socket is usually dead on return; reconnect now
-// instead of waiting out the backoff.
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible") return;
-  if (!liveSocket.isConnected()) {
-    liveSocket.disconnect();
-    liveSocket.connect();
-  }
-});
 
 // expose liveSocket on window for web console debug logs and latency simulation:
 // >> liveSocket.enableDebug()
