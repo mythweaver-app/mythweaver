@@ -156,12 +156,13 @@ Facts that are cheap to state and expensive to rediscover. Each is verified at t
   `"site.settings.manage"`; user level: keys whose `levels` include `:user`, unless locked). The `/settings` page
   (`SettingsLive`) edits them; memory settings are `memory.*`, read through `Memory.preferences/1`.
   Search a key to find every caller.
-- UI text is Gettext (`Mythweaver.Gettext`, catalogs `priv/gettext/<domain>.pot` + `en`, `de`, `es`
-  `LC_MESSAGES`; `de` and `es` are an unreviewed machine translation, header `Language-Team`). New
-  or changed msgids merge into them empty; **fill in every one in `de` and `es` in the same change**
-  (`msgattrib --untranslated --no-obsolete priv/gettext/<lang>/LC_MESSAGES/<domain>.po` lists the
-  gaps), reusing the catalog's existing terms (e.g. swipe = `Variante`/`variante`). A translation must
-  keep its msgid's placeholders exactly (catalog test). One
+- UI text is Gettext (`Mythweaver.Gettext`, catalogs `priv/gettext/<domain>.pot` plus one
+  `priv/gettext/<lang>/LC_MESSAGES/<domain>.po` per language; every non-`en` catalog is an
+  unreviewed machine translation, header `Language-Team`). New or changed msgids merge into every
+  catalog empty; **in the same change, fill in each one in every non-`en` catalog, written in that
+  catalog's language** (its directory name and `Language` header), reusing the terms that catalog
+  already uses for the same concepts. `msgattrib --untranslated --no-obsolete <file>.po` lists the
+  gaps. A translation must keep its msgid's placeholders exactly (catalog test). One
   domain per area (`chat`, `lore`, `ai`, … plus `errors` and `default`), a `msgctxt` `"<role>: <subject>"`
   on every msgid of ≤ 4 words, whole sentences only (inline markup via `MythweaverWeb.RichText.rich/1`,
   never a translated word spliced into another sentence), named placeholders bound with
