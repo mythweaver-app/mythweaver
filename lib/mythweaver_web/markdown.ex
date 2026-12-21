@@ -88,13 +88,12 @@ defmodule MythweaverWeb.Markdown do
         true -> @caret
       end
 
-    ([markdown: text, auto_close: streaming] ++ @options)
-    |> MDEx.new()
-    |> MDEx.Document.append_steps(mythweaver_markdown: fn doc -> doc |> transform(lines) |> maybe_caret(caret_node) end)
-    |> MDExKatex.attach(
-      katex_init: "",
-      katex_block_attrs: fn _ -> ~s(class="katex-block") end,
-      katex_inline_attrs: fn _ -> ~s(class="katex-inline") end
+    pipeline()
+    |> MDEx.Document.put_options(auto_close: streaming)
+    |> MDEx.Document.put_markdown(text)
+    # Before MDExKatex's steps, as when it was attached after this one.
+    |> MDEx.Document.prepend_steps(
+      mythweaver_markdown: fn doc -> doc |> transform(lines) |> maybe_caret(caret_node) end
     )
     |> MDEx.to_html()
     |> case do
@@ -104,6 +103,34 @@ defmodule MythweaverWeb.Markdown do
   end
 
   defp hold_back(text), do: text |> String.replace(@pending_inline, "") |> String.replace(@pending_block, "")
+
+  # The document every render starts from, built once: MDEx validates each option list against its
+  # schema, which cost more than rendering a message. It holds funs, so it cannot be a module
+  # attribute; the ones of this module are remote captures, which survive a code reload.
+  defp pipeline do
+    case :persistent_term.get(__MODULE__, nil) do
+      nil ->
+        document =
+          @options
+          |> MDEx.new()
+          |> MDExKatex.attach(
+            katex_init: "",
+            katex_block_attrs: &__MODULE__.katex_block_attrs/1,
+            katex_inline_attrs: &__MODULE__.katex_inline_attrs/1
+          )
+
+        :persistent_term.put(__MODULE__, document)
+        document
+
+      document ->
+        document
+    end
+  end
+
+  @doc false
+  def katex_block_attrs(_seq), do: ~s(class="katex-block")
+  @doc false
+  def katex_inline_attrs(_seq), do: ~s(class="katex-inline")
 
   # -- Inline styles -------------------------------------------------------------------------------
 
@@ -321,7 +348,13 @@ defmodule MythweaverWeb.Markdown do
   defp node_kind(%MDEx.LineBreak{}), do: :space
   defp node_kind(_node), do: :other
 
-  defp char_kind(c), do: if(String.match?(<<c::utf8>>, ~r/\s/u), do: :space, else: :other)
+  # What `~r/\s/u` matches. This runs per character of every message, where a regex is the cost.
+  defguardp whitespace?(c)
+            when c in 0x09..0x0D or c in 0x2000..0x200A or
+                   c in [0x20, 0x85, 0xA0, 0x1680, 0x180E, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000]
+
+  defp char_kind(c) when whitespace?(c), do: :space
+  defp char_kind(_c), do: :other
 
   # `prev` is the kind of the character before `c`; `i` is `c`'s UTF-16 position in the run.
   defp quotes(<<c::utf8, rest::binary>>, prev, next_kind, i, st) do

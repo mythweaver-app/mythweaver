@@ -29,6 +29,16 @@ defmodule MythweaverWeb.MarkdownTest do
       assert texts(doc("“hi”"), ".md-dialogue") == ["“hi”"]
     end
 
+    test "Unicode spaces count as spaces around a quote" do
+      # A `"` after a space does not close, so the quote runs to the end of the paragraph.
+      for space <- ["\u00A0", "\u2009", "\u3000"] do
+        text = ~s("hi#{space}" there)
+        assert texts(doc(text), ".md-dialogue") == [text]
+      end
+
+      assert texts(doc(~s("hi\u200B" there)), ".md-dialogue") == [~s("hi\u200B")]
+    end
+
     test "an inch mark after feet and inches neither closes nor opens a quote" do
       assert texts(doc(~S|"She said he was 6'10", very tall if you ask me"|), ".md-dialogue") ==
                [~S|"She said he was 6'10", very tall if you ask me"|]
