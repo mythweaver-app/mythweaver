@@ -93,7 +93,21 @@ defmodule MythweaverWeb.MainChatLive do
 
   # Streaming rows repaint at most once per frame: the first delta of a burst paints at once and
   # opens a frame; the newest delta per message that lands inside the frame paints when it closes.
+  #
+  # The browser paces the frames, so a reply arriving never crowds out the rest of the page. Each
+  # frame carries a `body_delta` event, which `.MessagesScroll` answers with `body_delta_painted`
+  # once it has painted the patch. The frame then stays open for as long again as that took (at
+  # least `@body_delta_frame_ms`), so the browser keeps at least half its time for everything else
+  # no matter how large the reply grows. A browser that does not answer (a hidden tab draws no
+  # frames) gets one every `@body_delta_unpainted_ms`.
+  #
+  # The frame and its waiting deltas live in the socket's `private` (`:body_delta_frame`,
+  # `:pending_body_deltas`), not in assigns: changing an assign re-renders and pushes a diff, and one
+  # per token is more than a browser applies, so its queue grew until the heartbeat timed out and
+  # the page reloaded.
   @body_delta_frame_ms 50
+  @body_delta_frame_max_ms 1_000
+  @body_delta_unpainted_ms 2_000
 
   @idle_turn_state %{chat_id: nil, speaking: nil, queue: [], auto?: false, paused?: false}
 
@@ -157,8 +171,6 @@ defmodule MythweaverWeb.MainChatLive do
        typing: %{},
        unread_chats: %{},
        streaming_messages: %{},
-       body_delta_frame?: false,
-       pending_body_deltas: %{},
        # Ids of other senders' new replies still generating; each signals `message_arrived` on finish.
        pending_arrivals: MapSet.new(),
        # A `?message=` deep link (search hits), opened once the transcript first loads.
@@ -306,7 +318,6 @@ defmodule MythweaverWeb.MainChatLive do
         |> assign(
           typing: %{},
           streaming_messages: %{},
-          pending_body_deltas: %{},
           pending_arrivals: MapSet.new(),
           pending_jump: jump_target(params["message"]),
           selected_messages: %{},
@@ -339,6 +350,7 @@ defmodule MythweaverWeb.MainChatLive do
           template_completions: chat && Completions.pending()
         )
         |> assign(selected_chat: chat, posting_as: nil, player_rows_added: [])
+        |> put_private(:pending_body_deltas, %{})
         |> MessageWindow.open()
         |> then(fn socket ->
           # Read once per page; activity broadcasts keep it current from here (`:chat_activity`).
@@ -664,6 +676,21 @@ defmodule MythweaverWeb.MainChatLive do
   def handle_event(event, params, socket) when event in @member_events, do: Members.handle_event(event, params, socket)
 
   def handle_event("load_older_messages", _params, socket), do: {:reply, %{}, MessageWindow.load_older(socket)}
+
+  # The browser painted the open frame's patch: close the frame after as long again.
+  def handle_event("body_delta_painted", _params, socket) do
+    case socket.private[:body_delta_frame] do
+      {opened_at, unpainted_timer} when is_reference(unpainted_timer) ->
+        Process.cancel_timer(unpainted_timer)
+        took = System.monotonic_time(:millisecond) - opened_at
+        rest = took |> max(@body_delta_frame_ms - took) |> min(@body_delta_frame_max_ms)
+        Process.send_after(self(), :close_body_delta_frame, rest)
+        {:noreply, put_private(socket, :body_delta_frame, {opened_at, nil})}
+
+      _closed_or_answered ->
+        {:noreply, socket}
+    end
+  end
 
   def handle_event("load_newer_messages", _params, socket), do: {:reply, %{}, MessageWindow.load_newer(socket)}
 
@@ -1867,20 +1894,20 @@ defmodule MythweaverWeb.MainChatLive do
     do: {:noreply, socket}
 
   def handle_info({:body_delta, %{message_id: id} = delta}, socket) do
-    if socket.assigns.body_delta_frame? do
-      {:noreply, assign(socket, pending_body_deltas: Map.put(socket.assigns.pending_body_deltas, id, delta))}
+    if socket.private[:body_delta_frame] do
+      {:noreply, put_private(socket, :pending_body_deltas, Map.put(pending_body_deltas(socket), id, delta))}
     else
       {:noreply, socket |> show_body_delta(delta) |> open_body_delta_frame()}
     end
   end
 
   def handle_info(:close_body_delta_frame, socket) do
-    pending = socket.assigns.pending_body_deltas
+    pending = pending_body_deltas(socket)
 
     if map_size(pending) == 0 do
-      {:noreply, assign(socket, body_delta_frame?: false)}
+      {:noreply, put_private(socket, :body_delta_frame, nil)}
     else
-      socket = assign(socket, pending_body_deltas: %{})
+      socket = put_private(socket, :pending_body_deltas, %{})
 
       {:noreply,
        pending
@@ -1903,7 +1930,7 @@ defmodule MythweaverWeb.MainChatLive do
 
   def handle_info({:generation_finished, message_id}, socket) do
     # A delta still pending at finish would repaint the finalized row with stale text.
-    socket = assign(socket, pending_body_deltas: Map.delete(socket.assigns.pending_body_deltas, message_id))
+    socket = put_private(socket, :pending_body_deltas, Map.delete(pending_body_deltas(socket), message_id))
     streaming = Map.delete(socket.assigns.streaming_messages, message_id)
 
     case Messages.get_message(socket.assigns.current_scope, message_id) do
@@ -2292,9 +2319,14 @@ defmodule MythweaverWeb.MainChatLive do
   end
 
   defp open_body_delta_frame(socket) do
-    Process.send_after(self(), :close_body_delta_frame, @body_delta_frame_ms)
-    assign(socket, body_delta_frame?: true)
+    unpainted_timer = Process.send_after(self(), :close_body_delta_frame, @body_delta_unpainted_ms)
+
+    socket
+    |> put_private(:body_delta_frame, {System.monotonic_time(:millisecond), unpainted_timer})
+    |> push_event("body_delta", %{})
   end
+
+  defp pending_body_deltas(socket), do: Map.get(socket.private, :pending_body_deltas, %{})
 
   defp apply_body_patch(socket, %Message{id: id, bodies: bodies} = message, body_id, fun) do
     bodies = Enum.map(bodies, fn body -> if body.id == body_id, do: fun.(body), else: body end)

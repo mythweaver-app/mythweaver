@@ -1761,9 +1761,32 @@ defmodule MythweaverWeb.MainChatLiveTest do
       on_exit(fn -> :telemetry.detach(handler) end)
 
       Messages.broadcast_body_delta(chat.id, message.id, body.id, "Once upon", "")
+      render_hook(view, "body_delta_painted", %{})
       eventually(fn -> assert has_element?(view, "#messages-#{message.id}", "Once upon") end)
 
       refute_receive {:view_query, _source, _query}, 50
+    end
+
+    test "the next frame of a reply waits for the browser to paint the last", %{conn: conn, chat: chat, c2: bot} do
+      {:ok, message} = Messages.create_generating_message(chat, bot.id)
+      [body] = message.bodies
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+
+      Messages.broadcast_body_delta(chat.id, message.id, body.id, "Once", "")
+      eventually(fn -> assert has_element?(view, "#messages-#{message.id}", "Once") end)
+      assert_push_event(view, "body_delta", %{})
+
+      # A busy browser has not painted yet: tokens keep arriving, and none is pushed.
+      Messages.broadcast_body_delta(chat.id, message.id, body.id, "Once upon", "")
+      Messages.broadcast_body_delta(chat.id, message.id, body.id, "Once upon a", "")
+      refute_push_event(view, "body_delta", %{}, 150)
+      refute has_element?(view, "#messages-#{message.id}", "upon")
+
+      # Painted: the newest text follows, as one frame.
+      render_hook(view, "body_delta_painted", %{})
+      assert_push_event(view, "body_delta", %{}, 1_000)
+      assert has_element?(view, "#messages-#{message.id}", "Once upon a")
+      refute_push_event(view, "body_delta", %{}, 150)
     end
 
     test "a delta still pending at finish never repaints the finished reply", %{conn: conn, chat: chat, c2: bot} do

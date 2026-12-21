@@ -3628,6 +3628,15 @@ defmodule MythweaverWeb.Chat.Messages do
               this.scrollToBottom();
               this.maybeLoad();
             });
+            // Confirms the frame painted. The setTimeout after requestAnimationFrame also lets the
+            // browser work through any input queued during the paint before the confirmation goes
+            // out. The server sends the next frame only after this answer, so a long reply can
+            // never get ahead of what the browser has actually painted.
+            this.handleEvent("body_delta", () =>
+              requestAnimationFrame(() =>
+                setTimeout(() => this.pushEvent("body_delta_painted", {}), 0),
+              ),
+            );
             // Dispatched after the patch that inserted the message, so scrollHeight already
             // includes it. `own` forces the sender's tab down even when scrolled up; the observer
             // handles the pinned case.
