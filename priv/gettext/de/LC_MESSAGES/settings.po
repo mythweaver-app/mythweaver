@@ -1956,3 +1956,27 @@ msgstr "Auf den letzten Satz kürzen"
 msgctxt "settings section heading: models.reply_length"
 msgid "Reply length"
 msgstr "Antwortlänge"
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "setting description: appearance.message_navigator_desktop"
+msgid "Shows the strip of message markers beside the chat's scrollbar on wider screens (tablets included): previous and next message, a tick per message, jump to the bottom, and a list of the loaded messages."
+msgstr "Zeigt auf breiteren Bildschirmen (einschließlich Tablets) die Leiste mit Nachrichtenmarkierungen neben der Bildlaufleiste des Chats: vorherige und nächste Nachricht, eine Markierung pro Nachricht, zum Ende springen und eine Liste der geladenen Nachrichten."
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "setting description: appearance.message_navigator_mobile"
+msgid "Shows the strip of message markers beside the chat's scrollbar on phone-sized screens."
+msgstr "Zeigt auf Bildschirmen in Smartphone-Größe die Leiste mit Nachrichtenmarkierungen neben der Bildlaufleiste des Chats."
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "setting name: appearance.message_navigator_desktop"
+msgid "Show message navigator on desktop"
+msgstr "Nachrichtennavigator auf dem Desktop anzeigen"
+
+#: lib/mythweaver/settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "setting name: appearance.message_navigator_mobile"
+msgid "Show message navigator on mobile"
+msgstr "Nachrichtennavigator auf Mobilgeräten anzeigen"

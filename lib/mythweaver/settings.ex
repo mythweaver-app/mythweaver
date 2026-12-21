@@ -1820,6 +1820,42 @@ defmodule Mythweaver.Settings do
                type: :boolean,
                default: false,
                levels: [:site, :user]
+             }},
+            {"appearance.message_navigator_desktop",
+             %{
+               label:
+                 dpgettext_noop(
+                   "settings",
+                   "setting name: appearance.message_navigator_desktop",
+                   "Show message navigator on desktop"
+                 ),
+               description:
+                 dpgettext_noop(
+                   "settings",
+                   "setting description: appearance.message_navigator_desktop",
+                   "Shows the strip of message markers beside the chat's scrollbar on wider screens (tablets included): previous and next message, a tick per message, jump to the bottom, and a list of the loaded messages."
+                 ),
+               type: :boolean,
+               default: true,
+               levels: [:site, :user]
+             }},
+            {"appearance.message_navigator_mobile",
+             %{
+               label:
+                 dpgettext_noop(
+                   "settings",
+                   "setting name: appearance.message_navigator_mobile",
+                   "Show message navigator on mobile"
+                 ),
+               description:
+                 dpgettext_noop(
+                   "settings",
+                   "setting description: appearance.message_navigator_mobile",
+                   "Shows the strip of message markers beside the chat's scrollbar on phone-sized screens."
+                 ),
+               type: :boolean,
+               default: true,
+               levels: [:site, :user]
              }}
           ]
         },

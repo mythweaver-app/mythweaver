@@ -158,7 +158,9 @@ Facts that are cheap to state and expensive to rediscover. Each is verified at t
   Search a key to find every caller.
 - UI text is Gettext (`Mythweaver.Gettext`, catalogs `priv/gettext/<domain>.pot` + `en`, `de`, `es`
   `LC_MESSAGES`; `de` and `es` are an unreviewed machine translation, header `Language-Team`). New
-  or changed msgids merge into them empty and show in English until translated; a translation must
+  or changed msgids merge into them empty; **fill in every one in `de` and `es` in the same change**
+  (`msgattrib --untranslated --no-obsolete priv/gettext/<lang>/LC_MESSAGES/<domain>.po` lists the
+  gaps), reusing the catalog's existing terms (e.g. swipe = `Variante`/`variante`). A translation must
   keep its msgid's placeholders exactly (catalog test). One
   domain per area (`chat`, `lore`, `ai`, … plus `errors` and `default`), a `msgctxt` `"<role>: <subject>"`
   on every msgid of ≤ 4 words, whole sentences only (inline markup via `MythweaverWeb.RichText.rich/1`,

@@ -8,6 +8,15 @@ Every post in a chat is a message. A message can hold several versions of its te
 
 Most controls sit in each message's header (edit, visibility, split, merge, delete) and footer (swipes, regenerate, continue). Some only appear on the latest message. In a shared chat you see only the controls your role allows; see [Sharing and the catalog](sharing.md).
 
+## To move between messages
+
+Once a chat has two or more messages loaded, a narrow strip of markers, the message navigator, sits at the right edge of the list, near the bottom. It has one tick per message and shows up to 12 at a time, centred on the message you are reading, which is highlighted. To hide it on desktop or on mobile, turn off **Show message navigator on desktop** or **Show message navigator on mobile** in [Settings](../account/settings.md#message-text).
+
+- Select **Previous message** (the up arrow) to scroll to the start of the message above. If you are partway into a long message, it takes you to the start of that message.
+- Select **Next message** (the down arrow) to scroll to the start of the next message.
+- Select **Jump to the bottom** (the double arrow) to go to the newest message. If newer messages are not loaded, it loads them first.
+- Rest the pointer on the ticks for half a second, or select them, to see every loaded message by author and first words, then select one to go to it. Moving the pointer past the ticks doesn't open the list. On a touch screen, tap the ticks to open the list; tap outside it or press Escape to close it.
+
 ## Swipes
 
 A swipe is one version of a message. The footer shows which one you are looking at as **2 / 5**.

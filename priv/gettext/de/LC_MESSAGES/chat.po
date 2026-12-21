@@ -4360,3 +4360,57 @@ msgid "The newest %{message_count} message is held back as the buffer and not co
 msgid_plural "The newest %{message_count} messages are held back as the buffer and not counted yet."
 msgstr[0] "Die %{message_count} neueste Nachricht wird als Puffer zurückgehalten und noch nicht gezählt."
 msgstr[1] "Die %{message_count} neuesten Nachrichten werden als Puffer zurückgehalten und noch nicht gezählt."
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: open the list of loaded messages"
+msgid "Message list"
+msgstr "Nachrichtenliste"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: scroll markers beside the message list"
+msgid "Message markers"
+msgstr "Nachrichtenmarkierungen"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: scroll to the bottom of the chat"
+msgid "Jump to the bottom"
+msgstr "Zum Ende springen"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: scroll to the next message's start"
+msgid "Next message"
+msgstr "Nächste Nachricht"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: scroll to the previous message's start"
+msgid "Previous message"
+msgstr "Vorherige Nachricht"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: list of loaded messages beside the scrollbar"
+msgid "Messages"
+msgstr "Nachrichten"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: scroll to the bottom of the chat"
+msgid "Jump to the bottom"
+msgstr "Zum Ende springen"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: scroll to the next message's start"
+msgid "Next message"
+msgstr "Nächste Nachricht"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: scroll to the previous message's start"
+msgid "Previous message"
+msgstr "Vorherige Nachricht"

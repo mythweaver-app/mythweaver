@@ -2360,24 +2360,30 @@ defmodule MythweaverWeb.MainChatLive do
   defp refresh_swipe_inspector(socket, _message), do: socket
 
   # The message list's appearance settings: the chat avatars' size cap (`appearance.avatar_max_*`,
-  # the custom properties `Chat.Messages` reads and the width its avatar images' `sizes` names) and
-  # `appearance.smart_justification` (the list's `data-justify`).
+  # the custom properties `Chat.Messages` reads and the width its avatar images' `sizes` names),
+  # `appearance.smart_justification` (the list's `data-justify`) and where the message navigator
+  # shows (`appearance.message_navigator_*`, the viewport's `data-navigator`).
   defp assign_appearance_settings(socket) do
     %{
       "appearance.avatar_max_width" => w,
       "appearance.avatar_max_height" => h,
-      "appearance.smart_justification" => justify?
+      "appearance.smart_justification" => justify?,
+      "appearance.message_navigator_desktop" => desktop?,
+      "appearance.message_navigator_mobile" => mobile?
     } =
       Settings.get_many(socket.assigns.current_scope, [
         "appearance.avatar_max_width",
         "appearance.avatar_max_height",
-        "appearance.smart_justification"
+        "appearance.smart_justification",
+        "appearance.message_navigator_desktop",
+        "appearance.message_navigator_mobile"
       ])
 
     assign(socket,
       avatar_style: "--avatar-max-w: #{w}px; --avatar-max-h: #{h}px",
       avatar_max_width: w,
-      smart_justification?: justify?
+      smart_justification?: justify?,
+      message_navigator: for({size, true} <- [desktop: desktop?, mobile: mobile?], do: size)
     )
   end
 
@@ -2635,6 +2641,7 @@ defmodule MythweaverWeb.MainChatLive do
           avatar_style={@avatar_style}
           avatar_max_width={@avatar_max_width}
           smart_justification?={@smart_justification?}
+          message_navigator={@message_navigator}
           edit_attachments={@edit_attachments}
           edit_upload={
             if @can_attach? and chat_access(@current_scope, @selected_chat, @role).attach?,

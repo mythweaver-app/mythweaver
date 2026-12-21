@@ -4360,3 +4360,57 @@ msgid "The newest %{message_count} message is held back as the buffer and not co
 msgid_plural "The newest %{message_count} messages are held back as the buffer and not counted yet."
 msgstr[0] "El %{message_count} mensaje más reciente se retiene como búfer y aún no se cuenta."
 msgstr[1] "Los %{message_count} mensajes más recientes se retienen como búfer y aún no se cuentan."
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: open the list of loaded messages"
+msgid "Message list"
+msgstr "Lista de mensajes"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: scroll markers beside the message list"
+msgid "Message markers"
+msgstr "Marcadores de mensajes"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: scroll to the bottom of the chat"
+msgid "Jump to the bottom"
+msgstr "Ir al final"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: scroll to the next message's start"
+msgid "Next message"
+msgstr "Mensaje siguiente"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: scroll to the previous message's start"
+msgid "Previous message"
+msgstr "Mensaje anterior"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: list of loaded messages beside the scrollbar"
+msgid "Messages"
+msgstr "Mensajes"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: scroll to the bottom of the chat"
+msgid "Jump to the bottom"
+msgstr "Ir al final"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: scroll to the next message's start"
+msgid "Next message"
+msgstr "Mensaje siguiente"
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: scroll to the previous message's start"
+msgid "Previous message"
+msgstr "Mensaje anterior"

@@ -4359,3 +4359,57 @@ msgid "The newest %{message_count} message is held back as the buffer and not co
 msgid_plural "The newest %{message_count} messages are held back as the buffer and not counted yet."
 msgstr[0] ""
 msgstr[1] ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: open the list of loaded messages"
+msgid "Message list"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: scroll markers beside the message list"
+msgid "Message markers"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: scroll to the bottom of the chat"
+msgid "Jump to the bottom"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: scroll to the next message's start"
+msgid "Next message"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: scroll to the previous message's start"
+msgid "Previous message"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: list of loaded messages beside the scrollbar"
+msgid "Messages"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: scroll to the bottom of the chat"
+msgid "Jump to the bottom"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: scroll to the next message's start"
+msgid "Next message"
+msgstr ""
+
+#: lib/mythweaver_web/components/chat/messages.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: scroll to the previous message's start"
+msgid "Previous message"
+msgstr ""

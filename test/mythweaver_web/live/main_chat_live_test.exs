@@ -2726,6 +2726,20 @@ defmodule MythweaverWeb.MainChatLiveTest do
       assert has_element?(view, "#messages[data-justify='true']")
     end
 
+    test "the message navigator shows where appearance.message_navigator_* allow it",
+         %{scope: scope, conn: conn, chat: chat} do
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+      assert has_element?(view, ".chat-messages-viewport[data-navigator='desktop mobile']")
+
+      :ok = Settings.put(scope, :user, "appearance.message_navigator_desktop", false)
+      _ = render(view)
+      assert has_element?(view, ".chat-messages-viewport[data-navigator='mobile']")
+
+      :ok = Settings.put(scope, :user, "appearance.message_navigator_mobile", false)
+      _ = render(view)
+      assert has_element?(view, ".chat-messages-viewport[data-navigator='']")
+    end
+
     test "an edited body renders as markdown", %{conn: conn, chat: chat} do
       %{id: id} = only_message(chat)
       {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")

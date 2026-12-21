@@ -88,6 +88,10 @@ defmodule MythweaverWeb.Chat.Messages do
     default: false,
     doc: "appearance.smart_justification: Justif lays out finished message bodies (assets/js/message_justify.ts)"
 
+  attr :message_navigator, :list,
+    default: [:desktop, :mobile],
+    doc: "where the scroll-marker rail shows (`appearance.message_navigator_desktop|mobile`)"
+
   attr :edit_attachments, :list, default: [], doc: "the attachments the message being edited will have on save"
   attr :edit_upload, :any, default: nil, doc: "the edit form's file upload (@uploads.edit_files)"
 
@@ -175,8 +179,19 @@ defmodule MythweaverWeb.Chat.Messages do
         box-shadow: var(--elevation-lg);
       }
 
+      /* Positions the scroll-marker rail (`.MessageMarkers`) over the list without becoming a
+         sibling that comes and goes before `#messages`. */
+      .chat-messages-viewport {
+        flex: 1 1 auto;
+        min-block-size: 0;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+      }
+
       .chat-messages-list {
         flex: 1 1 auto;
+        min-block-size: 0;
         overflow-y: auto;
         list-style: none;
         margin: 0;
@@ -609,6 +624,34 @@ defmodule MythweaverWeb.Chat.Messages do
         max-inline-size: var(--chat-message-content-max);
       }
 
+      /* Keeps text and footer controls out from under the scroll-marker rail while it shows.
+         `data-navigator` lists the screen sizes where the rail shows (`appearance.message_navigator_*`). */
+      @media not (--phone) {
+        .chat-messages-viewport:not([data-navigator~="desktop"]) > .chat-markers {
+          display: none;
+        }
+
+        .chat-messages-viewport[data-navigator~="desktop"]:has(
+            > .chat-markers:not([hidden])
+          )
+          .chat-message-content {
+          padding-inline-end: calc(var(--chat-markers-size) + 2 * var(--size-2));
+        }
+      }
+
+      @media (--phone) {
+        .chat-messages-viewport:not([data-navigator~="mobile"]) > .chat-markers {
+          display: none;
+        }
+
+        .chat-messages-viewport[data-navigator~="mobile"]:has(
+            > .chat-markers:not([hidden])
+          )
+          .chat-message-content {
+          padding-inline-end: calc(var(--chat-markers-size) + 2 * var(--size-2));
+        }
+      }
+
       .chat-message-body {
         overflow-wrap: anywhere;
       }
@@ -1002,6 +1045,188 @@ defmodule MythweaverWeb.Chat.Messages do
 
       .chat-jump-latest:hover {
         background: var(--surface-5);
+      }
+
+      /* The scroll-marker rail beside the scrollbar (`.MessageMarkers`) has previous and next
+         buttons, one tick per loaded message (at most 12, centred on the current one), a jump to
+         the bottom and a popover listing the loaded messages. The hook builds the ticks and entries. */
+      .chat-messages-viewport {
+        --chat-markers-size: 1.5rem;
+      }
+
+      .chat-markers {
+        position: absolute;
+        /* Offset from the edge by the scrollbar's measured width (`--scrollbar-size`, set by
+           `.MessageMarkers`; 0 for overlay scrollbars), plus a gap for an overlay thumb. */
+        inset-inline-end: calc(var(--scrollbar-size, 0px) + var(--size-2));
+        /* Raised above the last message's footer controls (regenerate, continue, …). */
+        inset-block-end: calc(var(--size-5) + 6.25rem);
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--size-1);
+        inline-size: var(--chat-markers-size);
+        padding-block: var(--size-1);
+        border-radius: var(--radius-round);
+        background: color-mix(in oklab, var(--card) 85%, transparent);
+        opacity: 0.6;
+        transition: opacity 150ms;
+      }
+
+      .chat-markers[hidden] {
+        display: none;
+      }
+
+      .chat-markers:has(.chat-markers-panel:popover-open),
+      .chat-markers:focus-within {
+        opacity: 1;
+      }
+
+      .chat-markers-step {
+        display: grid;
+        place-items: center;
+        inline-size: 1.5rem;
+        block-size: 1.5rem;
+        padding: 0;
+        border: 0;
+        border-radius: var(--radius-2);
+        background: none;
+        color: var(--muted-foreground);
+        font-size: 0.9rem;
+        cursor: pointer;
+      }
+
+      .chat-markers-step:hover {
+        background: var(--surface-5);
+        color: var(--foreground);
+      }
+
+      .chat-markers-step:disabled {
+        opacity: 0.35;
+        cursor: default;
+        background: none;
+      }
+
+      .chat-markers-ticks {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.3rem;
+        padding: var(--size-1) 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        inline-size: 100%;
+      }
+
+      .chat-markers-tick {
+        display: block;
+        inline-size: 0.75rem;
+        block-size: 2px;
+        border-radius: 1px;
+        background: var(--muted-foreground);
+      }
+
+      .chat-markers-tick[data-current] {
+        inline-size: 1rem;
+        background: var(--primary-accent);
+      }
+
+      /* A dwell on the ticks (`interestfor`; 0.5s, so a passing pointer opens nothing) or a press
+         (`popovertarget`) opens the list; light dismiss and Escape close it. */
+      .chat-markers-ticks {
+        --interest-delay-start: 0.5s;
+        --interest-delay-end: 0.2s;
+        /* Native interest invokers read these; the `interestfor` polyfill reads the variables. */
+        interest-delay-start: var(--interest-delay-start);
+        interest-delay-end: var(--interest-delay-end);
+      }
+
+      .chat-markers-panel {
+        inline-size: min(22rem, 80vw);
+        max-block-size: min(24rem, var(--markers-panel-max, 24rem));
+        overflow-y: auto;
+        padding: var(--size-2);
+        background: var(--surface-6);
+        color: var(--foreground);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-3);
+        box-shadow: var(--elevation-lg);
+        flex-direction: column;
+      }
+
+      .chat-markers-panel:popover-open {
+        display: flex;
+      }
+
+      /* Beside the rail, bottom edges aligned; without anchor positioning the popover centres. */
+      @supports (anchor-name: --a) {
+        .chat-markers {
+          anchor-name: --chat-markers;
+        }
+
+        .chat-markers-panel {
+          inset: auto;
+          margin: 0 var(--size-2);
+          position-anchor: --chat-markers;
+          position-area: inline-start span-block-start;
+          position-try-fallbacks: flip-block;
+        }
+      }
+
+      .chat-markers-heading {
+        font-weight: var(--font-weight-6);
+        color: var(--muted-foreground);
+        padding: var(--size-1) var(--size-2);
+      }
+
+      .chat-markers-entries {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      .chat-markers-entry {
+        display: block;
+        inline-size: 100%;
+        text-align: start;
+        padding: var(--size-1) var(--size-2);
+        border: 0;
+        border-radius: var(--radius-2);
+        background: none;
+        color: var(--muted-foreground);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        cursor: pointer;
+        font-size: 0.85rem;
+      }
+
+      .chat-markers-entry:hover {
+        background: var(--surface-7);
+        color: var(--foreground);
+      }
+
+      .chat-markers-entry[aria-current="true"] {
+        color: var(--foreground);
+        font-weight: var(--font-weight-6);
+      }
+
+      .chat-markers-entry strong {
+        color: var(--foreground);
+        margin-inline-end: 0.5ch;
+      }
+
+      @media (--coarse) {
+        .chat-messages-viewport {
+          --chat-markers-size: var(--touch-target);
+        }
+
+        .chat-markers-step {
+          inline-size: var(--touch-target);
+          block-size: var(--touch-target);
+        }
       }
 
       /* Messages the composer just sent (`.MessageComposer`), dimmed until their rows land in the
@@ -1879,1217 +2104,1336 @@ defmodule MythweaverWeb.Chat.Messages do
         </:item>
       </.radial_layout>
 
-      <ol
+      <div
         :if={@chat != nil}
-        id="messages"
-        class="chat-messages-list"
-        phx-update="stream"
-        data-generating={to_string(@generating?)}
-        data-justify={to_string(@smart_justification?)}
-        data-has-older={to_string(@has_older?)}
-        data-has-newer={to_string(@has_newer?)}
-        data-guided={to_string(@guided?)}
-        data-refinable={to_string(@refinable?)}
-        phx-hook=".MessagesScroll"
+        class="chat-messages-viewport"
+        data-navigator={Enum.join(@message_navigator, " ")}
       >
-        <%!-- `row` resolves the active body and what derives from it once per render. --%>
-        <%= for {dom_id, message} <- @messages, row <- [row(message, @embedding_status, @view_hidden?)] do %>
-          <li
-            id={dom_id}
-            class={[
-              "chat-message",
-              not message.visible_to_ai && "chat-message-hidden",
-              message.author_is_player && "you"
-            ]}
-            data-name={author_name(message)}
-            data-type={row.last_origin}
-            data-swipe-count={row.swipe_count}
-            data-character={to_string(message.author_is_character)}
-            tabindex="-1"
-            data-radial-menu={
-              dpgettext("chat", "aria label: radial menu of a message", "Message by %{author_name}",
-                author_name: author_name(message)
-              )
-            }
-            data-radial-slots="16"
-            data-radial-layout="message-radial-layout"
-          >
-            <header class="chat-message-header">
-              <div class="chat-message-meta">
-                <input
-                  :if={@access.manage?}
-                  type="checkbox"
-                  id={"message-select-#{message.id}"}
-                  class="chat-message-select"
-                  phx-click="toggle_message_selection"
-                  phx-value-message_id={message.id}
-                  data-range-id={message.id}
-                  checked={Map.has_key?(@selected, message.id)}
-                  aria-label={
-                    dpgettext("chat", "aria label: checkbox selecting a message", "Select message")
-                  }
-                />
-                <span class="chat-message-serial">{serial(message)}</span>
-                <%= cond do %>
-                  <% reattributing?(message, @reattributing) -> %>
-                    <.form
-                      for={@reattributing.form}
-                      id={"message-reattribute-form-#{message.id}"}
-                      class="chat-message-reattribute"
-                      phx-change="change_reattribute"
-                      phx-submit="save_reattribute"
-                    >
-                      <.input
-                        type="select"
-                        field={@reattributing.form[:author]}
-                        id={"message-reattribute-author-#{message.id}"}
-                        options={
-                          @reattributing.author_options ++
-                            [
-                              {dpgettext(
-                                 "chat",
-                                 "option: author not in the list, type a name",
-                                 "Other…"
-                               ), "other"}
-                            ]
-                        }
-                        aria-label={dpgettext("chat", "aria label: author of a message", "Author")}
-                      />
-                      <.input
-                        :if={@reattributing.form[:author].value == "other"}
-                        type="text"
-                        field={@reattributing.form[:name]}
-                        id={"message-reattribute-name-#{message.id}"}
-                        placeholder={
-                          dpgettext("chat", "placeholder: name of a message's author", "Author name")
-                        }
-                        aria-label={
-                          dpgettext("chat", "aria label: name of a message's author", "Author name")
-                        }
-                      />
-                      <button
-                        type="submit"
-                        class="chat-message-action"
-                        id={"message-reattribute-save-#{message.id}"}
-                        aria-label={
-                          dpgettext("chat", "aria label: save a message's new author", "Save author")
-                        }
+        <ol
+          id="messages"
+          class="chat-messages-list"
+          phx-update="stream"
+          data-generating={to_string(@generating?)}
+          data-justify={to_string(@smart_justification?)}
+          data-has-older={to_string(@has_older?)}
+          data-has-newer={to_string(@has_newer?)}
+          data-guided={to_string(@guided?)}
+          data-refinable={to_string(@refinable?)}
+          phx-hook=".MessagesScroll"
+        >
+          <%!-- `row` resolves the active body and what derives from it once per render. --%>
+          <%= for {dom_id, message} <- @messages, row <- [row(message, @embedding_status, @view_hidden?)] do %>
+            <li
+              id={dom_id}
+              class={[
+                "chat-message",
+                not message.visible_to_ai && "chat-message-hidden",
+                message.author_is_player && "you"
+              ]}
+              data-name={author_name(message)}
+              data-type={row.last_origin}
+              data-swipe-count={row.swipe_count}
+              data-character={to_string(message.author_is_character)}
+              tabindex="-1"
+              data-radial-menu={
+                dpgettext("chat", "aria label: radial menu of a message", "Message by %{author_name}",
+                  author_name: author_name(message)
+                )
+              }
+              data-radial-slots="16"
+              data-radial-layout="message-radial-layout"
+            >
+              <header class="chat-message-header">
+                <div class="chat-message-meta">
+                  <input
+                    :if={@access.manage?}
+                    type="checkbox"
+                    id={"message-select-#{message.id}"}
+                    class="chat-message-select"
+                    phx-click="toggle_message_selection"
+                    phx-value-message_id={message.id}
+                    data-range-id={message.id}
+                    checked={Map.has_key?(@selected, message.id)}
+                    aria-label={
+                      dpgettext("chat", "aria label: checkbox selecting a message", "Select message")
+                    }
+                  />
+                  <span class="chat-message-serial">{serial(message)}</span>
+                  <%= cond do %>
+                    <% reattributing?(message, @reattributing) -> %>
+                      <.form
+                        for={@reattributing.form}
+                        id={"message-reattribute-form-#{message.id}"}
+                        class="chat-message-reattribute"
+                        phx-change="change_reattribute"
+                        phx-submit="save_reattribute"
                       >
-                        <.lucide name="check" />
-                      </button>
-                      <button
-                        type="button"
-                        class="chat-message-action"
-                        id={"message-reattribute-cancel-#{message.id}"}
-                        phx-click="cancel_reattribute"
-                        aria-label={
-                          dpgettext(
-                            "chat",
-                            "aria label: cancel changing a message's author",
-                            "Cancel"
-                          )
-                        }
-                      >
-                        <.lucide name="x" />
-                      </button>
-                    </.form>
-                  <% expression_picking?(message, @expression_picker) -> %>
-                    <.form
-                      for={%{}}
-                      id={"message-expression-form-#{message.id}"}
-                      class="chat-message-reattribute"
-                      phx-submit="set_expression"
-                    >
-                      <input type="hidden" name="message_id" value={message.id} />
-                      <%= if @expression_picker.labels == [] do %>
-                        <span id={"message-expression-empty-#{message.id}"}>
-                          {no_sprites(message.author_character_id)}
-                        </span>
-                      <% else %>
                         <.input
                           type="select"
-                          name="expression"
-                          id={"message-expression-select-#{message.id}"}
-                          options={[
-                            {dpgettext(
-                               "chat",
-                               "option: message shows the portrait, no expression",
-                               "Portrait (no expression)"
-                             ), ""}
-                            | Enum.map(@expression_picker.labels, &{&1, &1})
-                          ]}
-                          value={@expression_picker.current || ""}
+                          field={@reattributing.form[:author]}
+                          id={"message-reattribute-author-#{message.id}"}
+                          options={
+                            @reattributing.author_options ++
+                              [
+                                {dpgettext(
+                                   "chat",
+                                   "option: author not in the list, type a name",
+                                   "Other…"
+                                 ), "other"}
+                              ]
+                          }
+                          aria-label={dpgettext("chat", "aria label: author of a message", "Author")}
+                        />
+                        <.input
+                          :if={@reattributing.form[:author].value == "other"}
+                          type="text"
+                          field={@reattributing.form[:name]}
+                          id={"message-reattribute-name-#{message.id}"}
+                          placeholder={
+                            dpgettext(
+                              "chat",
+                              "placeholder: name of a message's author",
+                              "Author name"
+                            )
+                          }
                           aria-label={
-                            dpgettext("chat", "aria label: expression of a message", "Expression")
+                            dpgettext("chat", "aria label: name of a message's author", "Author name")
                           }
                         />
                         <button
                           type="submit"
                           class="chat-message-action"
-                          id={"message-expression-save-#{message.id}"}
+                          id={"message-reattribute-save-#{message.id}"}
                           aria-label={
                             dpgettext(
                               "chat",
-                              "aria label: save a message's expression",
-                              "Set expression"
+                              "aria label: save a message's new author",
+                              "Save author"
                             )
                           }
                         >
                           <.lucide name="check" />
                         </button>
-                      <% end %>
-                      <button
-                        type="button"
-                        class="chat-message-action"
-                        id={"message-expression-reclassify-#{message.id}"}
-                        phx-click="reclassify_expression"
-                        phx-value-message_id={message.id}
-                        aria-label={
-                          dpgettext(
-                            "chat",
-                            "aria label: classify a message's expression again",
-                            "Classify again"
-                          )
-                        }
-                        title={
-                          dpgettext(
-                            "chat",
-                            "tooltip: classify a message's expression again",
-                            "Classify again"
-                          )
-                        }
-                      >
-                        <.lucide name="refresh-cw" />
-                      </button>
-                      <button
-                        type="button"
-                        class="chat-message-action"
-                        id={"message-expression-cancel-#{message.id}"}
-                        phx-click="close_expression_picker"
-                        aria-label={
-                          dpgettext("chat", "aria label: close the expression picker", "Cancel")
-                        }
-                      >
-                        <.lucide name="x" />
-                      </button>
-                    </.form>
-                  <% true -> %>
-                    <span class="chat-message-mini-avatar" aria-hidden="true">
-                      <.avatar_image
-                        avatar={message.author_character}
-                        preset={:avatar}
-                        sizes="24px"
-                        loading="lazy"
-                      />
-                    </span>
-                    <span class="chat-message-author">{author_name(message)}</span>
-                    <%!-- Who the user played as when this was sent, not now: switching play-as never re-brands history. --%>
-                    <.badge :if={message.author_is_player}>
-                      {dpgettext("chat", "badge: message the viewer sent", "You")}
-                    </.badge>
-                <% end %>
-
-                <.local_time
-                  id={"message-time-#{message.id}"}
-                  class="chat-message-time"
-                  at={message.inserted_at}
-                />
-              </div>
-
-              <div
-                :if={
-                  not row.generating? and not editing?(message, @editing_id) and
-                    not splitting?(message, @split) and not reattributing?(message, @reattributing) and
-                    not expression_picking?(message, @expression_picker)
-                }
-                class="chat-message-crud"
-                role="group"
-                aria-label={
-                  dpgettext("chat", "aria label: toolbar of one message", "Message actions")
-                }
-              >
-                <button
-                  :if={Access.message?(@access, :edit, message)}
-                  type="button"
-                  class="chat-message-action"
-                  id={"message-edit-#{message.id}"}
-                  data-radial-item
-                  data-radial-slot="0"
-                  phx-click="edit_message"
-                  phx-value-message_id={message.id}
-                  aria-label={dpgettext("chat", "aria label: edit this message", "Edit message")}
-                  title={dpgettext("chat", "tooltip: edit this message", "Edit")}
-                >
-                  <.lucide name="pencil" />
-                </button>
-                <button
-                  :if={@access.manage?}
-                  type="button"
-                  class="chat-message-action"
-                  id={"message-reattribute-#{message.id}"}
-                  data-radial-item
-                  data-radial-slot="5"
-                  phx-click="open_reattribute"
-                  phx-value-message_id={message.id}
-                  aria-label={
-                    dpgettext("chat", "aria label: change this message's author", "Change author")
-                  }
-                  title={dgettext("chat", "Change author (does not add a swipe)")}
-                >
-                  <.lucide name="user-pen" />
-                </button>
-                <button
-                  :if={message.author_is_character && message.author_character_id && @access.manage?}
-                  type="button"
-                  class="chat-message-action"
-                  id={"message-expression-#{message.id}"}
-                  data-radial-item
-                  data-radial-slot="6"
-                  phx-click="open_expression_picker"
-                  phx-value-message_id={message.id}
-                  aria-label={
-                    dpgettext("chat", "aria label: set this message's expression", "Set expression")
-                  }
-                  title={
-                    dpgettext("chat", "tooltip: set this message's expression", "Set expression")
-                  }
-                >
-                  <.lucide name="face-slightly-smiling" />
-                </button>
-                <button
-                  :if={Access.message?(@access, :edit, message)}
-                  type="button"
-                  class="chat-message-action"
-                  id={"message-visibility-#{message.id}"}
-                  data-radial-item
-                  data-radial-slot="7"
-                  phx-click="toggle_message_visibility"
-                  phx-value-message_id={message.id}
-                  aria-pressed={to_string(not message.visible_to_ai)}
-                  aria-label={
-                    dpgettext("chat", "aria label: hide this message from the AI", "Hide from AI")
-                  }
-                  title={
-                    if message.visible_to_ai,
-                      do: dgettext("chat", "Visible to the AI (click to hide)"),
-                      else: dgettext("chat", "Hidden from the AI (click to show)")
-                  }
-                >
-                  <.lucide name={if message.visible_to_ai, do: "eye", else: "eye-off"} />
-                </button>
-                <button
-                  :if={Access.message?(@access, :edit, message)}
-                  type="button"
-                  class="chat-message-action"
-                  id={"message-split-open-#{message.id}"}
-                  data-radial-item
-                  data-radial-slot="13"
-                  phx-click="open_split"
-                  phx-value-message_id={message.id}
-                  phx-value-target="messages"
-                  aria-label={
-                    dpgettext(
-                      "chat",
-                      "aria label: split this message into several",
-                      "Split into messages"
-                    )
-                  }
-                  title={
-                    dpgettext(
-                      "chat",
-                      "tooltip: split this message into several",
-                      "Split into messages"
-                    )
-                  }
-                >
-                  <.lucide name="scissors-line-dashed" />
-                </button>
-                <button
-                  :if={@access.manage?}
-                  type="button"
-                  class="chat-message-action"
-                  id={"message-merge-#{message.id}"}
-                  data-radial-item
-                  data-radial-slot="14"
-                  phx-click="merge_into_previous"
-                  phx-value-message_id={message.id}
-                  aria-label={
-                    dpgettext(
-                      "chat",
-                      "aria label: merge this message into the one before",
-                      "Merge into previous message"
-                    )
-                  }
-                  title={
-                    dpgettext(
-                      "chat",
-                      "tooltip: merge this message into the one before",
-                      "Merge into previous message"
-                    )
-                  }
-                >
-                  <.lucide name="arrow-up-to-line" />
-                </button>
-                <button
-                  :if={Access.message?(@access, :delete, message)}
-                  type="button"
-                  class="chat-message-action"
-                  id={"message-delete-#{message.id}"}
-                  data-radial-item
-                  data-radial-slot="8"
-                  data-radial-danger
-                  phx-click="delete_message"
-                  phx-value-message_id={message.id}
-                  aria-label={dpgettext("chat", "aria label: delete this message", "Delete message")}
-                  title={dpgettext("chat", "tooltip: delete this message", "Delete message")}
-                >
-                  <.lucide name="trash" />
-                </button>
-                <button
-                  :if={Access.message?(@access, :report, message)}
-                  type="button"
-                  class="chat-message-action"
-                  id={"message-report-#{message.id}"}
-                  data-radial-item
-                  data-radial-slot="9"
-                  phx-click="open_report"
-                  phx-value-kind="message"
-                  phx-value-id={message.id}
-                  aria-label={dpgettext("chat", "aria label: report this message", "Report message")}
-                  title={dpgettext("chat", "tooltip: report this message", "Report message")}
-                >
-                  <.lucide name="flag" />
-                </button>
-              </div>
-            </header>
-
-            <aside class="chat-message-aside">
-              <div class="chat-message-aside-sticky">
-                <div
-                  :if={row.sprite}
-                  class="chat-message-avatar chat-message-sprite"
-                  aria-hidden="true"
-                >
-                  <.avatar_image
-                    avatar={row.sprite}
-                    preset={:sprite}
-                    sizes={"auto, #{@avatar_max_width}px"}
-                    loading="lazy"
-                  />
-                </div>
-                <div :if={!row.sprite} class="chat-message-avatar" aria-hidden="true">
-                  <.avatar_image
-                    avatar={message.author_character}
-                    preset={:portrait}
-                    sizes={"auto, #{@avatar_max_width}px"}
-                    loading="lazy"
-                  />
-                </div>
-                <.message_stat_list
-                  stats={row.stats}
-                  embedding={row.embedding}
-                  embedding_id={"message-embedding-#{message.id}"}
-                  emotions={row.emotions}
-                  emotions_id={"message-emotions-#{message.id}"}
-                />
-              </div>
-            </aside>
-
-            <article class="chat-message-post">
-              <div class="chat-message-content" data-radial-native>
-                <%!-- `open` is server-driven: expanded while only reasoning has streamed, collapsed once
-                   reply text lands. Once the user toggles it, `.ReasoningToggle` keeps their choice
-                   over the patches every streamed token brings. --%>
-                <details
-                  :if={row.reasoning not in [nil, ""]}
-                  id={"reasoning-#{message.id}"}
-                  class="chat-message-reasoning"
-                  open={row.reasoning_open?}
-                  phx-hook=".ReasoningToggle"
-                >
-                  <summary class="chat-message-reasoning-summary">
-                    {dpgettext("chat", "heading: the model's reasoning before its reply", "Thinking")}
-                  </summary>
-                  <div class="chat-message-reasoning-text">
-                    <.markdown text={row.reasoning} streaming={row.generating?} />
-                  </div>
-                </details>
-
-                <%!-- Expanded while the calls run before any reply text; `.ReasoningToggle` keeps a
-                   user's toggle over streamed patches. --%>
-                <details
-                  :if={row.tool_calls != []}
-                  id={"tool-calls-#{message.id}"}
-                  class="chat-message-tool-calls"
-                  open={row.generating? and row.content in [nil, ""]}
-                  phx-hook=".ReasoningToggle"
-                >
-                  <summary class="chat-message-tool-calls-summary">
-                    {dpngettext(
-                      "chat",
-                      "heading: tools a character's reply used",
-                      "Used %{tool_count} tool",
-                      "Used %{tool_count} tools",
-                      length(row.tool_calls),
-                      tool_count: Format.number(length(row.tool_calls))
-                    )}
-                  </summary>
-                  <ol class="chat-message-tool-calls-list">
-                    <li
-                      :for={{call, i} <- Enum.with_index(row.tool_calls)}
-                      id={"tool-call-#{message.id}-#{i}"}
-                      data-status={call.status}
-                    >
-                      <code>{call.name}</code>
-                      <span :if={call.status != :succeeded}>
-                        {tool_call_status(call.status, row.generating?)}
-                      </span>
-                      <pre>{Jason.encode!(%{arguments: call.arguments, result: call.result}, pretty: true)}</pre>
-                    </li>
-                  </ol>
-                </details>
-
-                <div
-                  :if={not editing?(message, @editing_id) and not splitting?(message, @split)}
-                  id={"message-body-#{message.id}"}
-                  class="chat-message-body"
-                  phx-hook=".MessageBodyEdit"
-                  data-message-id={message.id}
-                  data-editable={
-                    to_string(not row.generating? and Access.message?(@access, :edit, message))
-                  }
-                >
-                  <.markdown
-                    id={"message-text-#{message.id}"}
-                    text={row.content}
-                    streaming={row.generating?}
-                    caret={row.generating?}
-                  />
-                </div>
-
-                <.annotation_panel
-                  :if={
-                    annotating?(message, @annotations) and not editing?(message, @editing_id) and
-                      not splitting?(message, @split)
-                  }
-                  annotations={@annotations}
-                  message_id={message.id}
-                />
-
-                <div
-                  :if={
-                    Message.loaded_attachments(message) != [] and not editing?(message, @editing_id)
-                  }
-                  id={"message-attachments-#{message.id}"}
-                  class="chat-message-attachments"
-                >
-                  <figure
-                    :for={a <- Message.loaded_attachments(message)}
-                    id={"attachment-#{a.id}"}
-                    class={attachment_figure_class(a.kind)}
-                  >
-                    <%= case a.kind do %>
-                      <% :image -> %>
-                        <a href={Attachments.url(a, :original)} target="_blank" rel="noopener">
-                          <img
-                            id={"attachment-image-#{a.id}"}
-                            phx-hook={a.blurhash && "Blurhash"}
-                            data-blurhash={a.blurhash}
-                            src={Attachments.url(a, :inline)}
-                            alt={
-                              a.description || a.filename ||
-                                dpgettext("chat", "alt text: image attached to a message", "Image")
-                            }
-                            width={a.width}
-                            height={a.height}
-                            loading="lazy"
-                          />
-                        </a>
-                      <% :audio -> %>
-                        <audio controls preload="metadata" src={Attachments.url(a, :full)}></audio>
-                      <% :video -> %>
-                        <video
-                          controls
-                          preload="metadata"
-                          src={Attachments.url(a, :full)}
-                          poster={Attachments.still_url(a, :inline)}
-                        ></video>
-                      <% :document -> %>
-                        <% preview = Attachments.still_url(a, :thumb) %>
-                        <a
-                          id={"attachment-link-#{a.id}"}
-                          class={["chat-attachment-file", preview && "chat-attachment-file--preview"]}
-                          href={Attachments.url(a, :full)}
-                          target="_blank"
-                          rel="noopener"
-                        >
-                          <img
-                            :if={preview}
-                            class="chat-attachment-preview"
-                            src={preview}
-                            alt=""
-                            loading="lazy"
-                          />
-                          <.lucide name="file-text" /> {a.filename ||
+                        <button
+                          type="button"
+                          class="chat-message-action"
+                          id={"message-reattribute-cancel-#{message.id}"}
+                          phx-click="cancel_reattribute"
+                          aria-label={
                             dpgettext(
                               "chat",
-                              "alt text: unnamed document attached to a message",
-                              "Document"
-                            )}
-                        </a>
-                      <% :file -> %>
-                        <a
-                          id={"attachment-link-#{a.id}"}
-                          class="chat-attachment-file"
-                          href={Attachments.url(a, :full)}
-                          download={a.filename || ""}
+                              "aria label: cancel changing a message's author",
+                              "Cancel"
+                            )
+                          }
                         >
-                          <.lucide name="file" /> {a.filename ||
-                            dpgettext("chat", "alt text: unnamed file attached to a message", "File")}
-                        </a>
-                    <% end %>
-                    <figcaption :if={a.kind != :file}>
-                      <div class="filename-and-controls">
-                        <span :if={a.kind in [:audio, :video, :document]} class="chat-attachment-name">
-                          {a.filename}
-                        </span>
-                        <div class="media-button-row">
+                          <.lucide name="x" />
+                        </button>
+                      </.form>
+                    <% expression_picking?(message, @expression_picker) -> %>
+                      <.form
+                        for={%{}}
+                        id={"message-expression-form-#{message.id}"}
+                        class="chat-message-reattribute"
+                        phx-submit="set_expression"
+                      >
+                        <input type="hidden" name="message_id" value={message.id} />
+                        <%= if @expression_picker.labels == [] do %>
+                          <span id={"message-expression-empty-#{message.id}"}>
+                            {no_sprites(message.author_character_id)}
+                          </span>
+                        <% else %>
+                          <.input
+                            type="select"
+                            name="expression"
+                            id={"message-expression-select-#{message.id}"}
+                            options={[
+                              {dpgettext(
+                                 "chat",
+                                 "option: message shows the portrait, no expression",
+                                 "Portrait (no expression)"
+                               ), ""}
+                              | Enum.map(@expression_picker.labels, &{&1, &1})
+                            ]}
+                            value={@expression_picker.current || ""}
+                            aria-label={
+                              dpgettext("chat", "aria label: expression of a message", "Expression")
+                            }
+                          />
                           <button
-                            type="button"
-                            id={"attachment-description-edit-#{a.id}"}
-                            class="chat-attachment-caption"
-                            phx-click="edit_attachment_description"
-                            phx-value-attachment_id={a.id}
-                            phx-value-message_id={message.id}
+                            type="submit"
+                            class="chat-message-action"
+                            id={"message-expression-save-#{message.id}"}
                             aria-label={
                               dpgettext(
                                 "chat",
-                                "aria label: edit an attachment's description",
-                                "Edit description"
+                                "aria label: save a message's expression",
+                                "Set expression"
                               )
                             }
-                            title={
+                          >
+                            <.lucide name="check" />
+                          </button>
+                        <% end %>
+                        <button
+                          type="button"
+                          class="chat-message-action"
+                          id={"message-expression-reclassify-#{message.id}"}
+                          phx-click="reclassify_expression"
+                          phx-value-message_id={message.id}
+                          aria-label={
+                            dpgettext(
+                              "chat",
+                              "aria label: classify a message's expression again",
+                              "Classify again"
+                            )
+                          }
+                          title={
+                            dpgettext(
+                              "chat",
+                              "tooltip: classify a message's expression again",
+                              "Classify again"
+                            )
+                          }
+                        >
+                          <.lucide name="refresh-cw" />
+                        </button>
+                        <button
+                          type="button"
+                          class="chat-message-action"
+                          id={"message-expression-cancel-#{message.id}"}
+                          phx-click="close_expression_picker"
+                          aria-label={
+                            dpgettext("chat", "aria label: close the expression picker", "Cancel")
+                          }
+                        >
+                          <.lucide name="x" />
+                        </button>
+                      </.form>
+                    <% true -> %>
+                      <span class="chat-message-mini-avatar" aria-hidden="true">
+                        <.avatar_image
+                          avatar={message.author_character}
+                          preset={:avatar}
+                          sizes="24px"
+                          loading="lazy"
+                        />
+                      </span>
+                      <span class="chat-message-author">{author_name(message)}</span>
+                      <%!-- Who the user played as when this was sent, not now: switching play-as never re-brands history. --%>
+                      <.badge :if={message.author_is_player}>
+                        {dpgettext("chat", "badge: message the viewer sent", "You")}
+                      </.badge>
+                  <% end %>
+
+                  <.local_time
+                    id={"message-time-#{message.id}"}
+                    class="chat-message-time"
+                    at={message.inserted_at}
+                  />
+                </div>
+
+                <div
+                  :if={
+                    not row.generating? and not editing?(message, @editing_id) and
+                      not splitting?(message, @split) and not reattributing?(message, @reattributing) and
+                      not expression_picking?(message, @expression_picker)
+                  }
+                  class="chat-message-crud"
+                  role="group"
+                  aria-label={
+                    dpgettext("chat", "aria label: toolbar of one message", "Message actions")
+                  }
+                >
+                  <button
+                    :if={Access.message?(@access, :edit, message)}
+                    type="button"
+                    class="chat-message-action"
+                    id={"message-edit-#{message.id}"}
+                    data-radial-item
+                    data-radial-slot="0"
+                    phx-click="edit_message"
+                    phx-value-message_id={message.id}
+                    aria-label={dpgettext("chat", "aria label: edit this message", "Edit message")}
+                    title={dpgettext("chat", "tooltip: edit this message", "Edit")}
+                  >
+                    <.lucide name="pencil" />
+                  </button>
+                  <button
+                    :if={@access.manage?}
+                    type="button"
+                    class="chat-message-action"
+                    id={"message-reattribute-#{message.id}"}
+                    data-radial-item
+                    data-radial-slot="5"
+                    phx-click="open_reattribute"
+                    phx-value-message_id={message.id}
+                    aria-label={
+                      dpgettext("chat", "aria label: change this message's author", "Change author")
+                    }
+                    title={dgettext("chat", "Change author (does not add a swipe)")}
+                  >
+                    <.lucide name="user-pen" />
+                  </button>
+                  <button
+                    :if={
+                      message.author_is_character && message.author_character_id && @access.manage?
+                    }
+                    type="button"
+                    class="chat-message-action"
+                    id={"message-expression-#{message.id}"}
+                    data-radial-item
+                    data-radial-slot="6"
+                    phx-click="open_expression_picker"
+                    phx-value-message_id={message.id}
+                    aria-label={
+                      dpgettext("chat", "aria label: set this message's expression", "Set expression")
+                    }
+                    title={
+                      dpgettext("chat", "tooltip: set this message's expression", "Set expression")
+                    }
+                  >
+                    <.lucide name="face-slightly-smiling" />
+                  </button>
+                  <button
+                    :if={Access.message?(@access, :edit, message)}
+                    type="button"
+                    class="chat-message-action"
+                    id={"message-visibility-#{message.id}"}
+                    data-radial-item
+                    data-radial-slot="7"
+                    phx-click="toggle_message_visibility"
+                    phx-value-message_id={message.id}
+                    aria-pressed={to_string(not message.visible_to_ai)}
+                    aria-label={
+                      dpgettext("chat", "aria label: hide this message from the AI", "Hide from AI")
+                    }
+                    title={
+                      if message.visible_to_ai,
+                        do: dgettext("chat", "Visible to the AI (click to hide)"),
+                        else: dgettext("chat", "Hidden from the AI (click to show)")
+                    }
+                  >
+                    <.lucide name={if message.visible_to_ai, do: "eye", else: "eye-off"} />
+                  </button>
+                  <button
+                    :if={Access.message?(@access, :edit, message)}
+                    type="button"
+                    class="chat-message-action"
+                    id={"message-split-open-#{message.id}"}
+                    data-radial-item
+                    data-radial-slot="13"
+                    phx-click="open_split"
+                    phx-value-message_id={message.id}
+                    phx-value-target="messages"
+                    aria-label={
+                      dpgettext(
+                        "chat",
+                        "aria label: split this message into several",
+                        "Split into messages"
+                      )
+                    }
+                    title={
+                      dpgettext(
+                        "chat",
+                        "tooltip: split this message into several",
+                        "Split into messages"
+                      )
+                    }
+                  >
+                    <.lucide name="scissors-line-dashed" />
+                  </button>
+                  <button
+                    :if={@access.manage?}
+                    type="button"
+                    class="chat-message-action"
+                    id={"message-merge-#{message.id}"}
+                    data-radial-item
+                    data-radial-slot="14"
+                    phx-click="merge_into_previous"
+                    phx-value-message_id={message.id}
+                    aria-label={
+                      dpgettext(
+                        "chat",
+                        "aria label: merge this message into the one before",
+                        "Merge into previous message"
+                      )
+                    }
+                    title={
+                      dpgettext(
+                        "chat",
+                        "tooltip: merge this message into the one before",
+                        "Merge into previous message"
+                      )
+                    }
+                  >
+                    <.lucide name="arrow-up-to-line" />
+                  </button>
+                  <button
+                    :if={Access.message?(@access, :delete, message)}
+                    type="button"
+                    class="chat-message-action"
+                    id={"message-delete-#{message.id}"}
+                    data-radial-item
+                    data-radial-slot="8"
+                    data-radial-danger
+                    phx-click="delete_message"
+                    phx-value-message_id={message.id}
+                    aria-label={
+                      dpgettext("chat", "aria label: delete this message", "Delete message")
+                    }
+                    title={dpgettext("chat", "tooltip: delete this message", "Delete message")}
+                  >
+                    <.lucide name="trash" />
+                  </button>
+                  <button
+                    :if={Access.message?(@access, :report, message)}
+                    type="button"
+                    class="chat-message-action"
+                    id={"message-report-#{message.id}"}
+                    data-radial-item
+                    data-radial-slot="9"
+                    phx-click="open_report"
+                    phx-value-kind="message"
+                    phx-value-id={message.id}
+                    aria-label={
+                      dpgettext("chat", "aria label: report this message", "Report message")
+                    }
+                    title={dpgettext("chat", "tooltip: report this message", "Report message")}
+                  >
+                    <.lucide name="flag" />
+                  </button>
+                </div>
+              </header>
+
+              <aside class="chat-message-aside">
+                <div class="chat-message-aside-sticky">
+                  <div
+                    :if={row.sprite}
+                    class="chat-message-avatar chat-message-sprite"
+                    aria-hidden="true"
+                  >
+                    <.avatar_image
+                      avatar={row.sprite}
+                      preset={:sprite}
+                      sizes={"auto, #{@avatar_max_width}px"}
+                      loading="lazy"
+                    />
+                  </div>
+                  <div :if={!row.sprite} class="chat-message-avatar" aria-hidden="true">
+                    <.avatar_image
+                      avatar={message.author_character}
+                      preset={:portrait}
+                      sizes={"auto, #{@avatar_max_width}px"}
+                      loading="lazy"
+                    />
+                  </div>
+                  <.message_stat_list
+                    stats={row.stats}
+                    embedding={row.embedding}
+                    embedding_id={"message-embedding-#{message.id}"}
+                    emotions={row.emotions}
+                    emotions_id={"message-emotions-#{message.id}"}
+                  />
+                </div>
+              </aside>
+
+              <article class="chat-message-post">
+                <div class="chat-message-content" data-radial-native>
+                  <%!-- `open` is server-driven: expanded while only reasoning has streamed, collapsed once
+                   reply text lands. Once the user toggles it, `.ReasoningToggle` keeps their choice
+                   over the patches every streamed token brings. --%>
+                  <details
+                    :if={row.reasoning not in [nil, ""]}
+                    id={"reasoning-#{message.id}"}
+                    class="chat-message-reasoning"
+                    open={row.reasoning_open?}
+                    phx-hook=".ReasoningToggle"
+                  >
+                    <summary class="chat-message-reasoning-summary">
+                      {dpgettext(
+                        "chat",
+                        "heading: the model's reasoning before its reply",
+                        "Thinking"
+                      )}
+                    </summary>
+                    <div class="chat-message-reasoning-text">
+                      <.markdown text={row.reasoning} streaming={row.generating?} />
+                    </div>
+                  </details>
+
+                  <%!-- Expanded while the calls run before any reply text; `.ReasoningToggle` keeps a
+                   user's toggle over streamed patches. --%>
+                  <details
+                    :if={row.tool_calls != []}
+                    id={"tool-calls-#{message.id}"}
+                    class="chat-message-tool-calls"
+                    open={row.generating? and row.content in [nil, ""]}
+                    phx-hook=".ReasoningToggle"
+                  >
+                    <summary class="chat-message-tool-calls-summary">
+                      {dpngettext(
+                        "chat",
+                        "heading: tools a character's reply used",
+                        "Used %{tool_count} tool",
+                        "Used %{tool_count} tools",
+                        length(row.tool_calls),
+                        tool_count: Format.number(length(row.tool_calls))
+                      )}
+                    </summary>
+                    <ol class="chat-message-tool-calls-list">
+                      <li
+                        :for={{call, i} <- Enum.with_index(row.tool_calls)}
+                        id={"tool-call-#{message.id}-#{i}"}
+                        data-status={call.status}
+                      >
+                        <code>{call.name}</code>
+                        <span :if={call.status != :succeeded}>
+                          {tool_call_status(call.status, row.generating?)}
+                        </span>
+                        <pre>{Jason.encode!(%{arguments: call.arguments, result: call.result}, pretty: true)}</pre>
+                      </li>
+                    </ol>
+                  </details>
+
+                  <div
+                    :if={not editing?(message, @editing_id) and not splitting?(message, @split)}
+                    id={"message-body-#{message.id}"}
+                    class="chat-message-body"
+                    phx-hook=".MessageBodyEdit"
+                    data-message-id={message.id}
+                    data-editable={
+                      to_string(not row.generating? and Access.message?(@access, :edit, message))
+                    }
+                  >
+                    <.markdown
+                      id={"message-text-#{message.id}"}
+                      text={row.content}
+                      streaming={row.generating?}
+                      caret={row.generating?}
+                    />
+                  </div>
+
+                  <.annotation_panel
+                    :if={
+                      annotating?(message, @annotations) and not editing?(message, @editing_id) and
+                        not splitting?(message, @split)
+                    }
+                    annotations={@annotations}
+                    message_id={message.id}
+                  />
+
+                  <div
+                    :if={
+                      Message.loaded_attachments(message) != [] and not editing?(message, @editing_id)
+                    }
+                    id={"message-attachments-#{message.id}"}
+                    class="chat-message-attachments"
+                  >
+                    <figure
+                      :for={a <- Message.loaded_attachments(message)}
+                      id={"attachment-#{a.id}"}
+                      class={attachment_figure_class(a.kind)}
+                    >
+                      <%= case a.kind do %>
+                        <% :image -> %>
+                          <a href={Attachments.url(a, :original)} target="_blank" rel="noopener">
+                            <img
+                              id={"attachment-image-#{a.id}"}
+                              phx-hook={a.blurhash && "Blurhash"}
+                              data-blurhash={a.blurhash}
+                              src={Attachments.url(a, :inline)}
+                              alt={
+                                a.description || a.filename ||
+                                  dpgettext("chat", "alt text: image attached to a message", "Image")
+                              }
+                              width={a.width}
+                              height={a.height}
+                              loading="lazy"
+                            />
+                          </a>
+                        <% :audio -> %>
+                          <audio controls preload="metadata" src={Attachments.url(a, :full)}></audio>
+                        <% :video -> %>
+                          <video
+                            controls
+                            preload="metadata"
+                            src={Attachments.url(a, :full)}
+                            poster={Attachments.still_url(a, :inline)}
+                          ></video>
+                        <% :document -> %>
+                          <% preview = Attachments.still_url(a, :thumb) %>
+                          <a
+                            id={"attachment-link-#{a.id}"}
+                            class={[
+                              "chat-attachment-file",
+                              preview && "chat-attachment-file--preview"
+                            ]}
+                            href={Attachments.url(a, :full)}
+                            target="_blank"
+                            rel="noopener"
+                          >
+                            <img
+                              :if={preview}
+                              class="chat-attachment-preview"
+                              src={preview}
+                              alt=""
+                              loading="lazy"
+                            />
+                            <.lucide name="file-text" /> {a.filename ||
                               dpgettext(
                                 "chat",
-                                "tooltip: edit an attachment's description",
-                                "Edit description"
-                              )
-                            }
+                                "alt text: unnamed document attached to a message",
+                                "Document"
+                              )}
+                          </a>
+                        <% :file -> %>
+                          <a
+                            id={"attachment-link-#{a.id}"}
+                            class="chat-attachment-file"
+                            href={Attachments.url(a, :full)}
+                            download={a.filename || ""}
                           >
-                            <.lucide name="pencil" />
-                          </button>
-                          <button
-                            type="button"
-                            id={"attachment-ask-#{a.id}"}
-                            class="chat-attachment-caption"
-                            phx-click="ask_caption"
-                            phx-value-id={a.id}
-                            phx-value-target="sent"
-                            aria-label={ask_about_label(a.kind)}
-                            title={ask_about_label(a.kind)}
+                            <.lucide name="file" /> {a.filename ||
+                              dpgettext(
+                                "chat",
+                                "alt text: unnamed file attached to a message",
+                                "File"
+                              )}
+                          </a>
+                      <% end %>
+                      <figcaption :if={a.kind != :file}>
+                        <div class="filename-and-controls">
+                          <span
+                            :if={a.kind in [:audio, :video, :document]}
+                            class="chat-attachment-name"
                           >
-                            <.lucide name="message-square" />
-                          </button>
-                          <button
-                            type="button"
-                            id={"attachment-caption-#{a.id}"}
-                            class="chat-attachment-caption"
-                            phx-click="caption_attachment"
-                            phx-value-attachment_id={a.id}
-                            aria-label={describe_again_label(a.kind)}
-                            title={describe_again_label(a.kind)}
-                          >
-                            <.lucide name="refresh-cw" />
-                          </button>
-                        </div>
-                      </div>
-                      <%= cond do %>
-                        <% @editing_attachment_id == a.id -> %>
-                          <.form
-                            for={to_form(%{"description" => a.description || ""})}
-                            id={"attachment-description-form-#{a.id}"}
-                            class="chat-attachment-description-form"
-                            phx-submit="save_attachment_description"
-                          >
-                            <input type="hidden" name="attachment_id" value={a.id} />
-                            <input type="hidden" name="message_id" value={message.id} />
-                            <.editor
-                              name="description"
-                              value={a.description || ""}
-                              id={"attachment-description-#{a.id}"}
-                              rows={3}
-                              placeholder={describe_placeholder(a.kind)}
-                              autofocus
-                            />
-                            <div class="chat-attachment-description-actions">
-                              <.button
-                                size="sm"
-                                id={"attachment-description-cancel-#{a.id}"}
-                                phx-click="cancel_attachment_description"
-                                phx-value-message_id={message.id}
-                              >
-                                {dpgettext(
+                            {a.filename}
+                          </span>
+                          <div class="media-button-row">
+                            <button
+                              type="button"
+                              id={"attachment-description-edit-#{a.id}"}
+                              class="chat-attachment-caption"
+                              phx-click="edit_attachment_description"
+                              phx-value-attachment_id={a.id}
+                              phx-value-message_id={message.id}
+                              aria-label={
+                                dpgettext(
                                   "chat",
-                                  "button: cancel editing an attachment's description",
-                                  "Cancel"
-                                )}
-                              </.button>
-                              <.button size="sm" variant="primary" type="submit">
-                                {dpgettext("chat", "button: save an attachment's description", "Save")}
-                              </.button>
-                            </div>
-                          </.form>
-                        <% a.caption_status == :review -> %>
-                          <%= if job = @caption_reviews[a.id] do %>
-                            <.form
-                              for={%{}}
-                              as={:caption_review}
-                              id={"attachment-review-form-#{a.id}"}
-                              class="chat-attachment-description-form"
-                              phx-submit="approve_caption"
+                                  "aria label: edit an attachment's description",
+                                  "Edit description"
+                                )
+                              }
+                              title={
+                                dpgettext(
+                                  "chat",
+                                  "tooltip: edit an attachment's description",
+                                  "Edit description"
+                                )
+                              }
                             >
-                              <input type="hidden" name="job_id" value={job.id} />
+                              <.lucide name="pencil" />
+                            </button>
+                            <button
+                              type="button"
+                              id={"attachment-ask-#{a.id}"}
+                              class="chat-attachment-caption"
+                              phx-click="ask_caption"
+                              phx-value-id={a.id}
+                              phx-value-target="sent"
+                              aria-label={ask_about_label(a.kind)}
+                              title={ask_about_label(a.kind)}
+                            >
+                              <.lucide name="message-square" />
+                            </button>
+                            <button
+                              type="button"
+                              id={"attachment-caption-#{a.id}"}
+                              class="chat-attachment-caption"
+                              phx-click="caption_attachment"
+                              phx-value-attachment_id={a.id}
+                              aria-label={describe_again_label(a.kind)}
+                              title={describe_again_label(a.kind)}
+                            >
+                              <.lucide name="refresh-cw" />
+                            </button>
+                          </div>
+                        </div>
+                        <%= cond do %>
+                          <% @editing_attachment_id == a.id -> %>
+                            <.form
+                              for={to_form(%{"description" => a.description || ""})}
+                              id={"attachment-description-form-#{a.id}"}
+                              class="chat-attachment-description-form"
+                              phx-submit="save_attachment_description"
+                            >
+                              <input type="hidden" name="attachment_id" value={a.id} />
                               <input type="hidden" name="message_id" value={message.id} />
                               <.editor
-                                name="text"
-                                value={job.result["text"] || ""}
-                                id={"attachment-review-#{a.id}"}
+                                name="description"
+                                value={a.description || ""}
+                                id={"attachment-description-#{a.id}"}
                                 rows={3}
+                                placeholder={describe_placeholder(a.kind)}
+                                autofocus
                               />
                               <div class="chat-attachment-description-actions">
                                 <.button
                                   size="sm"
-                                  id={"attachment-review-discard-#{a.id}"}
-                                  phx-click="discard_caption"
-                                  phx-value-job_id={job.id}
+                                  id={"attachment-description-cancel-#{a.id}"}
+                                  phx-click="cancel_attachment_description"
                                   phx-value-message_id={message.id}
                                 >
                                   {dpgettext(
                                     "chat",
-                                    "button: discard a proposed attachment description",
-                                    "Discard"
+                                    "button: cancel editing an attachment's description",
+                                    "Cancel"
                                   )}
                                 </.button>
-                                <.button
-                                  size="sm"
-                                  id={"attachment-review-retry-#{a.id}"}
-                                  phx-click="retry_caption"
-                                  phx-value-job_id={job.id}
-                                  phx-value-message_id={message.id}
-                                >
+                                <.button size="sm" variant="primary" type="submit">
                                   {dpgettext(
                                     "chat",
-                                    "button: describe an attachment again",
-                                    "Redescribe"
-                                  )}
-                                </.button>
-                                <.button
-                                  size="sm"
-                                  variant="primary"
-                                  type="submit"
-                                  id={"attachment-review-save-#{a.id}"}
-                                >
-                                  {dpgettext(
-                                    "chat",
-                                    "button: approve a proposed attachment description",
+                                    "button: save an attachment's description",
                                     "Save"
                                   )}
                                 </.button>
                               </div>
                             </.form>
-                          <% else %>
+                          <% a.caption_status == :review -> %>
+                            <%= if job = @caption_reviews[a.id] do %>
+                              <.form
+                                for={%{}}
+                                as={:caption_review}
+                                id={"attachment-review-form-#{a.id}"}
+                                class="chat-attachment-description-form"
+                                phx-submit="approve_caption"
+                              >
+                                <input type="hidden" name="job_id" value={job.id} />
+                                <input type="hidden" name="message_id" value={message.id} />
+                                <.editor
+                                  name="text"
+                                  value={job.result["text"] || ""}
+                                  id={"attachment-review-#{a.id}"}
+                                  rows={3}
+                                />
+                                <div class="chat-attachment-description-actions">
+                                  <.button
+                                    size="sm"
+                                    id={"attachment-review-discard-#{a.id}"}
+                                    phx-click="discard_caption"
+                                    phx-value-job_id={job.id}
+                                    phx-value-message_id={message.id}
+                                  >
+                                    {dpgettext(
+                                      "chat",
+                                      "button: discard a proposed attachment description",
+                                      "Discard"
+                                    )}
+                                  </.button>
+                                  <.button
+                                    size="sm"
+                                    id={"attachment-review-retry-#{a.id}"}
+                                    phx-click="retry_caption"
+                                    phx-value-job_id={job.id}
+                                    phx-value-message_id={message.id}
+                                  >
+                                    {dpgettext(
+                                      "chat",
+                                      "button: describe an attachment again",
+                                      "Redescribe"
+                                    )}
+                                  </.button>
+                                  <.button
+                                    size="sm"
+                                    variant="primary"
+                                    type="submit"
+                                    id={"attachment-review-save-#{a.id}"}
+                                  >
+                                    {dpgettext(
+                                      "chat",
+                                      "button: approve a proposed attachment description",
+                                      "Save"
+                                    )}
+                                  </.button>
+                                </div>
+                              </.form>
+                            <% else %>
+                              <span class="chat-attachment-status">
+                                {dpgettext(
+                                  "chat",
+                                  "status: attachment description waiting for review",
+                                  "Description ready for review…"
+                                )}
+                              </span>
+                            <% end %>
+                          <% a.caption_status == :pending -> %>
                             <span class="chat-attachment-status">
+                              <.lucide name="loader" />
                               {dpgettext(
                                 "chat",
-                                "status: attachment description waiting for review",
-                                "Description ready for review…"
+                                "status: attachment description being written",
+                                "Describing…"
                               )}
                             </span>
-                          <% end %>
-                        <% a.caption_status == :pending -> %>
-                          <span class="chat-attachment-status">
-                            <.lucide name="loader" />
-                            {dpgettext(
-                              "chat",
-                              "status: attachment description being written",
-                              "Describing…"
-                            )}
-                          </span>
-                        <% true -> %>
-                          <details :if={a.caption_status == :done}>
-                            <summary>
+                          <% true -> %>
+                            <details :if={a.caption_status == :done}>
+                              <summary>
+                                {dpgettext(
+                                  "chat",
+                                  "heading: an attachment's description",
+                                  "Description"
+                                )}
+                              </summary>
+                              {a.description}
+                            </details>
+                            <span
+                              :if={a.caption_status == :failed}
+                              class="chat-attachment-status"
+                              title={a.caption_error}
+                            >
                               {dpgettext(
                                 "chat",
-                                "heading: an attachment's description",
-                                "Description"
+                                "status: attachment description failed",
+                                "Description failed"
                               )}
-                            </summary>
-                            {a.description}
-                          </details>
-                          <span
-                            :if={a.caption_status == :failed}
-                            class="chat-attachment-status"
-                            title={a.caption_error}
-                          >
-                            {dpgettext(
-                              "chat",
-                              "status: attachment description failed",
-                              "Description failed"
-                            )}
-                          </span>
-                      <% end %>
-                    </figcaption>
-                  </figure>
-                </div>
+                            </span>
+                        <% end %>
+                      </figcaption>
+                    </figure>
+                  </div>
 
-                <.split_editor :if={splitting?(message, @split)} split={@split} />
+                  <.split_editor :if={splitting?(message, @split)} split={@split} />
 
-                <div
-                  :if={editing?(message, @editing_id)}
-                  id={"message-edit-attachments-#{message.id}"}
-                  class="chat-message-edit-attachments"
-                >
-                  <figure :for={a <- @edit_attachments} id={"message-edit-attachment-#{a.id}"}>
-                    <img
-                      :if={a.kind == :image}
-                      src={Attachments.url(a, :thumb)}
-                      alt={
-                        a.description || a.filename ||
-                          dpgettext("chat", "alt text: image attached to a message", "Image")
-                      }
-                    />
-                    <span :if={a.kind != :image}>
-                      <.lucide name="file" /> {a.filename ||
-                        dpgettext("chat", "alt text: unnamed file attached to a message", "File")}
-                    </span>
-                    <button
+                  <div
+                    :if={editing?(message, @editing_id)}
+                    id={"message-edit-attachments-#{message.id}"}
+                    class="chat-message-edit-attachments"
+                  >
+                    <figure :for={a <- @edit_attachments} id={"message-edit-attachment-#{a.id}"}>
+                      <img
+                        :if={a.kind == :image}
+                        src={Attachments.url(a, :thumb)}
+                        alt={
+                          a.description || a.filename ||
+                            dpgettext("chat", "alt text: image attached to a message", "Image")
+                        }
+                      />
+                      <span :if={a.kind != :image}>
+                        <.lucide name="file" /> {a.filename ||
+                          dpgettext("chat", "alt text: unnamed file attached to a message", "File")}
+                      </span>
+                      <button
+                        type="button"
+                        id={"message-edit-attachment-remove-#{a.id}"}
+                        class="chat-message-edit-attachment-remove"
+                        phx-click="remove_edit_attachment"
+                        phx-value-id={a.id}
+                        aria-label={
+                          dpgettext(
+                            "chat",
+                            "aria label: remove an attachment from the edited message",
+                            "Remove"
+                          )
+                        }
+                        title={
+                          dpgettext(
+                            "chat",
+                            "tooltip: remove an attachment from the edited message",
+                            "Remove"
+                          )
+                        }
+                      >
+                        <.lucide name="x" />
+                      </button>
+                    </figure>
+                    <figure
+                      :for={entry <- (@edit_upload && @edit_upload.entries) || []}
+                      id={"message-edit-upload-#{entry.ref}"}
+                    >
+                      <.live_img_preview
+                        :if={String.starts_with?(entry.client_type, "image/")}
+                        entry={entry}
+                      />
+                      <span :if={!String.starts_with?(entry.client_type, "image/")}>
+                        <.lucide name="file" /> {entry.client_name}
+                      </span>
+                      <progress value={entry.progress} max="100">{Format.percent(entry.progress / 100)}</progress>
+                      <span :for={error <- upload_errors(@edit_upload, entry)}>
+                        {MythweaverWeb.Uploads.error_text(error)}
+                      </span>
+                      <button
+                        type="button"
+                        class="chat-message-edit-attachment-remove"
+                        phx-click="cancel_edit_file"
+                        phx-value-ref={entry.ref}
+                        aria-label={
+                          dpgettext(
+                            "chat",
+                            "aria label: cancel uploading a file",
+                            "Remove %{file_name}",
+                            file_name: entry.client_name
+                          )
+                        }
+                        title={
+                          dpgettext(
+                            "chat",
+                            "tooltip: remove an attachment from the edited message",
+                            "Remove"
+                          )
+                        }
+                      >
+                        <.lucide name="x" />
+                      </button>
+                    </figure>
+                    <.button
+                      :if={@edit_upload}
                       type="button"
-                      id={"message-edit-attachment-remove-#{a.id}"}
-                      class="chat-message-edit-attachment-remove"
-                      phx-click="remove_edit_attachment"
-                      phx-value-id={a.id}
+                      icon
+                      size="sm"
+                      id={"message-edit-attach-#{message.id}"}
+                      phx-click={JS.dispatch("click", to: "##{@edit_upload.ref}")}
                       aria-label={
                         dpgettext(
                           "chat",
-                          "aria label: remove an attachment from the edited message",
-                          "Remove"
+                          "aria label: attach files to the edited message",
+                          "Attach files"
                         )
                       }
                       title={
                         dpgettext(
                           "chat",
-                          "tooltip: remove an attachment from the edited message",
-                          "Remove"
+                          "tooltip: attach files to the edited message",
+                          "Attach files"
                         )
                       }
                     >
-                      <.lucide name="x" />
-                    </button>
-                  </figure>
-                  <figure
-                    :for={entry <- (@edit_upload && @edit_upload.entries) || []}
-                    id={"message-edit-upload-#{entry.ref}"}
-                  >
-                    <.live_img_preview
-                      :if={String.starts_with?(entry.client_type, "image/")}
-                      entry={entry}
-                    />
-                    <span :if={!String.starts_with?(entry.client_type, "image/")}>
-                      <.lucide name="file" /> {entry.client_name}
-                    </span>
-                    <progress value={entry.progress} max="100">{Format.percent(entry.progress / 100)}</progress>
-                    <span :for={error <- upload_errors(@edit_upload, entry)}>
-                      {MythweaverWeb.Uploads.error_text(error)}
-                    </span>
-                    <button
-                      type="button"
-                      class="chat-message-edit-attachment-remove"
-                      phx-click="cancel_edit_file"
-                      phx-value-ref={entry.ref}
-                      aria-label={
-                        dpgettext(
-                          "chat",
-                          "aria label: cancel uploading a file",
-                          "Remove %{file_name}",
-                          file_name: entry.client_name
-                        )
-                      }
-                      title={
-                        dpgettext(
-                          "chat",
-                          "tooltip: remove an attachment from the edited message",
-                          "Remove"
-                        )
-                      }
-                    >
-                      <.lucide name="x" />
-                    </button>
-                  </figure>
-                  <.button
-                    :if={@edit_upload}
-                    type="button"
-                    icon
-                    size="sm"
-                    id={"message-edit-attach-#{message.id}"}
-                    phx-click={JS.dispatch("click", to: "##{@edit_upload.ref}")}
-                    aria-label={
-                      dpgettext(
-                        "chat",
-                        "aria label: attach files to the edited message",
-                        "Attach files"
-                      )
-                    }
-                    title={
-                      dpgettext("chat", "tooltip: attach files to the edited message", "Attach files")
-                    }
-                  >
-                    <.lucide name="paperclip" />
-                  </.button>
-                </div>
-
-                <.form
-                  :if={editing?(message, @editing_id)}
-                  for={@edit_form}
-                  id={"message-edit-form-#{message.id}"}
-                  class="chat-message-edit"
-                  phx-submit="save_message_edit"
-                >
-                  <.editor
-                    field={@edit_form[:content]}
-                    id={"message-edit-form-content-#{message.id}"}
-                    class="chat-message-edit-input"
-                    language="liquid"
-                    spellcheck
-                    completions={@completions}
-                    rows={6}
-                    max_rows={24}
-                    autofocus
-                    caret={@edit_caret && elem(@edit_caret, 0)}
-                    caret_end={@edit_caret && elem(@edit_caret, 1)}
-                    submit_on_escape
-                  />
-                  <div class="chat-message-edit-actions">
-                    <.button
-                      size="sm"
-                      id={"message-edit-cancel-#{message.id}"}
-                      phx-click="cancel_message_edit"
-                    >
-                      {dpgettext("chat", "button: cancel editing a message", "Cancel")}
-                    </.button>
-                    <.button
-                      size="sm"
-                      type="submit"
-                      name="edit_mode"
-                      value="in_place"
-                      id={"message-edit-in-place-#{message.id}"}
-                      title={
-                        dpgettext(
-                          "chat",
-                          "tooltip: save a message edit over the shown swipe",
-                          "Overwrite the shown swipe"
-                        )
-                      }
-                    >
-                      {dpgettext(
-                        "chat",
-                        "button: save a message edit over the shown swipe",
-                        "Save edits"
-                      )}
-                    </.button>
-                    <.button
-                      variant="primary"
-                      size="sm"
-                      type="submit"
-                      id={"message-edit-save-#{message.id}"}
-                    >
-                      {dpgettext(
-                        "chat",
-                        "button: save a message edit as a new swipe",
-                        "Create new swipe"
-                      )}
+                      <.lucide name="paperclip" />
                     </.button>
                   </div>
-                </.form>
 
-                <p :if={row.error} class="chat-message-error" role="status">
-                  {row.error}
-                </p>
-              </div>
-
-              <details
-                :if={row.stats != [] || row.embedding || row.emotions}
-                id={"message-details-#{message.id}"}
-                class="chat-message-details"
-                phx-mounted={JS.ignore_attributes(["open"])}
-              >
-                <summary>
-                  {dpgettext("chat", "heading: a message's stats and details", "Details")}
-                </summary>
-                <.message_stat_list
-                  stats={row.stats}
-                  embedding={row.embedding}
-                  emotions={row.emotions}
-                  emotions_id={"message-details-emotions-#{message.id}"}
-                />
-              </details>
-
-              <footer class="chat-message-footer">
-                <div
-                  :if={
-                    row.swipes? and not editing?(message, @editing_id) and
-                      not splitting?(message, @split)
-                  }
-                  class="chat-message-swipes"
-                  role="group"
-                  aria-label={dpgettext("chat", "aria label: a message's swipe controls", "Swipes")}
-                >
-                  <button
-                    type="button"
-                    class="chat-message-swipe chat-message-swipe--prev"
-                    id={"swipe-prev-#{message.id}"}
-                    data-radial-item
-                    data-radial-slot="12"
-                    phx-click="swipe_prev"
-                    phx-value-message_id={message.id}
-                    disabled={row.swipe_count == 1 or not @access.regenerate?}
-                    aria-label={
-                      dpgettext(
-                        "chat",
-                        "aria label: show this message's previous swipe",
-                        "Previous swipe"
-                      )
-                    }
+                  <.form
+                    :if={editing?(message, @editing_id)}
+                    for={@edit_form}
+                    id={"message-edit-form-#{message.id}"}
+                    class="chat-message-edit"
+                    phx-submit="save_message_edit"
                   >
-                    <.lucide name="chevron-left" />
-                  </button>
-
-                  <span class="chat-message-swipe-count">
-                    {dpgettext(
-                      "chat",
-                      "status: shown swipe out of all swipes",
-                      "%{swipe_number} / %{swipe_count}",
-                      swipe_number: Format.number(row.active_index + 1),
-                      swipe_count: Format.number(row.swipe_count)
-                    )}
-                  </span>
-
-                  <button
-                    type="button"
-                    class="chat-message-swipe chat-message-swipe--next"
-                    id={"swipe-next-#{message.id}"}
-                    data-radial-item
-                    data-radial-slot="4"
-                    phx-click="swipe_next"
-                    phx-value-message_id={message.id}
-                    disabled={row.active_index == row.swipe_count - 1 or not @access.regenerate?}
-                    aria-label={
-                      dpgettext("chat", "aria label: show this message's next swipe", "Next swipe")
-                    }
-                  >
-                    <.lucide name="chevron-right" />
-                  </button>
-
-                  <button
-                    :if={row.swipe_count > 1 and @access.inspect?}
-                    type="button"
-                    class="chat-message-swipe"
-                    id={"swipe-history-#{message.id}"}
-                    data-radial-item
-                    data-radial-slot="11"
-                    phx-click="open_swipe_inspector"
-                    phx-value-message_id={message.id}
-                    aria-label={
-                      dpgettext(
-                        "chat",
-                        "aria label: open this message's swipe history",
-                        "Swipe history"
-                      )
-                    }
-                    title={
-                      dpgettext("chat", "tooltip: open this message's swipe history", "Swipe history")
-                    }
-                  >
-                    <.lucide name="list-clock" />
-                  </button>
-
-                  <button
-                    :if={row.snapshot? and @access.inspect?}
-                    type="button"
-                    class="chat-message-swipe chat-message-swipe--inspect"
-                    id={"prompt-inspector-#{message.id}"}
-                    data-radial-item
-                    data-radial-slot="10"
-                    interestfor={row.prompt_preview && "prompt-preview-#{message.id}"}
-                    phx-click="open_prompt_inspector"
-                    phx-value-message_id={message.id}
-                    aria-label={
-                      dpgettext(
-                        "chat",
-                        "aria label: inspect the prompt this reply was sent",
-                        "Inspect prompt"
-                      )
-                    }
-                  >
-                    <.lucide name="scan-search" />
-                  </button>
-                  <%!-- `popover="hint"`, so showing it on hover closes no open `auto` popover; a
-                     click opens the inspector instead. --%>
-                  <div
-                    :if={row.snapshot? and @access.inspect? and row.prompt_preview}
-                    id={"prompt-preview-#{message.id}"}
-                    class="chat-message-prompt-preview"
-                    popover="hint"
-                    aria-label={
-                      dpgettext(
-                        "chat",
-                        "aria label: a reply's prompt size breakdown",
-                        "Prompt breakdown"
-                      )
-                    }
-                  >
-                    <PromptInspector.prompt_chart
-                      id={"prompt-preview-#{message.id}-chart"}
-                      class="chat-message-prompt-preview-chart"
-                      chart={row.prompt_preview.chart}
-                      chart_total={row.prompt_preview.chart_total}
-                      caption={row.prompt_preview.caption}
-                      popups={false}
+                    <.editor
+                      field={@edit_form[:content]}
+                      id={"message-edit-form-content-#{message.id}"}
+                      class="chat-message-edit-input"
+                      language="liquid"
+                      spellcheck
+                      completions={@completions}
+                      rows={6}
+                      max_rows={24}
+                      autofocus
+                      caret={@edit_caret && elem(@edit_caret, 0)}
+                      caret_end={@edit_caret && elem(@edit_caret, 1)}
+                      submit_on_escape
                     />
-                    <p class="chat-message-prompt-preview-title">
+                    <div class="chat-message-edit-actions">
+                      <.button
+                        size="sm"
+                        id={"message-edit-cancel-#{message.id}"}
+                        phx-click="cancel_message_edit"
+                      >
+                        {dpgettext("chat", "button: cancel editing a message", "Cancel")}
+                      </.button>
+                      <.button
+                        size="sm"
+                        type="submit"
+                        name="edit_mode"
+                        value="in_place"
+                        id={"message-edit-in-place-#{message.id}"}
+                        title={
+                          dpgettext(
+                            "chat",
+                            "tooltip: save a message edit over the shown swipe",
+                            "Overwrite the shown swipe"
+                          )
+                        }
+                      >
+                        {dpgettext(
+                          "chat",
+                          "button: save a message edit over the shown swipe",
+                          "Save edits"
+                        )}
+                      </.button>
+                      <.button
+                        variant="primary"
+                        size="sm"
+                        type="submit"
+                        id={"message-edit-save-#{message.id}"}
+                      >
+                        {dpgettext(
+                          "chat",
+                          "button: save a message edit as a new swipe",
+                          "Create new swipe"
+                        )}
+                      </.button>
+                    </div>
+                  </.form>
+
+                  <p :if={row.error} class="chat-message-error" role="status">
+                    {row.error}
+                  </p>
+                </div>
+
+                <details
+                  :if={row.stats != [] || row.embedding || row.emotions}
+                  id={"message-details-#{message.id}"}
+                  class="chat-message-details"
+                  phx-mounted={JS.ignore_attributes(["open"])}
+                >
+                  <summary>
+                    {dpgettext("chat", "heading: a message's stats and details", "Details")}
+                  </summary>
+                  <.message_stat_list
+                    stats={row.stats}
+                    embedding={row.embedding}
+                    emotions={row.emotions}
+                    emotions_id={"message-details-emotions-#{message.id}"}
+                  />
+                </details>
+
+                <footer class="chat-message-footer">
+                  <div
+                    :if={
+                      row.swipes? and not editing?(message, @editing_id) and
+                        not splitting?(message, @split)
+                    }
+                    class="chat-message-swipes"
+                    role="group"
+                    aria-label={dpgettext("chat", "aria label: a message's swipe controls", "Swipes")}
+                  >
+                    <button
+                      type="button"
+                      class="chat-message-swipe chat-message-swipe--prev"
+                      id={"swipe-prev-#{message.id}"}
+                      data-radial-item
+                      data-radial-slot="12"
+                      phx-click="swipe_prev"
+                      phx-value-message_id={message.id}
+                      disabled={row.swipe_count == 1 or not @access.regenerate?}
+                      aria-label={
+                        dpgettext(
+                          "chat",
+                          "aria label: show this message's previous swipe",
+                          "Previous swipe"
+                        )
+                      }
+                    >
+                      <.lucide name="chevron-left" />
+                    </button>
+
+                    <span class="chat-message-swipe-count">
                       {dpgettext(
                         "chat",
-                        "heading: prompt breakdown tooltip, the largest sections",
-                        "Largest sections"
+                        "status: shown swipe out of all swipes",
+                        "%{swipe_number} / %{swipe_count}",
+                        swipe_number: Format.number(row.active_index + 1),
+                        swipe_count: Format.number(row.swipe_count)
                       )}
-                    </p>
-                    <ol class="chat-message-prompt-preview-list">
-                      <li
-                        :for={section <- row.prompt_preview.top}
-                        id={"prompt-preview-#{message.id}-#{section.key}"}
-                      >
-                        <span class="chat-message-prompt-preview-label">{section.label}</span>
-                        <span class="chat-message-prompt-preview-bar"><span style={
+                    </span>
+
+                    <button
+                      type="button"
+                      class="chat-message-swipe chat-message-swipe--next"
+                      id={"swipe-next-#{message.id}"}
+                      data-radial-item
+                      data-radial-slot="4"
+                      phx-click="swipe_next"
+                      phx-value-message_id={message.id}
+                      disabled={row.active_index == row.swipe_count - 1 or not @access.regenerate?}
+                      aria-label={
+                        dpgettext("chat", "aria label: show this message's next swipe", "Next swipe")
+                      }
+                    >
+                      <.lucide name="chevron-right" />
+                    </button>
+
+                    <button
+                      :if={row.swipe_count > 1 and @access.inspect?}
+                      type="button"
+                      class="chat-message-swipe"
+                      id={"swipe-history-#{message.id}"}
+                      data-radial-item
+                      data-radial-slot="11"
+                      phx-click="open_swipe_inspector"
+                      phx-value-message_id={message.id}
+                      aria-label={
+                        dpgettext(
+                          "chat",
+                          "aria label: open this message's swipe history",
+                          "Swipe history"
+                        )
+                      }
+                      title={
+                        dpgettext(
+                          "chat",
+                          "tooltip: open this message's swipe history",
+                          "Swipe history"
+                        )
+                      }
+                    >
+                      <.lucide name="list-clock" />
+                    </button>
+
+                    <button
+                      :if={row.snapshot? and @access.inspect?}
+                      type="button"
+                      class="chat-message-swipe chat-message-swipe--inspect"
+                      id={"prompt-inspector-#{message.id}"}
+                      data-radial-item
+                      data-radial-slot="10"
+                      interestfor={row.prompt_preview && "prompt-preview-#{message.id}"}
+                      phx-click="open_prompt_inspector"
+                      phx-value-message_id={message.id}
+                      aria-label={
+                        dpgettext(
+                          "chat",
+                          "aria label: inspect the prompt this reply was sent",
+                          "Inspect prompt"
+                        )
+                      }
+                    >
+                      <.lucide name="scan-search" />
+                    </button>
+                    <%!-- `popover="hint"`, so showing it on hover closes no open `auto` popover; a
+                     click opens the inspector instead. --%>
+                    <div
+                      :if={row.snapshot? and @access.inspect? and row.prompt_preview}
+                      id={"prompt-preview-#{message.id}"}
+                      class="chat-message-prompt-preview"
+                      popover="hint"
+                      aria-label={
+                        dpgettext(
+                          "chat",
+                          "aria label: a reply's prompt size breakdown",
+                          "Prompt breakdown"
+                        )
+                      }
+                    >
+                      <PromptInspector.prompt_chart
+                        id={"prompt-preview-#{message.id}-chart"}
+                        class="chat-message-prompt-preview-chart"
+                        chart={row.prompt_preview.chart}
+                        chart_total={row.prompt_preview.chart_total}
+                        caption={row.prompt_preview.caption}
+                        popups={false}
+                      />
+                      <p class="chat-message-prompt-preview-title">
+                        {dpgettext(
+                          "chat",
+                          "heading: prompt breakdown tooltip, the largest sections",
+                          "Largest sections"
+                        )}
+                      </p>
+                      <ol class="chat-message-prompt-preview-list">
+                        <li
+                          :for={section <- row.prompt_preview.top}
+                          id={"prompt-preview-#{message.id}-#{section.key}"}
+                        >
+                          <span class="chat-message-prompt-preview-label">{section.label}</span>
+                          <span class="chat-message-prompt-preview-bar"><span style={
                           "--pct: #{Float.round(section.share * 100, 1)}%; --chart-color: var(--chart-#{section.color})"
                         }></span></span>
-                        <span class="chat-message-prompt-preview-tokens">
-                          {dpngettext(
-                            "chat",
-                            "status: tokens of a prompt section in the breakdown tooltip",
-                            "%{token_count} token",
-                            "%{token_count} tokens",
-                            section.tokens,
-                            token_count: Format.number(section.tokens)
-                          )}
-                        </span>
-                      </li>
-                    </ol>
+                          <span class="chat-message-prompt-preview-tokens">
+                            {dpngettext(
+                              "chat",
+                              "status: tokens of a prompt section in the breakdown tooltip",
+                              "%{token_count} token",
+                              "%{token_count} tokens",
+                              section.tokens,
+                              token_count: Format.number(section.tokens)
+                            )}
+                          </span>
+                        </li>
+                      </ol>
+                    </div>
                   </div>
-                </div>
 
-                <%!--
+                  <%!--
                 Only while the chat is idle: a regenerate mid-stream would race the running generation,
                 and flipping the active body while it writes would hide the text being written. The
                 chat-idle gate is the `#messages` container's `data-generating` (CSS), because stream
                 rows are not re-rendered when `@generating?` flips; the per-message gates stay here.
                 CSS also shows the group on the newest message only.
               --%>
-                <div
-                  :if={
-                    message.author_is_character and not row.generating? and @access.regenerate? and
-                      not editing?(message, @editing_id) and not splitting?(message, @split)
-                  }
-                  class="chat-message-replies"
-                  role="group"
-                  aria-label={
-                    dpgettext("chat", "aria label: toolbar of reply actions", "Reply actions")
-                  }
-                >
-                  <button
-                    type="button"
-                    class="chat-message-action chat-message-guidable"
-                    id={"regenerate-#{message.id}"}
-                    data-radial-item
-                    data-radial-slot="15"
-                    phx-click="regenerate"
-                    phx-value-message_id={message.id}
+                  <div
+                    :if={
+                      message.author_is_character and not row.generating? and @access.regenerate? and
+                        not editing?(message, @editing_id) and not splitting?(message, @split)
+                    }
+                    class="chat-message-replies"
+                    role="group"
                     aria-label={
-                      dpgettext("chat", "aria label: regenerate this reply", "Regenerate this reply")
-                    }
-                    title={
-                      dpgettext("chat", "tooltip: regenerate this reply", "Regenerate this reply")
+                      dpgettext("chat", "aria label: toolbar of reply actions", "Reply actions")
                     }
                   >
-                    <.lucide name="rotate-ccw" />
-                  </button>
-                  <button
-                    type="button"
-                    class="chat-message-action chat-message-continue chat-message-guidable"
-                    id={"continue-#{message.id}"}
-                    data-radial-item
-                    data-radial-slot="2"
-                    phx-click="continue"
-                    phx-value-message_id={message.id}
-                    aria-label={
-                      dpgettext(
-                        "chat",
-                        "aria label: continue writing this message",
-                        "Continue this message"
-                      )
-                    }
-                    title={
-                      dpgettext(
-                        "chat",
-                        "tooltip: continue writing this message",
-                        "Continue (adds a swipe)"
-                      )
-                    }
-                  >
-                    <.lucide name="fast-forward" />
-                  </button>
-                  <button
-                    type="button"
-                    class="chat-message-action chat-message-refine chat-message-guidable"
-                    id={"refine-#{message.id}"}
-                    data-radial-item
-                    data-radial-slot="1"
-                    phx-click="refine_message"
-                    phx-value-message_id={message.id}
-                    aria-label={dgettext("chat", "Rewrite with the composer text as instructions")}
-                    title={dgettext("chat", "Rewrite with the composer text as instructions")}
-                  >
-                    <.lucide name="pencil-sparkles" />
-                  </button>
-                  <button
-                    :if={@access.manage?}
-                    type="button"
-                    class="chat-message-action"
-                    id={"split-scratchpad-#{message.id}"}
-                    phx-click="open_split"
-                    phx-value-message_id={message.id}
-                    phx-value-target="scratchpad"
-                    aria-label={dgettext("chat", "Split the end into a scratchpad")}
-                    title={dgettext("chat", "Split the end into a scratchpad")}
-                  >
-                    <.lucide name="notepad-text-dashed" />
-                  </button>
-                </div>
-              </footer>
-            </article>
-            <div
-              :if={@memory_boundary != nil and message.position == @memory_boundary}
-              class="memory-boundary"
-              id="memory-boundary"
-            >
-              {dpgettext(
+                    <button
+                      type="button"
+                      class="chat-message-action chat-message-guidable"
+                      id={"regenerate-#{message.id}"}
+                      data-radial-item
+                      data-radial-slot="15"
+                      phx-click="regenerate"
+                      phx-value-message_id={message.id}
+                      aria-label={
+                        dpgettext(
+                          "chat",
+                          "aria label: regenerate this reply",
+                          "Regenerate this reply"
+                        )
+                      }
+                      title={
+                        dpgettext("chat", "tooltip: regenerate this reply", "Regenerate this reply")
+                      }
+                    >
+                      <.lucide name="rotate-ccw" />
+                    </button>
+                    <button
+                      type="button"
+                      class="chat-message-action chat-message-continue chat-message-guidable"
+                      id={"continue-#{message.id}"}
+                      data-radial-item
+                      data-radial-slot="2"
+                      phx-click="continue"
+                      phx-value-message_id={message.id}
+                      aria-label={
+                        dpgettext(
+                          "chat",
+                          "aria label: continue writing this message",
+                          "Continue this message"
+                        )
+                      }
+                      title={
+                        dpgettext(
+                          "chat",
+                          "tooltip: continue writing this message",
+                          "Continue (adds a swipe)"
+                        )
+                      }
+                    >
+                      <.lucide name="fast-forward" />
+                    </button>
+                    <button
+                      type="button"
+                      class="chat-message-action chat-message-refine chat-message-guidable"
+                      id={"refine-#{message.id}"}
+                      data-radial-item
+                      data-radial-slot="1"
+                      phx-click="refine_message"
+                      phx-value-message_id={message.id}
+                      aria-label={dgettext("chat", "Rewrite with the composer text as instructions")}
+                      title={dgettext("chat", "Rewrite with the composer text as instructions")}
+                    >
+                      <.lucide name="pencil-sparkles" />
+                    </button>
+                    <button
+                      :if={@access.manage?}
+                      type="button"
+                      class="chat-message-action"
+                      id={"split-scratchpad-#{message.id}"}
+                      phx-click="open_split"
+                      phx-value-message_id={message.id}
+                      phx-value-target="scratchpad"
+                      aria-label={dgettext("chat", "Split the end into a scratchpad")}
+                      title={dgettext("chat", "Split the end into a scratchpad")}
+                    >
+                      <.lucide name="notepad-text-dashed" />
+                    </button>
+                  </div>
+                </footer>
+              </article>
+              <div
+                :if={@memory_boundary != nil and message.position == @memory_boundary}
+                class="memory-boundary"
+                id="memory-boundary"
+              >
+                {dpgettext(
+                  "chat",
+                  "status: last message memory has processed",
+                  "Processed through #%{message_number}",
+                  message_number: Format.number(message.position + 1)
+                )}
+              </div>
+            </li>
+          <% end %>
+        </ol>
+
+        <%!-- The hook owns the ticks and the entry list; patches leave the rail alone. --%>
+        <nav
+          id="message-markers"
+          class="chat-markers"
+          phx-hook=".MessageMarkers"
+          phx-update="ignore"
+          hidden
+          aria-label={
+            dpgettext("chat", "aria label: scroll markers beside the message list", "Message markers")
+          }
+        >
+          <button
+            type="button"
+            id="message-markers-up"
+            class="chat-markers-step"
+            aria-label={
+              dpgettext(
                 "chat",
-                "status: last message memory has processed",
-                "Processed through #%{message_number}",
-                message_number: Format.number(message.position + 1)
-              )}
+                "aria label: scroll to the previous message's start",
+                "Previous message"
+              )
+            }
+            title={
+              dpgettext("chat", "tooltip: scroll to the previous message's start", "Previous message")
+            }
+          >
+            <.lucide name="chevron-up" />
+          </button>
+          <button
+            type="button"
+            id="message-markers-ticks"
+            class="chat-markers-ticks"
+            interestfor="message-markers-panel"
+            popovertarget="message-markers-panel"
+            aria-label={
+              dpgettext("chat", "aria label: open the list of loaded messages", "Message list")
+            }
+          ></button>
+          <button
+            type="button"
+            id="message-markers-down"
+            class="chat-markers-step"
+            aria-label={
+              dpgettext("chat", "aria label: scroll to the next message's start", "Next message")
+            }
+            title={dpgettext("chat", "tooltip: scroll to the next message's start", "Next message")}
+          >
+            <.lucide name="chevron-down" />
+          </button>
+          <button
+            type="button"
+            id="message-markers-bottom"
+            class="chat-markers-step"
+            aria-label={
+              dpgettext("chat", "aria label: scroll to the bottom of the chat", "Jump to the bottom")
+            }
+            title={
+              dpgettext("chat", "tooltip: scroll to the bottom of the chat", "Jump to the bottom")
+            }
+          >
+            <.lucide name="chevrons-down" />
+          </button>
+          <div id="message-markers-panel" class="chat-markers-panel" popover="auto">
+            <div class="chat-markers-heading">
+              {dpgettext("chat", "heading: list of loaded messages beside the scrollbar", "Messages")}
             </div>
-          </li>
-        <% end %>
-      </ol>
+            <ol id="message-markers-entries" class="chat-markers-entries"></ol>
+          </div>
+        </nav>
+      </div>
 
       <%!-- The hook owns this element: it shows, hides and places the toolbar, so patches leave it alone. --%>
       <div
@@ -3313,6 +3657,228 @@ defmodule MythweaverWeb.Chat.Messages do
             const slack = Math.max(0, (this.el.clientHeight - row.offsetHeight) / 2);
             this.el.scrollTop += offset - slack;
             this.js().transition(row, "chat-message-jumped", { time: JUMP_FLASH_MS });
+          },
+        };
+      </script>
+
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".MessageMarkers">
+        const MAX_TICKS = 12;
+        const SNIPPET_CHARS = 120;
+        const EDGE_PX = 1;
+        const ROWS = ':scope > li.chat-message[id^="messages-"]';
+
+        // The list is a popover that the ticks open after a 0.5s dwell (`interestfor`, delay in CSS)
+        // or on a press. The browser, or the `interestfor` polyfill, handles hover, light dismiss and
+        // Escape. The buttons scroll `#messages` directly, and `.MessagesScroll` treats that like any
+        // user scroll (bottom pinning, paging), so the two hooks share no state.
+        export default {
+          mounted() {
+            this.list = document.getElementById("messages");
+            this.up = this.el.querySelector("#message-markers-up");
+            this.ticks = this.el.querySelector("#message-markers-ticks");
+            this.down = this.el.querySelector("#message-markers-down");
+            this.bottom = this.el.querySelector("#message-markers-bottom");
+            this.panel = this.el.querySelector("#message-markers-panel");
+            this.entries = this.el.querySelector("#message-markers-entries");
+            this.frame = null;
+            this.lastPointer = "mouse";
+            this.current = null;
+
+            this.scheduleUpdate = () => {
+              if (this.frame !== null) return;
+              this.frame = requestAnimationFrame(() => {
+                this.frame = null;
+                this.update();
+              });
+            };
+
+            this.list.addEventListener("scroll", this.scheduleUpdate, {
+              passive: true,
+            });
+            this.observer = new MutationObserver(() => {
+              this.scheduleUpdate();
+              if (this.isOpen()) this.renderEntries();
+            });
+            this.observer.observe(this.list, { childList: true });
+            this.resizeObserver = new ResizeObserver(this.scheduleUpdate);
+            this.resizeObserver.observe(this.list);
+
+            this.up.addEventListener("click", () =>
+              this.scrollToRow(this.prevTarget()),
+            );
+            this.down.addEventListener("click", () =>
+              this.scrollToRow(this.nextTarget()),
+            );
+            this.bottom.addEventListener("click", () => {
+              if (this.hasNewer()) this.pushEvent("jump_to_latest", {});
+              else this.list.scrollTop = this.list.scrollHeight;
+            });
+
+            this.panel.addEventListener("toggle", (e) => {
+              this.ticks.setAttribute("aria-expanded", String(e.newState === "open"));
+              if (e.newState === "open") this.opened();
+            });
+
+            this.entries.addEventListener("click", (e) => {
+              const entry = e.target.closest(".chat-markers-entry");
+              if (!entry) return;
+              this.scrollToRow(document.getElementById(entry.dataset.rowId));
+              if (this.lastPointer !== "mouse") this.close();
+            });
+
+            this.el.addEventListener("pointerdown", (e) => {
+              this.lastPointer = e.pointerType;
+            });
+
+            this.update();
+          },
+
+          destroyed() {
+            this.observer.disconnect();
+            this.resizeObserver.disconnect();
+            if (this.frame !== null) cancelAnimationFrame(this.frame);
+            this.list.removeEventListener("scroll", this.scheduleUpdate);
+          },
+
+          hasNewer() {
+            return this.list.dataset.hasNewer === "true";
+          },
+
+          rows() {
+            return [...this.list.querySelectorAll(ROWS)];
+          },
+
+          listTop() {
+            return this.list.getBoundingClientRect().top;
+          },
+
+          atBottom() {
+            const list = this.list;
+            return list.scrollHeight - list.scrollTop - list.clientHeight <= EDGE_PX;
+          },
+
+          update() {
+            const rows = this.rows();
+            this.el.hidden = rows.length < 2;
+            const scrollbar = this.list.offsetWidth - this.list.clientWidth;
+            this.el.style.setProperty("--scrollbar-size", `${scrollbar}px`);
+            if (this.el.hidden) {
+              this.current = null;
+              this.close();
+              return;
+            }
+
+            const top = this.listTop();
+            const atEnd = this.atBottom() && !this.hasNewer();
+            let cur = atEnd
+              ? rows.length - 1
+              : rows.findIndex(
+                  (row) => row.getBoundingClientRect().bottom > top + EDGE_PX,
+                );
+            if (cur < 0) cur = rows.length - 1;
+            this.current = rows[cur];
+
+            const count = Math.min(rows.length, MAX_TICKS);
+            const start = Math.min(
+              Math.max(cur - Math.floor(MAX_TICKS / 2), 0),
+              Math.max(0, rows.length - MAX_TICKS),
+            );
+            while (this.ticks.children.length < count) {
+              const tick = document.createElement("span");
+              tick.className = "chat-markers-tick";
+              tick.setAttribute("aria-hidden", "true");
+              this.ticks.appendChild(tick);
+            }
+            while (this.ticks.children.length > count)
+              this.ticks.lastElementChild.remove();
+            [...this.ticks.children].forEach((tick, i) => {
+              tick.toggleAttribute("data-current", start + i === cur);
+            });
+
+            this.up.disabled = !this.prevTarget();
+            this.down.disabled = !this.nextTarget() || atEnd;
+            this.bottom.disabled = atEnd;
+
+            if (this.isOpen()) this.markCurrentEntry();
+          },
+
+          // Strictly above/below the list's top edge, so a press always moves.
+          prevTarget() {
+            const top = this.listTop();
+            return (
+              this.rows().findLast(
+                (row) => row.getBoundingClientRect().top < top - EDGE_PX,
+              ) ?? null
+            );
+          },
+
+          nextTarget() {
+            const top = this.listTop();
+            return (
+              this.rows().find(
+                (row) => row.getBoundingClientRect().top > top + EDGE_PX,
+              ) ?? null
+            );
+          },
+
+          scrollToRow(row) {
+            if (!row || !this.list.contains(row)) return;
+            this.list.scrollTop += row.getBoundingClientRect().top - this.listTop();
+          },
+
+          isOpen() {
+            return this.panel.matches(":popover-open");
+          },
+
+          close() {
+            if (this.isOpen()) this.panel.hidePopover();
+          },
+
+          // Fills the list, capped to the room above the rail, with the current message in view.
+          opened() {
+            const room = this.el.getBoundingClientRect().bottom - this.listTop() - 16;
+            this.panel.style.setProperty("--markers-panel-max", `${room}px`);
+            this.renderEntries();
+            const entry = this.entries.querySelector('[aria-current="true"]');
+            if (entry) {
+              const offset =
+                entry.getBoundingClientRect().top -
+                this.panel.getBoundingClientRect().top;
+              this.panel.scrollTop +=
+                offset - (this.panel.clientHeight - entry.offsetHeight) / 2;
+            }
+          },
+
+          // Message text is user content: built with textContent only, never innerHTML.
+          renderEntries() {
+            const items = this.rows().map((row) => {
+              const body = row.querySelector(".chat-message-body");
+              const snippet = body
+                ? body.textContent.replace(/\s+/g, " ").trim().slice(0, SNIPPET_CHARS)
+                : "";
+              const button = document.createElement("button");
+              button.type = "button";
+              button.className = "chat-markers-entry";
+              button.dataset.rowId = row.id;
+              button.title = snippet;
+              const name = document.createElement("strong");
+              name.textContent = row.dataset.name ?? "";
+              button.append(name, document.createTextNode(snippet));
+              const li = document.createElement("li");
+              li.appendChild(button);
+              return li;
+            });
+            this.entries.replaceChildren(...items);
+            this.markCurrentEntry();
+          },
+
+          markCurrentEntry() {
+            const id = this.current?.id;
+            for (const entry of this.entries.querySelectorAll(".chat-markers-entry")) {
+              if (entry.dataset.rowId === id)
+                entry.setAttribute("aria-current", "true");
+              else entry.removeAttribute("aria-current");
+            }
           },
         };
       </script>

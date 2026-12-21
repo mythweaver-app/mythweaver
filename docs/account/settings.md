@@ -323,6 +323,8 @@ Language, theme and custom stylesheets. See [Appearance](appearance.md) for how 
 | Setting | Key | Levels | Default | What it does |
 | --- | --- | --- | --- | --- |
 | **Smart justification** | `appearance.smart_justification` | User and site | Off | Justifies chat message text to both edges. Line breaks are chosen for each whole paragraph and words are hyphenated in the app's language, so the spacing stays even. When off, message text has a ragged right edge. |
+| **Show message navigator on desktop** | `appearance.message_navigator_desktop` | User and site | On | Shows the strip of message markers beside the chat's scrollbar on wider screens, tablets included: previous and next message, a tick per message, jump to the bottom, and a list of the loaded messages. See [Messages and swipes](../chats/messages.md#to-move-between-messages). |
+| **Show message navigator on mobile** | `appearance.message_navigator_mobile` | User and site | On | Shows the same strip on phone-sized screens. |
 
 ### Stylesheets
 
