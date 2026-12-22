@@ -380,12 +380,6 @@ msgctxt "button: duplicate the open prompt"
 msgid "Duplicate"
 msgstr "Duplicar"
 
-#: lib/mythweaver_web/live/prompt_live.ex
-#, elixir-autogen, elixir-format
-msgctxt "button: open the import page"
-msgid "Import"
-msgstr "Importar"
-
 #: lib/mythweaver_web/components/prompt_preview.ex
 #, elixir-autogen, elixir-format
 msgctxt "button: prompt preview view, each injection's outcome"
@@ -1581,3 +1575,15 @@ msgstr "El {{user}} de SillyTavern: anchors.player.name."
 msgctxt "tooltip: what a template anchor path holds"
 msgid "True when the responding model's Refine with edits setting is on, so the Refine block asks for find-and-replace edits instead of the whole message."
 msgstr "True cuando el ajuste Refinar con ediciones del modelo que responde está activado, de modo que el bloque Refinar pide ediciones de buscar y reemplazar en lugar del mensaje entero."
+
+#: lib/mythweaver_web/live/prompt_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: icon button that opens the import page"
+msgid "Import"
+msgstr "Importar"
+
+#: lib/mythweaver_web/live/prompt_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: icon button that opens the import page"
+msgid "Import"
+msgstr "Importar"

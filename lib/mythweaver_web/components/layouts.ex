@@ -273,6 +273,12 @@ defmodule MythweaverWeb.Layouts do
          a hint that it can be pulled down; its shadow waits until it is shown. Keyboard focus
          inside it shows it too. */
       @media (--phone) {
+        /* Phones keep the icon-only command palette button. */
+        .top-bar-palette-label,
+        .top-bar-palette-keys {
+          display: none;
+        }
+
         header:scope {
           --edge-reveal: on;
           --top-bar-peek: 3px;
@@ -315,7 +321,6 @@ defmodule MythweaverWeb.Layouts do
       <.link navigate={~p"/"} class="top-bar-brand"><.logo />{Branding.name()}</.link>
       <.button
         size="sm"
-        icon
         id="command-palette-button"
         phx-click={JS.dispatch("shortcuts:palette")}
         aria-label={
@@ -329,6 +334,14 @@ defmodule MythweaverWeb.Layouts do
         }
       >
         <.lucide name="ship-wheel" />
+        <span class="top-bar-palette-label">
+          {pgettext("button: top bar button that opens the command palette", "Commands")}
+        </span>
+        <span class="top-bar-palette-keys">
+          <MythweaverWeb.Shortcuts.keys keys={
+            Enum.find(MythweaverWeb.Shortcuts.all(), &(&1.id == "palette")).keys
+          } />
+        </span>
       </.button>
       <div id="top-bar-menu" class="top-bar-menu drawer drawer--end drawer--laptop" popover>
         <nav

@@ -341,12 +341,6 @@ msgctxt "button: favorite the open character"
 msgid "Favorite"
 msgstr "Favorisieren"
 
-#: lib/mythweaver_web/live/character_live.ex
-#, elixir-autogen, elixir-format
-msgctxt "button: open the import page"
-msgid "Import"
-msgstr "Importieren"
-
 #: lib/mythweaver_web/live/expression_profile_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "button: remove an expression rule"
@@ -739,11 +733,6 @@ msgctxt "tooltip: unfavorite the open character"
 msgid "Remove from favorites"
 msgstr "Aus Favoriten entfernen"
 
-#: lib/mythweaver_web/live/character_live.ex
-#, elixir-autogen, elixir-format
-msgid "Or drop or paste an image here."
-msgstr "Oder ziehe ein Bild hierher oder füge es ein."
-
 #: lib/mythweaver_web/live/expression_profile_live.ex
 #, elixir-autogen, elixir-format
 msgctxt "empty state: list of expression rule profiles"
@@ -875,3 +864,26 @@ msgid "Imported %{sprite_count} sprite"
 msgid_plural "Imported %{sprite_count} sprites"
 msgstr[0] "%{sprite_count} Sprite importiert"
 msgstr[1] "%{sprite_count} Sprites importiert"
+
+#: lib/mythweaver_web/live/character_live.ex
+#, elixir-autogen, elixir-format
+msgid "Click the picture, or drop or paste an image here."
+msgstr "Klicke auf das Bild oder ziehe oder füge hier ein Bild ein."
+
+#: lib/mythweaver_web/live/character_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: icon button that opens the import page"
+msgid "Import"
+msgstr "Importieren"
+
+#: lib/mythweaver_web/live/character_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "button: open the avatar file picker"
+msgid "Choose image"
+msgstr "Bild auswählen"
+
+#: lib/mythweaver_web/live/character_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: icon button that opens the import page"
+msgid "Import"
+msgstr "Importieren"

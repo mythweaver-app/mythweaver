@@ -806,10 +806,17 @@ defmodule MythweaverWeb.CharacterLive do
         border-radius: var(--radius-2);
       }
 
-      /* A native file input doesn't shrink, so on a phone its label ran past the row. */
-      .character-form-avatar label,
-      .character-form-avatar input[type="file"] {
+      .character-form-avatar label {
         max-inline-size: 100%;
+      }
+
+      /* The native file control is hidden; the picture and "Choose image" open its dialog. */
+      .character-form-avatar-input {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
       }
 
       div.character-form-avatar.phx-drop-target-active {
@@ -828,6 +835,7 @@ defmodule MythweaverWeb.CharacterLive do
         object-fit: cover;
         border-radius: var(--radius-2);
         background: var(--primary-accent);
+        cursor: pointer;
       }
 
       .character-form-avatar span.character-form-avatar-placeholder {
@@ -835,23 +843,11 @@ defmodule MythweaverWeb.CharacterLive do
         inline-size: 96px;
         block-size: 128px;
         --avatar-radius: var(--radius-2);
+        cursor: pointer;
       }
 
       .character-form-avatar-error {
         color: var(--destructive);
-      }
-
-      /* "Compact" and "Describe avatar" sit at the end of their field's label line, raised so the
-         small button (taller than the label) clears the editor below. */
-      div.character-form-description,
-      div.character-form-appearance {
-        position: relative;
-      }
-
-      .character-form-label-action {
-        position: absolute;
-        inset-block-start: calc(-1 * var(--size-2));
-        inset-inline-end: 0;
       }
 
       .character-form-appearance-revert {
@@ -888,21 +884,38 @@ defmodule MythweaverWeb.CharacterLive do
             </:switch>
           </.pane_header>
           <.pane_actions>
-            <.button variant="primary" patch={~p"/characters/new"} id="new-character">
+            <.button variant="primary" size="sm" patch={~p"/characters/new"} id="new-character">
               <.lucide name="plus" /> {dpgettext(
                 "characters",
                 "button: create a character",
                 "New character"
               )}
             </.button>
-            <.button navigate={~p"/import"} id="import-character">
-              <.lucide name="upload" /> {dpgettext(
-                "characters",
-                "button: open the import page",
-                "Import"
-              )}
-            </.button>
-            <.bulk_toggle bulk={@bulk} id="characters-bulk-toggle" />
+            <:trailing>
+              <.button
+                icon
+                size="sm"
+                navigate={~p"/import"}
+                id="import-character"
+                title={
+                  dpgettext(
+                    "characters",
+                    "tooltip: icon button that opens the import page",
+                    "Import"
+                  )
+                }
+                aria-label={
+                  dpgettext(
+                    "characters",
+                    "aria label: icon button that opens the import page",
+                    "Import"
+                  )
+                }
+              >
+                <.lucide name="upload" />
+              </.button>
+              <.bulk_toggle bulk={@bulk} id="characters-bulk-toggle" notext />
+            </:trailing>
           </.pane_actions>
           <.bulk_bar bulk={@bulk} id="characters-bulk" />
           <.pane_search
@@ -1142,10 +1155,19 @@ defmodule MythweaverWeb.CharacterLive do
                   />
                   <label for={@uploads.avatar.ref}>
                     {dpgettext("characters", "field label: character avatar upload", "Avatar")}
-                    <.live_file_input upload={@uploads.avatar} />
+                    <.live_file_input upload={@uploads.avatar} class="character-form-avatar-input" />
                   </label>
+                  <.button
+                    type="button"
+                    size="sm"
+                    id="character-form-avatar-choose"
+                    data-avatar-choose
+                  >
+                    <.lucide name="image-up" />
+                    {dpgettext("characters", "button: open the avatar file picker", "Choose image")}
+                  </.button>
                   <p class="character-form-avatar-hint">
-                    {dgettext("characters", "Or drop or paste an image here.")}
+                    {dgettext("characters", "Click the picture, or drop or paste an image here.")}
                   </p>
                   <p
                     :for={
@@ -1180,35 +1202,47 @@ defmodule MythweaverWeb.CharacterLive do
                         this.upload("avatar", files.files);
                       };
                       document.addEventListener("paste", this.onPaste);
+                      // The picture and "Choose image" stand in for the hidden file control.
+                      this.el.addEventListener("click", (event) => {
+                        if (
+                          event.target.closest(
+                            "[data-avatar-choose], img, .character-form-avatar-placeholder",
+                          )
+                        ) {
+                          this.el.querySelector("input[type=file]").click();
+                        }
+                      });
                     },
                     destroyed() {
                       document.removeEventListener("paste", this.onPaste);
                     },
                   };
                 </script>
-                <div class="character-form-description">
-                  <.editor
-                    field={@form[:description]}
-                    label={
-                      dpgettext("characters", "field label: character description", "Description")
-                    }
-                    rows={5}
-                    id="character-form-description"
-                    language="liquid"
-                    spellcheck
-                    completions={@template_completions}
-                  />
-                  <.button
-                    size="sm"
-                    id="character-form-description-compact"
-                    class="character-form-label-action"
-                    phx-click="compact_description"
-                    disabled={@description_compaction != nil}
-                  >
-                    <.lucide name="shrink" />
-                    {dpgettext("characters", "button: compact the character description", "Compact")}
-                  </.button>
-                </div>
+                <.editor
+                  field={@form[:description]}
+                  label={dpgettext("characters", "field label: character description", "Description")}
+                  rows={5}
+                  id="character-form-description"
+                  language="liquid"
+                  spellcheck
+                  completions={@template_completions}
+                >
+                  <:actions>
+                    <.button
+                      size="sm"
+                      id="character-form-description-compact"
+                      phx-click="compact_description"
+                      disabled={@description_compaction != nil}
+                    >
+                      <.lucide name="shrink" />
+                      {dpgettext(
+                        "characters",
+                        "button: compact the character description",
+                        "Compact"
+                      )}
+                    </.button>
+                  </:actions>
+                </.editor>
                 <div class="character-form-appearance">
                   <.editor
                     field={@form[:appearance]}
@@ -1217,32 +1251,33 @@ defmodule MythweaverWeb.CharacterLive do
                     id="character-form-appearance"
                     language="markdown"
                     spellcheck
-                  />
-                  <.button
-                    :if={@describable}
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    id="character-form-appearance-describe"
-                    class="character-form-label-action"
-                    phx-click="describe_avatar"
-                    disabled={@describing?}
                   >
-                    <.lucide name="scan-eye" />
-                    {if @describing?,
-                      do:
-                        dpgettext(
-                          "characters",
-                          "status: avatar description in progress",
-                          "Describing…"
-                        ),
-                      else:
-                        dpgettext(
-                          "characters",
-                          "button: describe the character's avatar",
-                          "Describe avatar"
-                        )}
-                  </.button>
+                    <:actions :if={@describable}>
+                      <.button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        id="character-form-appearance-describe"
+                        phx-click="describe_avatar"
+                        disabled={@describing?}
+                      >
+                        <.lucide name="scan-eye" />
+                        {if @describing?,
+                          do:
+                            dpgettext(
+                              "characters",
+                              "status: avatar description in progress",
+                              "Describing…"
+                            ),
+                          else:
+                            dpgettext(
+                              "characters",
+                              "button: describe the character's avatar",
+                              "Describe avatar"
+                            )}
+                      </.button>
+                    </:actions>
+                  </.editor>
                   <.button
                     :if={@revert?}
                     type="button"

@@ -125,6 +125,10 @@ defmodule MythweaverWeb.Chat.ChatPicker do
         }
       }
       .chat-picker-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--size-2);
         padding: 0.75rem;
         color: var(--muted-foreground);
         font-style: italic;
@@ -337,11 +341,23 @@ defmodule MythweaverWeb.Chat.ChatPicker do
           </.pane_search>
         </div>
 
-        <p :if={@chats == [] and @shared_chats == []} class="chat-picker-empty">
-          {if @filtering?,
-            do: dpgettext("chat", "empty state: chat filter matches nothing", "No matching chats"),
-            else: dpgettext("chat", "empty state: viewer has no chats", "No chats yet")}
-        </p>
+        <div :if={@chats == [] and @shared_chats == []} class="chat-picker-empty">
+          <span>
+            {if @filtering?,
+              do: dpgettext("chat", "empty state: chat filter matches nothing", "No matching chats"),
+              else: dpgettext("chat", "empty state: viewer has no chats", "No chats yet")}
+          </span>
+          <.button
+            :if={not @filtering?}
+            variant="primary"
+            size="sm"
+            id="chat-picker-empty-new"
+            phx-click="new_chat"
+          >
+            <.lucide name="square-pen" />
+            {dpgettext("chat", "button: create a role-play chat from the empty list", "New chat")}
+          </.button>
+        </div>
 
         <ul
           :if={@chats != []}

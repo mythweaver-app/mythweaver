@@ -255,7 +255,12 @@ defmodule MythweaverWeb.PromptOutletLive do
             </:switch>
           </.pane_header>
           <.pane_actions>
-            <.button variant="primary" patch={~p"/prompts/outlets/new"} id="new-prompt-outlet">
+            <.button
+              variant="primary"
+              size="sm"
+              patch={~p"/prompts/outlets/new"}
+              id="new-prompt-outlet"
+            >
               <.lucide name="plus" /> {dpgettext(
                 "prompts",
                 "button: create a custom prompt outlet",

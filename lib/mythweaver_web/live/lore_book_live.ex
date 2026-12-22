@@ -1957,17 +1957,28 @@ defmodule MythweaverWeb.LoreBookLive do
             <.button size="sm" patch={new_entry_path(@editing_book)} id="new-lore-entry-standalone">
               <.lucide name="plus" /> {dpgettext("lore", "button: create a lore entry", "New entry")}
             </.button>
-            <.button size="sm" navigate={~p"/import"} id="import-lore">
-              <.lucide name="upload" /> {dpgettext("lore", "button: open the import page", "Import")}
-            </.button>
-            <.bulk_toggle bulk={@bulk} id="lore-bulk-toggle" />
+            <:trailing>
+              <.button
+                icon
+                size="sm"
+                navigate={~p"/import"}
+                id="import-lore"
+                title={dpgettext("lore", "tooltip: icon button that opens the import page", "Import")}
+                aria-label={
+                  dpgettext("lore", "aria label: icon button that opens the import page", "Import")
+                }
+              >
+                <.lucide name="upload" />
+              </.button>
+              <.bulk_toggle bulk={@bulk} id="lore-bulk-toggle" notext />
+            </:trailing>
           </.pane_actions>
           <.bulk_bar bulk={@bulk} id="lore-bulk" />
 
           <.pane_search
             id="lore-book-filter"
             form={@filter_form}
-            placeholder={dgettext("lore", "Book name, or entry name, content or keyword")}
+            placeholder={dpgettext("lore", "placeholder: filter the lore tree", "Books and entries")}
           >
             <.tag_filter
               id="lore-filter-tags"

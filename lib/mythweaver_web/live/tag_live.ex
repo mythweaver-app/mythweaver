@@ -432,10 +432,12 @@ defmodule MythweaverWeb.TagLive do
         >
           <.pane_header title={dpgettext("tags", "heading: tag manager list", "Tags")} />
           <.pane_actions>
-            <.button variant="primary" patch={~p"/tags/new"} id="new-tag">
+            <.button variant="primary" size="sm" patch={~p"/tags/new"} id="new-tag">
               <.lucide name="plus" /> {dpgettext("tags", "button: create a new tag", "New tag")}
             </.button>
-            <.bulk_toggle bulk={@bulk} id="tags-bulk-toggle" />
+            <:trailing>
+              <.bulk_toggle bulk={@bulk} id="tags-bulk-toggle" notext />
+            </:trailing>
           </.pane_actions>
           <.bulk_bar bulk={@bulk} id="tags-bulk" />
           <.pane_search

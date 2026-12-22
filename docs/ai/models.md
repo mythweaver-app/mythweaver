@@ -196,7 +196,7 @@ These limits stop a generation that takes too long. Values are in seconds; empty
 | **Background: stall** | As for chat, for memory and caption jobs. | 120 |
 | **Background: total** | The longest a memory or caption job may run. | No limit for memory, 600 for captions |
 
-"Chat" covers replies, regenerations, continues, refines and Chat with Mythweaver. "Background" covers memory work and image captions. The connection's **Request timeout (ms)** still ends a request that sends nothing at all for that long.
+"Chat" covers replies, regenerations, continues, refines and Chat with Mythweaver. "Background" covers memory work and image captions. The connection's **Request timeout (seconds)** still ends a request that sends nothing at all for that long.
 
 While a backend that reports its own queue (such as BeaverNet) says the request is still waiting in line, the first-token limit starts over with every report, so time spent in the provider's queue does not count against it. The total limit still counts from the start.
 

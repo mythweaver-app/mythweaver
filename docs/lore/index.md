@@ -34,7 +34,7 @@ When one entry is reachable through several books in the same chat, it is used o
 
 **Lore** at `/lore` shows a tree of your books with their entries, and the **Unlinked** folder. Select a book or entry to edit it in the pane beside the tree.
 
-- **New book**, **New entry** and **Import** sit at the top of the tree. Import opens the import page; see [Import and export](../tools/import-export.md).
+- **New book** and **New entry** sit at the top of the tree, with the Import (upload) and bulk select icons at the end of the row. Import opens the import page; see [Import and export](../tools/import-export.md).
 - The search box finds books by name, and entries by name, content or keyword.
 - Drag an entry onto another book to move it there. Hold Cmd/Ctrl while dropping to copy it into that book instead, so it belongs to both.
 - A book's entry list has the columns **On**, **Name**, **Activation**, **Position**, **Trigger** and **Order**. Clicking a column header sorts the list for viewing only; while it is sorted, drag to reorder is off. **Back to book order** restores it.

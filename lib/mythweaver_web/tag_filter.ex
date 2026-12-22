@@ -82,9 +82,15 @@ defmodule MythweaverWeb.TagFilter do
     <.tag_input
       id={@id}
       name={@name}
-      label={dpgettext("tags", "field label: tag filter of a list", "Tags")}
+      aria_label={dpgettext("tags", "aria label: tag filter of a list", "Tags")}
       mode="filter"
-      placeholder="series:metroid  -color:red  character:*"
+      placeholder={dpgettext("tags", "placeholder: tag filter of a list", "Filter by tag")}
+      title={
+        dgettext(
+          "tags",
+          "Examples: series:metroid, -color:red to exclude, character:* for any tag in a namespace."
+        )
+      }
       values={@values}
       vocabulary={@vocabulary}
       errors={@errors}

@@ -491,11 +491,18 @@ defmodule MythweaverWeb.MemoryProfileLive do
             </:switch>
           </.pane_header>
           <.pane_actions>
-            <.button variant="primary" patch={~p"/memory/profiles/new"} id="new-memory-profile">
+            <.button
+              variant="primary"
+              size="sm"
+              patch={~p"/memory/profiles/new"}
+              id="new-memory-profile"
+            >
               <.lucide name="plus" />
               {dpgettext("memory", "button: create a memory profile", "New profile")}
             </.button>
-            <.bulk_toggle bulk={@bulk} id="memory-profiles-bulk-toggle" />
+            <:trailing>
+              <.bulk_toggle bulk={@bulk} id="memory-profiles-bulk-toggle" notext />
+            </:trailing>
           </.pane_actions>
           <.bulk_bar bulk={@bulk} id="memory-profiles-bulk" />
           <.pane_search

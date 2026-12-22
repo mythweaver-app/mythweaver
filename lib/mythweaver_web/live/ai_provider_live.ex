@@ -658,9 +658,11 @@ defmodule MythweaverWeb.AIProviderLive do
         },
         %Field{
           key: :request_timeout_ms,
-          label: dpgettext("ai", "field label: AI connection request timeout in milliseconds", "Request timeout (ms)"),
+          label: dpgettext("ai", "field label: AI connection request timeout in seconds", "Request timeout (seconds)"),
           type: :number,
-          min: 1
+          min: 0.001,
+          step: "any",
+          cast: &seconds_to_ms/1
         }
       ]
     }
@@ -677,6 +679,7 @@ defmodule MythweaverWeb.AIProviderLive do
     {attrs, headers_ok?} =
       params
       |> Map.drop(["extra_headers", "extra_body"])
+      |> timeout_to_ms()
       |> reject_blank_api_key()
       |> JSONText.put_map("extra_headers", params["extra_headers"] || socket.assigns.headers_json)
 
@@ -694,6 +697,37 @@ defmodule MythweaverWeb.AIProviderLive do
       headers_json: params["extra_headers"] || socket.assigns.headers_json,
       body_json: params["extra_body"] || socket.assigns.body_json
     )
+  end
+
+  # The form asks for seconds; the schema stores milliseconds.
+  defp timeout_to_ms(%{"request_timeout_s" => seconds} = attrs) do
+    attrs |> Map.delete("request_timeout_s") |> Map.put("request_timeout_ms", seconds_to_ms(seconds))
+  end
+
+  defp timeout_to_ms(attrs), do: attrs
+
+  # Seconds as typed → milliseconds; unparseable text passes through so the changeset rejects it.
+  defp seconds_to_ms(text) do
+    case Float.parse(String.trim(text)) do
+      {seconds, ""} -> round(seconds * 1000)
+      _ -> text
+    end
+  end
+
+  defp timeout_seconds(nil), do: nil
+  defp timeout_seconds(ms) when is_integer(ms), do: if(rem(ms, 1000) == 0, do: div(ms, 1000), else: ms / 1000)
+
+  defp timeout_seconds(text) when is_binary(text) do
+    case Integer.parse(text) do
+      {ms, ""} -> timeout_seconds(ms)
+      _ -> text
+    end
+  end
+
+  # The Advanced section opens by itself only when it holds something.
+  defp advanced_open?(assigns) do
+    Enum.any?([assigns.headers_json, assigns.body_json], &(String.trim(&1) not in ["", "{}"])) or
+      assigns.form[:prompt_progress].value in [true, "true"]
   end
 
   defp reject_blank_api_key(attrs) do
@@ -1470,14 +1504,16 @@ defmodule MythweaverWeb.AIProviderLive do
           </.pane_header>
 
           <.pane_actions>
-            <.button variant="primary" patch={~p"/ai/providers/new"} id="new-ai-provider">
+            <.button variant="primary" size="sm" patch={~p"/ai/providers/new"} id="new-ai-provider">
               <.lucide name="plus" /> {dpgettext(
                 "ai",
                 "button: create an AI connection",
                 "New connection"
               )}
             </.button>
-            <.bulk_toggle bulk={@bulk} id="providers-bulk-toggle" />
+            <:trailing>
+              <.bulk_toggle bulk={@bulk} id="providers-bulk-toggle" notext />
+            </:trailing>
           </.pane_actions>
           <.bulk_bar bulk={@bulk} id="providers-bulk" />
 
@@ -1584,144 +1620,214 @@ defmodule MythweaverWeb.AIProviderLive do
                   row={@editing_provider}
                   kind={:connection}
                 />
-                <.input
-                  field={@form[:name]}
-                  type="text"
-                  label={dpgettext("ai", "field label: name of an AI connection", "Name")}
-                  id="ai-provider-form-name"
-                  required
-                />
-                <.input
-                  field={@form[:adapter]}
-                  type="select"
-                  label={dpgettext("ai", "field label: API type of an AI connection", "Adapter")}
-                  options={registry_options(Adapter.adapters())}
-                  id="ai-provider-form-adapter"
-                />
-                <.input
-                  field={@form[:thinking_dialect]}
-                  type="select"
-                  label={
-                    dpgettext(
-                      "ai",
-                      "field label: how an AI connection sends the thinking setting",
-                      "Thinking dialect"
-                    )
-                  }
-                  prompt={dgettext("ai", "None (thinking setting not sent)")}
-                  options={registry_options(ThinkingDialect.dialects())}
-                  id="ai-provider-form-thinking_dialect"
-                />
-                <.input
-                  field={@form[:sampler_dialect]}
-                  type="select"
-                  label={
-                    dpgettext(
-                      "ai",
-                      "field label: how an AI connection names sampler settings",
-                      "Sampler dialect"
-                    )
-                  }
-                  prompt={dgettext("ai", "Generic (canonical names: vLLM, TabbyAPI, others)")}
-                  options={registry_options(SamplerDialect.dialects())}
-                  id="ai-provider-form-sampler_dialect"
+                <.field_row id="ai-provider-form-identity-row">
+                  <:field size="wide">
+                    <.input
+                      field={@form[:name]}
+                      type="text"
+                      label={dpgettext("ai", "field label: name of an AI connection", "Name")}
+                      id="ai-provider-form-name"
+                      required
+                    />
+                  </:field>
+                  <:field>
+                    <.input
+                      field={@form[:adapter]}
+                      type="select"
+                      label={dpgettext("ai", "field label: API type of an AI connection", "Adapter")}
+                      options={registry_options(Adapter.adapters())}
+                      id="ai-provider-form-adapter"
+                    />
+                  </:field>
+                </.field_row>
+                <.field_row id="ai-provider-form-endpoint-row">
+                  <:field size="wide">
+                    <.input
+                      field={@form[:base_url]}
+                      type="text"
+                      label={
+                        dpgettext("ai", "field label: base URL of an AI connection's API", "Base URL")
+                      }
+                      id="ai-provider-form-base_url"
+                      placeholder="http://localhost:8080/v1"
+                      required
+                    />
+                  </:field>
+                  <:field size="wide">
+                    <.input
+                      type="password"
+                      name="provider[api_key]"
+                      id="ai-provider-form-api_key"
+                      label={
+                        if @editing_provider,
+                          do: dgettext("ai", "API key (leave blank to keep the stored key)"),
+                          else:
+                            dpgettext(
+                              "ai",
+                              "field label: API key of a new AI connection",
+                              "API key"
+                            )
+                      }
+                      value={@api_key_input.value}
+                    />
+                  </:field>
+                </.field_row>
+                <.section_header>
+                  {dpgettext(
+                    "ai",
+                    "heading: wire format settings of an AI connection",
+                    "Request format"
+                  )}
+                </.section_header>
+                <.field_row id="ai-provider-form-dialect-row">
+                  <:field>
+                    <.input
+                      field={@form[:thinking_dialect]}
+                      type="select"
+                      label={
+                        dpgettext(
+                          "ai",
+                          "field label: how an AI connection sends the thinking setting",
+                          "Thinking dialect"
+                        )
+                      }
+                      prompt={dgettext("ai", "None (thinking setting not sent)")}
+                      options={registry_options(ThinkingDialect.dialects())}
+                      id="ai-provider-form-thinking_dialect"
+                    />
+                  </:field>
+                  <:field>
+                    <.input
+                      field={@form[:sampler_dialect]}
+                      type="select"
+                      label={
+                        dpgettext(
+                          "ai",
+                          "field label: how an AI connection names sampler settings",
+                          "Sampler dialect"
+                        )
+                      }
+                      prompt={dgettext("ai", "Generic (canonical names: vLLM, TabbyAPI, others)")}
+                      options={registry_options(SamplerDialect.dialects())}
+                      id="ai-provider-form-sampler_dialect"
+                    >
+                      <:hint>
+                        {dgettext(
+                          "ai",
+                          "How sampler settings are named on the wire. llama.cpp renames repetition penalties and converts dynamic temperature; OpenAI (strict) sends only the parameters OpenAI accepts."
+                        )}
+                      </:hint>
+                    </.input>
+                  </:field>
+                </.field_row>
+                <.section_header>
+                  {dpgettext("ai", "heading: limit settings of an AI connection", "Limits")}
+                </.section_header>
+                <.field_row id="ai-provider-form-limits-row">
+                  <:field>
+                    <.input
+                      field={@form[:priority]}
+                      type="select"
+                      label={
+                        dpgettext("ai", "field label: AI connection selection priority", "Priority")
+                      }
+                      options={Enum.map(1..5, &{Format.number(&1), &1})}
+                      id="ai-provider-form-priority"
+                    >
+                      <:hint>
+                        {dgettext(
+                          "ai",
+                          "1 to 5, lower is preferred. A model uses its lowest-numbered enabled connection while one is available."
+                        )}
+                      </:hint>
+                    </.input>
+                  </:field>
+                  <:field>
+                    <.input
+                      type="number"
+                      name="provider[request_timeout_s]"
+                      id="ai-provider-form-request_timeout_s"
+                      label={
+                        dpgettext(
+                          "ai",
+                          "field label: AI connection request timeout in seconds",
+                          "Request timeout (seconds)"
+                        )
+                      }
+                      min="0.001"
+                      step="any"
+                      value={timeout_seconds(@form[:request_timeout_ms].value)}
+                      errors={translate_errors(@form.errors, :request_timeout_ms)}
+                    />
+                  </:field>
+                  <:field>
+                    <.input
+                      field={@form[:max_concurrency]}
+                      type="number"
+                      label={
+                        dpgettext(
+                          "ai",
+                          "field label: AI connection concurrency limit",
+                          "Max concurrent generations"
+                        )
+                      }
+                      id="ai-provider-form-max_concurrency"
+                      min="1"
+                    />
+                  </:field>
+                </.field_row>
+                <.disclosure
+                  id={"ai-provider-form-advanced-#{(@editing_provider && @editing_provider.id) || "new"}"}
+                  open={advanced_open?(assigns)}
+                  class="ai-provider-form-advanced"
                 >
-                  <:hint>
-                    {dgettext(
+                  <:title>
+                    {dpgettext(
                       "ai",
-                      "How sampler settings are named on the wire. llama.cpp renames repetition penalties and converts dynamic temperature; OpenAI (strict) sends only the parameters OpenAI accepts."
+                      "heading: rarely changed settings of an AI connection",
+                      "Advanced"
                     )}
-                  </:hint>
-                </.input>
-                <.input
-                  field={@form[:base_url]}
-                  type="text"
-                  label={
-                    dpgettext("ai", "field label: base URL of an AI connection's API", "Base URL")
-                  }
-                  id="ai-provider-form-base_url"
-                  placeholder="http://localhost:8080/v1"
-                  required
-                />
-                <.input
-                  type="password"
-                  name="provider[api_key]"
-                  id="ai-provider-form-api_key"
-                  label={dgettext("ai", "API key (leave blank to keep the stored key)")}
-                  value={@api_key_input.value}
-                />
-                <.input
-                  field={@form[:priority]}
-                  type="select"
-                  label={dpgettext("ai", "field label: AI connection selection priority", "Priority")}
-                  options={Enum.map(1..5, &{Format.number(&1), &1})}
-                  id="ai-provider-form-priority"
-                />
-                <.input
-                  field={@form[:request_timeout_ms]}
-                  type="number"
-                  label={
-                    dpgettext(
-                      "ai",
-                      "field label: AI connection request timeout in milliseconds",
-                      "Request timeout (ms)"
-                    )
-                  }
-                  id="ai-provider-form-request_timeout_ms"
-                  min="1"
-                />
-                <.input
-                  field={@form[:max_concurrency]}
-                  type="number"
-                  label={
-                    dpgettext(
-                      "ai",
-                      "field label: AI connection concurrency limit",
-                      "Max concurrent generations"
-                    )
-                  }
-                  id="ai-provider-form-max_concurrency"
-                  min="1"
-                />
-                <.editor
-                  name="provider[extra_headers]"
-                  id="ai-provider-form-extra_headers"
-                  label={
-                    dpgettext(
-                      "ai",
-                      "field label: extra HTTP headers of an AI connection",
-                      "Extra headers (JSON object)"
-                    )
-                  }
-                  rows={3}
-                  language="json"
-                  line_numbers
-                  value={@headers_json}
-                  errors={translate_errors(@form.errors, :extra_headers)}
-                />
-                <.editor
-                  name="provider[extra_body]"
-                  id="ai-provider-form-extra_body"
-                  label={
-                    dpgettext(
-                      "ai",
-                      "field label: extra request body of an AI connection",
-                      "Extra body (JSON object)"
-                    )
-                  }
-                  rows={3}
-                  language="json"
-                  line_numbers
-                  value={@body_json}
-                  errors={translate_errors(@form.errors, :extra_body)}
-                />
-                <.input
-                  :if={prompt_progress?(@form[:adapter].value)}
-                  field={@form[:prompt_progress]}
-                  type="checkbox"
-                  label={dgettext("ai", "Report prompt progress (llama.cpp and TabbyAPI only)")}
-                  id="ai-provider-form-prompt_progress"
-                />
+                  </:title>
+                  <.editor
+                    name="provider[extra_headers]"
+                    id="ai-provider-form-extra_headers"
+                    label={
+                      dpgettext(
+                        "ai",
+                        "field label: extra HTTP headers of an AI connection",
+                        "Extra headers (JSON object)"
+                      )
+                    }
+                    rows={3}
+                    language="json"
+                    line_numbers
+                    value={@headers_json}
+                    errors={translate_errors(@form.errors, :extra_headers)}
+                  />
+                  <.editor
+                    name="provider[extra_body]"
+                    id="ai-provider-form-extra_body"
+                    label={
+                      dpgettext(
+                        "ai",
+                        "field label: extra request body of an AI connection",
+                        "Extra body (JSON object)"
+                      )
+                    }
+                    rows={3}
+                    language="json"
+                    line_numbers
+                    value={@body_json}
+                    errors={translate_errors(@form.errors, :extra_body)}
+                  />
+                  <.input
+                    :if={prompt_progress?(@form[:adapter].value)}
+                    field={@form[:prompt_progress]}
+                    type="checkbox"
+                    label={dgettext("ai", "Report prompt progress (llama.cpp and TabbyAPI only)")}
+                    id="ai-provider-form-prompt_progress"
+                  />
+                </.disclosure>
                 <.input
                   field={@form[:enabled]}
                   type="checkbox"

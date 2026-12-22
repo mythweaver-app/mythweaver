@@ -4426,3 +4426,9 @@ msgstr "(%{done_amount}+%{pending_amount}/%{total_amount})"
 msgctxt "tooltip: last message memory has processed"
 msgid "Processed up to #%{message_number}"
 msgstr "Procesado hasta el n.º %{message_number}"
+
+#: lib/mythweaver_web/components/chat/chat_picker.ex
+#, elixir-autogen, elixir-format
+msgctxt "button: create a role-play chat from the empty list"
+msgid "New chat"
+msgstr "Nuevo chat"

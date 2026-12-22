@@ -468,7 +468,7 @@ defmodule MythweaverWeb.PromptBlockLive do
             </:switch>
           </.pane_header>
           <.pane_actions>
-            <.button variant="primary" patch={~p"/prompts/blocks/new"} id="new-prompt-block">
+            <.button variant="primary" size="sm" patch={~p"/prompts/blocks/new"} id="new-prompt-block">
               <.lucide name="plus" /> {dpgettext(
                 "prompts",
                 "button: create a prompt block",

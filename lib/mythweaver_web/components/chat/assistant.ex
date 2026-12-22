@@ -24,6 +24,11 @@ defmodule MythweaverWeb.Chat.Assistant do
   attr :model_error, :atom, default: nil, doc: "why no model can run the assistant (`Assistant.model/2`), or nil"
   attr :model_notice, :string, default: nil, doc: "the text shown for `model_error`"
 
+  attr :setup, :map,
+    default: nil,
+    doc:
+      "first-run progress (`%{connection?:, model?:, character?:}`) while nothing can run a model; replaces the composer with a checklist"
+
   attr :settings_form, :any,
     default: nil,
     doc: "the landing settings form (`as: :assistant_landing`); nil closes the modal"
@@ -33,6 +38,8 @@ defmodule MythweaverWeb.Chat.Assistant do
   attr :model_label, :string, default: nil, doc: "the gear button's label: the picked model; defaults to \"Default\""
 
   def assistant_landing(assigns) do
+    assigns = assign(assigns, :next_step, assigns.setup && next_setup_step(assigns.setup))
+
     ~H"""
     <style :type={MythweaverWeb.ColocatedScopedCSS} lower-bound="none">
       section:scope {
@@ -75,6 +82,35 @@ defmodule MythweaverWeb.Chat.Assistant do
         border-radius: var(--radius-2);
         background: var(--surface-2);
         text-align: center;
+      }
+
+      .assistant-setup {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: var(--size-2);
+        inline-size: min(40rem, 100%);
+        margin: 0;
+        padding: 0;
+      }
+
+      .assistant-setup > li {
+        display: flex;
+        align-items: center;
+        gap: var(--size-2);
+        padding: 0;
+      }
+
+      .assistant-setup > li > span {
+        flex: 1;
+      }
+
+      .assistant-setup-done {
+        color: var(--muted-foreground);
+      }
+
+      .assistant-setup-done > .iconex {
+        color: var(--primary-accent);
       }
 
       .assistant-landing-form {
@@ -152,14 +188,68 @@ defmodule MythweaverWeb.Chat.Assistant do
       </p>
       <p :if={@model_error} id="assistant-model-notice" class="assistant-landing-notice">
         <span>{@model_notice}</span>
-        <.button variant="primary" size="sm" navigate={~p"/ai/providers/new"}>
+        <.button
+          :if={@model_error != :no_model}
+          variant="primary"
+          size="sm"
+          navigate={~p"/ai/providers/new"}
+        >
           {pgettext("button: go create an AI connection", "Add a connection")}
         </.button>
-        <.button size="sm" navigate={~p"/settings/models"}>
+        <.button :if={@model_error != :no_model} size="sm" navigate={~p"/settings/models"}>
           {pgettext("button: go to the model settings", "Settings")}
         </.button>
       </p>
-      <div class="assistant-landing-form">
+      <ol :if={@setup} id="assistant-setup" class="assistant-setup">
+        <li id="assistant-setup-connection" class={@setup.connection? && "assistant-setup-done"}>
+          <.lucide :if={@setup.connection?} name="circle-check" />
+          <.lucide :if={!@setup.connection?} name="circle" />
+          <span>{gettext("Add a connection to an AI server.")}</span>
+          <.button
+            size="sm"
+            variant={if @next_step == :connection, do: "primary", else: "secondary"}
+            navigate={~p"/ai/providers/new"}
+          >
+            {pgettext("button: go create an AI connection", "Add a connection")}
+          </.button>
+        </li>
+        <li id="assistant-setup-model" class={@setup.model? && "assistant-setup-done"}>
+          <.lucide :if={@setup.model?} name="circle-check" />
+          <.lucide :if={!@setup.model?} name="circle" />
+          <span>{gettext("Add a model and link it to the connection.")}</span>
+          <.button
+            size="sm"
+            variant={if @next_step == :model, do: "primary", else: "secondary"}
+            navigate={~p"/ai/models/new"}
+          >
+            {pgettext("button: go create an AI model", "Add a model")}
+          </.button>
+        </li>
+        <li id="assistant-setup-character" class={@setup.character? && "assistant-setup-done"}>
+          <.lucide :if={@setup.character?} name="circle-check" />
+          <.lucide :if={!@setup.character?} name="circle" />
+          <span>{gettext("Create a character to talk to.")}</span>
+          <.button
+            size="sm"
+            variant={if @next_step == :character, do: "primary", else: "secondary"}
+            navigate={~p"/characters/new"}
+          >
+            {pgettext("button: go create a character", "Create a character")}
+          </.button>
+        </li>
+        <li id="assistant-setup-chat">
+          <.lucide name="circle" />
+          <span>{pgettext("list item: first-run step that starts a chat", "Start a chat.")}</span>
+          <.button
+            size="sm"
+            variant={if @next_step == :chat, do: "primary", else: "secondary"}
+            phx-click="new_chat"
+          >
+            {pgettext("button: create a role-play chat", "New chat")}
+          </.button>
+        </li>
+      </ol>
+      <div :if={@setup == nil} class="assistant-landing-form">
         <.composer
           form={@form}
           placeholder={
@@ -169,7 +259,7 @@ defmodule MythweaverWeb.Chat.Assistant do
           send_disabled?={@model_error != nil}
         />
       </div>
-      <div class="assistant-landing-options">
+      <div :if={@setup == nil} class="assistant-landing-options">
         <.button
           size="sm"
           id="assistant-landing-settings"
@@ -219,6 +309,16 @@ defmodule MythweaverWeb.Chat.Assistant do
       </.modal>
     </section>
     """
+  end
+
+  # The first step of the first-run checklist still to do; starting a chat is never done.
+  defp next_setup_step(setup) do
+    cond do
+      !setup.connection? -> :connection
+      !setup.model? -> :model
+      !setup.character? -> :character
+      true -> :chat
+    end
   end
 
   attr :chat, Chat, required: true

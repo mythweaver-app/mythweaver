@@ -322,13 +322,16 @@ defmodule MythweaverWeb.SidePromptSetLive do
           <.pane_actions>
             <.button
               variant="primary"
+              size="sm"
               patch={~p"/memory/side-prompt-sets/new"}
               id="new-side-prompt-set"
             >
               <.lucide name="plus" />
               {dpgettext("memory", "button: create a side prompt set", "New set")}
             </.button>
-            <.bulk_toggle bulk={@bulk} id="side-prompt-sets-bulk-toggle" />
+            <:trailing>
+              <.bulk_toggle bulk={@bulk} id="side-prompt-sets-bulk-toggle" notext />
+            </:trailing>
           </.pane_actions>
           <.bulk_bar bulk={@bulk} id="side-prompt-sets-bulk" />
           <.pane_search

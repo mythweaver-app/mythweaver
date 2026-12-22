@@ -1445,10 +1445,12 @@ defmodule MythweaverWeb.AIModelLive do
           </.pane_header>
 
           <.pane_actions>
-            <.button variant="primary" patch={~p"/ai/models/new"} id="new-ai-model">
+            <.button variant="primary" size="sm" patch={~p"/ai/models/new"} id="new-ai-model">
               <.lucide name="plus" /> {dpgettext("ai", "button: create an AI model", "New model")}
             </.button>
-            <.bulk_toggle bulk={@bulk} id="models-bulk-toggle" />
+            <:trailing>
+              <.bulk_toggle bulk={@bulk} id="models-bulk-toggle" notext />
+            </:trailing>
           </.pane_actions>
           <.bulk_bar bulk={@bulk} id="models-bulk" />
 

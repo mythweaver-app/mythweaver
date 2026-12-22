@@ -401,11 +401,18 @@ defmodule MythweaverWeb.SidePromptLive do
             </:switch>
           </.pane_header>
           <.pane_actions>
-            <.button variant="primary" patch={~p"/memory/side-prompts/new"} id="new-side-prompt">
+            <.button
+              variant="primary"
+              size="sm"
+              patch={~p"/memory/side-prompts/new"}
+              id="new-side-prompt"
+            >
               <.lucide name="plus" />
               {dpgettext("memory", "button: create a side prompt", "New side prompt")}
             </.button>
-            <.bulk_toggle bulk={@bulk} id="side-prompts-bulk-toggle" />
+            <:trailing>
+              <.bulk_toggle bulk={@bulk} id="side-prompts-bulk-toggle" notext />
+            </:trailing>
           </.pane_actions>
           <.bulk_bar bulk={@bulk} id="side-prompts-bulk" />
           <.pane_search

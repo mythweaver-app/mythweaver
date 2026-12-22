@@ -81,6 +81,17 @@ defmodule MythweaverWeb.AIProviderLiveTest do
       assert has_element?(view, "#ai-provider-placeholder")
     end
 
+    test "the timeout is typed and shown in seconds", %{scope: scope, conn: conn} do
+      provider = provider!(scope, "Local llama")
+      {:ok, provider} = AI.update_provider(scope, provider, %{request_timeout_ms: 30_000})
+
+      {:ok, view, _html} = live(conn, ~p"/ai/providers/#{provider.id}/edit")
+      assert has_element?(view, "#ai-provider-form-request_timeout_s[value='30']")
+
+      view |> form("#ai-provider-form", provider: %{request_timeout_s: "1.5"}) |> render_submit()
+      assert AI.get_provider!(provider.id).request_timeout_ms == 1500
+    end
+
     test "creates a connection, round-tripping every attribute", %{scope: scope, conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/ai/providers/new")
 
@@ -92,7 +103,7 @@ defmodule MythweaverWeb.AIProviderLiveTest do
           base_url: "http://localhost:8080/v1/",
           api_key: "sk-test",
           priority: "1",
-          request_timeout_ms: "30000",
+          request_timeout_s: "30",
           max_concurrency: "3",
           prompt_progress: "true",
           # Opposite to the schema default, so a dropped field cannot masquerade as a round trip.

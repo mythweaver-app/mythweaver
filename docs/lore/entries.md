@@ -105,13 +105,13 @@ Prompt blocks read the activated lore through `anchors.lore` slots such as `befo
 | **Secondary keywords** / **Logic** | An optional second keyword list and how it filters a primary match. |
 | **Scan depth** | Recent messages searched. Empty inherits. |
 | **Case sensitive** / **Whole words** | Keyword matching rules. **Default** follows the global setting. |
-| **Cannot be activated by recursion** | The entry activates only from the chat messages. See [Recursion](timing.md#recursion). |
-| **Content does not feed recursion** | This entry's text is not searched for other entries' keywords. |
-| **Ignore budget** | Never dropped for exceeding a token budget. |
-| **Trigger only (activates and triggers other entries, never inserted)** | The entry activates as usual, so its text can trigger other entries and it counts toward its pools, but its text never goes into the prompt or the budget. |
+| **Cannot be activated by recursion** | Under **Advanced**. The entry activates only from the chat messages. See [Recursion](timing.md#recursion). |
+| **Content does not feed recursion** | Under **Advanced**. This entry's text is not searched for other entries' keywords. |
+| **Ignore budget** | Under **Advanced**. Never dropped for exceeding a token budget. |
+| **Trigger only (activates and triggers other entries, never inserted)** | Under **Advanced**. The entry activates as usual, so its text can trigger other entries and it counts toward its pools, but its text never goes into the prompt or the budget. |
 | **Outlet** / **Custom outlet** / **Placement** | Where the content goes. |
 | **Depth** / **Role** | For **At depth** entries. |
-| **Sticky turns** / **Cooldown turns** / **Delay (messages)** / **Delay until recursion level (0 = off)** | Timing. See [Timing, budgets and recursion](timing.md). |
+| **Sticky turns** / **Cooldown turns** / **Delay (messages)** / **Delay until recursion level (0 = off)** | Under **Advanced**. Timing. See [Timing, budgets and recursion](timing.md). |
 | **Character filter** / **Filter characters** / **Filter tags** | Which chats the entry may activate in. See [Character and tag filters](timing.md#character-and-tag-filters). |
 | **Books** | The books the entry belongs to. |
 | **Pools** | The inclusion pools the entry belongs to, with its weight and flags in each. See [Inclusion pools](pools.md). |

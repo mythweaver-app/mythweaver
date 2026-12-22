@@ -133,6 +133,7 @@ defmodule MythweaverWeb.MainChatLive do
        assistant_running?: false,
        assistant_cards: %{calls: %{}, characters: %{}},
        assistant_model_error: nil,
+       assistant_setup: nil,
        # The landing gear's model pick (nil: the default). It lasts for the LiveView's life and names
        # the model of every thread the landing or the picker's "+" creates.
        assistant_model_id: nil,
@@ -2686,6 +2687,7 @@ defmodule MythweaverWeb.MainChatLive do
           :if={@selected_chat == nil}
           form={@composer_form}
           model_error={@assistant_model_error}
+          setup={@assistant_setup}
           model_notice={
             @assistant_model_error && AssistantChat.assistant_error(@assistant_model_error)
           }

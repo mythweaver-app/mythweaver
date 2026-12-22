@@ -134,6 +134,8 @@ defmodule MythweaverWeb.CoreComponents.TagInput do
   attr :mode, :string, default: "tags", values: ~w(tags filter keywords)
   attr :max, :integer, default: nil
   attr :placeholder, :string, default: nil
+  attr :aria_label, :string, default: nil, doc: "names the entry input when there is no `label`"
+  attr :title, :string, default: nil, doc: "tooltip on the entry input"
   attr :implied, :list, default: [], doc: "texts implied by the values' parents, shown under the input"
   attr :errors, :list, default: []
   attr :invalid, :list, default: [], doc: "values to mark invalid (keywords mode adds regexes that do not compile)"
@@ -339,6 +341,8 @@ defmodule MythweaverWeb.CoreComponents.TagInput do
             class="tag-input-entry"
             autocomplete="off"
             placeholder={@placeholder}
+            aria-label={@aria_label}
+            title={@title}
             role="combobox"
             aria-autocomplete="list"
             aria-expanded="false"

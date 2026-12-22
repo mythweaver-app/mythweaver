@@ -94,6 +94,13 @@ defmodule MythweaverWeb.Lore.EntryForm do
 
   # The model whose tokenizer counts the Content: the scope's default model; nil (an estimate) when
   # none resolves.
+  # The Advanced section opens by itself only when the entry sets something in it.
+  defp advanced_open?(entry) do
+    entry.exclude_recursion or entry.prevent_recursion or entry.ignore_budget or entry.trigger_only or
+      Enum.any?([entry.sticky, entry.cooldown, entry.delay], &(&1 != nil)) or
+      entry.delay_until_recursion not in [nil, 0]
+  end
+
   defp token_model(scope) do
     case AI.default_model(scope) do
       {:ok, model} -> model
@@ -705,10 +712,14 @@ defmodule MythweaverWeb.Lore.EntryForm do
         gap: var(--size-2);
       }
 
-      .lore-entry-content-actions {
+      details.lore-entry-advanced[open] > summary {
+        margin-block-end: var(--size-2);
+      }
+
+      .lore-entry-advanced-body {
         display: flex;
-        justify-content: flex-end;
-        gap: var(--size-2);
+        flex-direction: column;
+        gap: var(--size-3);
       }
 
       .lore-entry-diff {
@@ -1041,71 +1052,6 @@ defmodule MythweaverWeb.Lore.EntryForm do
               </:hint>
             </.input>
           </:field>
-          <:field size="column">
-            <.input
-              field={@form[:exclude_recursion]}
-              type="checkbox"
-              label={dgettext("lore", "Cannot be activated by recursion")}
-              id="lore-entry-form-exclude_recursion"
-            >
-              <:hint>
-                {dgettext(
-                  "lore",
-                  "The entry activates only from the chat messages, never from the text of other activated entries."
-                )}
-              </:hint>
-            </.input>
-            <.input
-              field={@form[:prevent_recursion]}
-              type="checkbox"
-              label={dgettext("lore", "Content does not feed recursion")}
-              id="lore-entry-form-prevent_recursion"
-            >
-              <:hint>
-                {dgettext(
-                  "lore",
-                  "This entry's text is not searched for other entries' keywords, so it cannot activate them."
-                )}
-              </:hint>
-            </.input>
-            <.input
-              field={@form[:ignore_budget]}
-              type="checkbox"
-              label={
-                dpgettext(
-                  "lore",
-                  "field label: lore entry is never dropped for the token budget",
-                  "Ignore budget"
-                )
-              }
-              id="lore-entry-form-ignore_budget"
-            >
-              <:hint>
-                {dgettext(
-                  "lore",
-                  "Never dropped for exceeding the global or book token budget. Its tokens still count toward the global budget, but not its book's."
-                )}
-              </:hint>
-            </.input>
-            <.input
-              field={@form[:trigger_only]}
-              type="checkbox"
-              label={
-                dgettext(
-                  "lore",
-                  "Trigger only (activates and triggers other entries, never inserted)"
-                )
-              }
-              id="lore-entry-form-trigger_only"
-            >
-              <:hint>
-                {dgettext(
-                  "lore",
-                  "The entry activates as usual, so its text can trigger other entries and it counts toward its pools, but its text never goes into the prompt or the budget."
-                )}
-              </:hint>
-            </.input>
-          </:field>
         </.field_row>
 
         <.editor
@@ -1117,6 +1063,33 @@ defmodule MythweaverWeb.Lore.EntryForm do
           spellcheck
           completions={@completions}
         >
+          <:actions>
+            <.button
+              :if={@form.data.id != nil}
+              size="sm"
+              id="lore-entry-form-diff-toggle"
+              phx-click="toggle_entry_diff"
+              aria-pressed={to_string(@diff)}
+            >
+              <.lucide name="git-compare" /> {dpgettext(
+                "lore",
+                "toggle: show changes to a lore entry's text",
+                "Diff"
+              )}
+            </.button>
+            <.button
+              size="sm"
+              id="lore-entry-form-compact"
+              phx-click="compact_entry"
+              disabled={@compacting}
+            >
+              <.lucide name="shrink" /> {dpgettext(
+                "lore",
+                "button: shorten a lore entry's text with the model",
+                "Compact"
+              )}
+            </.button>
+          </:actions>
           <:meta>
             <span
               id="lore-entry-form-content-tokens"
@@ -1139,33 +1112,6 @@ defmodule MythweaverWeb.Lore.EntryForm do
           old={@form.data.content}
           new={@form[:content].value}
         />
-        <div class="lore-entry-content-actions">
-          <.button
-            :if={@form.data.id != nil}
-            size="sm"
-            id="lore-entry-form-diff-toggle"
-            phx-click="toggle_entry_diff"
-            aria-pressed={to_string(@diff)}
-          >
-            <.lucide name="git-compare" /> {dpgettext(
-              "lore",
-              "toggle: show changes to a lore entry's text",
-              "Diff"
-            )}
-          </.button>
-          <.button
-            size="sm"
-            id="lore-entry-form-compact"
-            phx-click="compact_entry"
-            disabled={@compacting}
-          >
-            <.lucide name="shrink" /> {dpgettext(
-              "lore",
-              "button: shorten a lore entry's text with the model",
-              "Compact"
-            )}
-          </.button>
-        </div>
 
         <.field_row id="lore-entry-form-placement-row">
           <:field>
@@ -1283,92 +1229,173 @@ defmodule MythweaverWeb.Lore.EntryForm do
               </:hint>
             </.input>
           </:field>
-          <:field>
-            <.input
-              field={@form[:sticky]}
-              type="number"
-              label={
-                dpgettext(
-                  "lore",
-                  "field label: how many more messages a lore entry stays active",
-                  "Sticky turns"
-                )
-              }
-              placeholder={dpgettext("lore", "placeholder: empty sticky turns", "Not sticky")}
-              id="lore-entry-form-sticky"
-              min="1"
-            >
-              <:hint>
-                {dgettext(
-                  "lore",
-                  "After activating, the entry stays active for this many more messages, even without its keywords. Empty means not sticky."
-                )}
-              </:hint>
-            </.input>
-          </:field>
-          <:field>
-            <.input
-              field={@form[:cooldown]}
-              type="number"
-              label={
-                dpgettext(
-                  "lore",
-                  "field label: messages a lore entry waits before activating again",
-                  "Cooldown turns"
-                )
-              }
-              placeholder={dpgettext("lore", "placeholder: empty cooldown turns", "No cooldown")}
-              id="lore-entry-form-cooldown"
-              min="1"
-            >
-              <:hint>
-                {dgettext(
-                  "lore",
-                  "After the entry activates (and after its sticky turns end), it cannot activate again for this many messages. Empty means no cooldown."
-                )}
-              </:hint>
-            </.input>
-          </:field>
-          <:field>
-            <.input
-              field={@form[:delay]}
-              type="number"
-              label={
-                dpgettext(
-                  "lore",
-                  "field label: messages a chat needs before a lore entry can activate",
-                  "Delay (messages)"
-                )
-              }
-              placeholder={dpgettext("lore", "placeholder: empty activation delay", "No delay")}
-              id="lore-entry-form-delay"
-              min="1"
-            >
-              <:hint>
-                {dgettext(
-                  "lore",
-                  "The entry cannot activate until the chat has at least this many messages."
-                )}
-              </:hint>
-            </.input>
-          </:field>
-          <:field>
-            <.input
-              field={@form[:delay_until_recursion]}
-              type="number"
-              label={dgettext("lore", "Delay until recursion level (0 = off)")}
-              id="lore-entry-form-delay_until_recursion"
-              min="0"
-            >
-              <:hint>
-                {dgettext(
-                  "lore",
-                  "The entry activates only on a recursion pass, never from the chat messages alone. A higher level waits until lower levels have activated nothing more."
-                )}
-              </:hint>
-            </.input>
-          </:field>
         </.field_row>
+
+        <.disclosure
+          id={"lore-entry-form-advanced-#{@form.data.id || "new"}"}
+          open={advanced_open?(@form.data)}
+          class="lore-entry-advanced"
+        >
+          <:title>
+            {dpgettext("lore", "heading: rarely changed settings of a lore entry", "Advanced")}
+          </:title>
+          <div class="lore-entry-advanced-body">
+            <.field_row id="lore-entry-form-timing-row">
+              <:field>
+                <.input
+                  field={@form[:sticky]}
+                  type="number"
+                  label={
+                    dpgettext(
+                      "lore",
+                      "field label: how many more messages a lore entry stays active",
+                      "Sticky turns"
+                    )
+                  }
+                  placeholder={dpgettext("lore", "placeholder: empty sticky turns", "Not sticky")}
+                  id="lore-entry-form-sticky"
+                  min="1"
+                >
+                  <:hint>
+                    {dgettext(
+                      "lore",
+                      "After activating, the entry stays active for this many more messages, even without its keywords. Empty means not sticky."
+                    )}
+                  </:hint>
+                </.input>
+              </:field>
+              <:field>
+                <.input
+                  field={@form[:cooldown]}
+                  type="number"
+                  label={
+                    dpgettext(
+                      "lore",
+                      "field label: messages a lore entry waits before activating again",
+                      "Cooldown turns"
+                    )
+                  }
+                  placeholder={dpgettext("lore", "placeholder: empty cooldown turns", "No cooldown")}
+                  id="lore-entry-form-cooldown"
+                  min="1"
+                >
+                  <:hint>
+                    {dgettext(
+                      "lore",
+                      "After the entry activates (and after its sticky turns end), it cannot activate again for this many messages. Empty means no cooldown."
+                    )}
+                  </:hint>
+                </.input>
+              </:field>
+              <:field>
+                <.input
+                  field={@form[:delay]}
+                  type="number"
+                  label={
+                    dpgettext(
+                      "lore",
+                      "field label: messages a chat needs before a lore entry can activate",
+                      "Delay (messages)"
+                    )
+                  }
+                  placeholder={dpgettext("lore", "placeholder: empty activation delay", "No delay")}
+                  id="lore-entry-form-delay"
+                  min="1"
+                >
+                  <:hint>
+                    {dgettext(
+                      "lore",
+                      "The entry cannot activate until the chat has at least this many messages."
+                    )}
+                  </:hint>
+                </.input>
+              </:field>
+              <:field>
+                <.input
+                  field={@form[:delay_until_recursion]}
+                  type="number"
+                  label={dgettext("lore", "Delay until recursion level (0 = off)")}
+                  id="lore-entry-form-delay_until_recursion"
+                  min="0"
+                >
+                  <:hint>
+                    {dgettext(
+                      "lore",
+                      "The entry activates only on a recursion pass, never from the chat messages alone. A higher level waits until lower levels have activated nothing more."
+                    )}
+                  </:hint>
+                </.input>
+              </:field>
+            </.field_row>
+            <.field_row id="lore-entry-form-recursion-row">
+              <:field size="column">
+                <.input
+                  field={@form[:exclude_recursion]}
+                  type="checkbox"
+                  label={dgettext("lore", "Cannot be activated by recursion")}
+                  id="lore-entry-form-exclude_recursion"
+                >
+                  <:hint>
+                    {dgettext(
+                      "lore",
+                      "The entry activates only from the chat messages, never from the text of other activated entries."
+                    )}
+                  </:hint>
+                </.input>
+                <.input
+                  field={@form[:prevent_recursion]}
+                  type="checkbox"
+                  label={dgettext("lore", "Content does not feed recursion")}
+                  id="lore-entry-form-prevent_recursion"
+                >
+                  <:hint>
+                    {dgettext(
+                      "lore",
+                      "This entry's text is not searched for other entries' keywords, so it cannot activate them."
+                    )}
+                  </:hint>
+                </.input>
+                <.input
+                  field={@form[:ignore_budget]}
+                  type="checkbox"
+                  label={
+                    dpgettext(
+                      "lore",
+                      "field label: lore entry is never dropped for the token budget",
+                      "Ignore budget"
+                    )
+                  }
+                  id="lore-entry-form-ignore_budget"
+                >
+                  <:hint>
+                    {dgettext(
+                      "lore",
+                      "Never dropped for exceeding the global or book token budget. Its tokens still count toward the global budget, but not its book's."
+                    )}
+                  </:hint>
+                </.input>
+                <.input
+                  field={@form[:trigger_only]}
+                  type="checkbox"
+                  label={
+                    dgettext(
+                      "lore",
+                      "Trigger only (activates and triggers other entries, never inserted)"
+                    )
+                  }
+                  id="lore-entry-form-trigger_only"
+                >
+                  <:hint>
+                    {dgettext(
+                      "lore",
+                      "The entry activates as usual, so its text can trigger other entries and it counts toward its pools, but its text never goes into the prompt or the budget."
+                    )}
+                  </:hint>
+                </.input>
+              </:field>
+            </.field_row>
+          </div>
+        </.disclosure>
 
         <.field_row id="lore-entry-form-tags-row">
           <:field>

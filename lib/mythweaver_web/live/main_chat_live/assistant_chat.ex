@@ -12,7 +12,9 @@ defmodule MythweaverWeb.MainChatLive.AssistantChat do
   import Phoenix.Component, only: [assign: 2, to_form: 2]
   import Phoenix.LiveView, only: [put_flash: 3]
 
+  alias Mythweaver.AI
   alias Mythweaver.Assistant
+  alias Mythweaver.Characters
   alias Mythweaver.Chats.Chat
   alias MythweaverWeb.MainChatLive.Composer
 
@@ -111,6 +113,15 @@ defmodule MythweaverWeb.MainChatLive.AssistantChat do
         case picked do
           {:ok, _model} -> nil
           {:error, reason} -> reason
+        end,
+      # First-run progress, shown as a checklist in place of the composer.
+      assistant_setup:
+        if picked == {:error, :no_model} do
+          %{
+            connection?: AI.list_providers(scope) != [],
+            model?: AI.list_models(scope) != [],
+            character?: Characters.list_characters(scope) != []
+          }
         end
     )
     |> then(&if(&1.assigns.assistant_landing_form, do: assign(&1, assistant_landing_form: landing_form(id)), else: &1))

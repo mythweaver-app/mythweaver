@@ -65,7 +65,7 @@ It must be a chat-mode model. A model that supports tools works best; other chat
 
 | Message | What to do |
 |---|---|
-| *No model can run Mythweaver…* | Add a connection under **AI → Connections**, or pick a model in **Settings → Models**. |
+| *No model can run Mythweaver…* | The landing page shows a setup checklist instead of the message box: add a connection, add a model and link it to the connection, create a character, then start a chat. Each step has a button that takes you there, and finished steps are ticked. If you have models but none is chosen, pick one in **Settings → Models**. |
 | *Several models are available…* | Pick one with the gear button, or set **Mythweaver model**. |
 | *Mythweaver needs a chat-mode model.* | Choose a model whose completion mode is chat. |
 | *Mythweaver is still replying.* | Wait, or click **Stop**. |

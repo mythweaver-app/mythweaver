@@ -32,7 +32,7 @@ The completion mode is a setting of the model (see [Models](../ai/models.md)). Y
 5. Under **Add a block**, pick a block in **Block** and select **Add**, or select **Create new block** to write a new one. A block you create this way is added to the prompt when you save it.
 6. Drag the blocks into order and bind the prompt (see [Which prompt a chat uses](#which-prompt-a-chat-uses)).
 
-To copy an existing prompt, open it and select **Duplicate**. The copy is yours, keeps the same blocks in the same order with the same on and off switches, and has no bindings. To bring in a SillyTavern preset or a Mythweaver export, select **Import** (see [Import and export](../tools/import-export.md)).
+To copy an existing prompt, open it and select **Duplicate**. The copy is yours, keeps the same blocks in the same order with the same on and off switches, and has no bindings. To bring in a SillyTavern preset or a Mythweaver export, select the Import (upload) icon above the list (see [Import and export](../tools/import-export.md)).
 
 > [!TIP]
 > A fresh installation comes with a site prompt named **Default Roleplay**, bound **Global**, so every chat has a working prompt from the start. Duplicate it to make your own version rather than starting from nothing.

@@ -15,8 +15,8 @@ Above the list you have:
 | Control | What it does |
 | --- | --- |
 | **New character** | Opens an empty editor at `/characters/new`. |
-| **Import** | Opens the import page at `/import`, where you bring in character cards. See [Import and export](../tools/import-export.md). |
-| Bulk select | Turns on checkboxes in the list so you can act on several characters at once. |
+| Import (the upload icon at the end of the row) | Opens the import page at `/import`, where you bring in character cards. See [Import and export](../tools/import-export.md). |
+| Bulk select (the checklist icon beside it) | Turns on checkboxes in the list so you can act on several characters at once. |
 | Search | Filters the list by name, description or creator (the placeholder reads "Name, description, or creator"). |
 | Tag filter | Narrows the list to characters with, or without, certain tags. See [Tags](../tools/tags.md). |
 | **Expression rules** | Switches to the expression rule profiles at `/characters/expression-profiles`. See [Expressions and sprites](expressions.md). |
@@ -46,7 +46,7 @@ Below the form, the editor has the **Expressions** section (see [Expressions and
 
 ## To set an avatar
 
-1. In the editor, use the **Avatar** file picker, or drop or paste an image anywhere on the page.
+1. In the editor, select **Choose image** or click the picture, or drop or paste an image anywhere on the page.
 2. The image uploads at once and shows as a preview. Select **Keep current** to discard it and keep the previous avatar.
 3. Select **Save**. The new image becomes the avatar together with the rest of the form.
 

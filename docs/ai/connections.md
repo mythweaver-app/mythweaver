@@ -77,25 +77,27 @@ Save the link first: the test uses the saved settings.
 
 ## Connection fields
 
+The form groups the dialects under **Request format**, the priority, timeout and concurrency under **Limits**, and the rarely changed fields under **Advanced**, which starts collapsed unless one of its fields is set.
+
 | Field | What it does |
 |---|---|
 | **Owner** | Shown on a new connection when you may create both kinds: **Personal (only me)** or **Site (every user)**. An existing connection shows its owner instead. |
 | **Name** | The name shown in lists. Required. |
 | **Adapter** | The API type. **OpenAI-compatible** is the only one, and it covers llama.cpp, vLLM, TabbyAPI, Ollama, OpenRouter, OpenAI and other OpenAI-style APIs. |
+| **Base URL** | The API root, starting with `http://` or `https://`, for example `http://localhost:8080/v1`. Required. |
+| **API key** | The secret sent with each request. It is stored encrypted and never shown again. When you edit a connection the field reads **API key (leave blank to keep the stored key)**: leave the field blank when editing to keep the stored key. A connection without a key shows a **no key** badge. |
 | **Thinking dialect** | How a model's **Thinking** setting is sent: **OpenAI reasoning_effort**, **OpenRouter reasoning** or **llama.cpp**. **None (thinking setting not sent)** sends no thinking keys at all. |
 | **Sampler dialect** | How sampler settings are named on the wire. **Generic (canonical names: vLLM, TabbyAPI, others)** is the default. **llama.cpp** renames repetition penalties and converts dynamic temperature. **OpenAI (strict)** sends only the parameters OpenAI accepts. **OpenRouter** uses OpenRouter's names. |
-| **Base URL** | The API root, starting with `http://` or `https://`, for example `http://localhost:8080/v1`. Required. |
-| **API key (leave blank to keep the stored key)** | The secret sent with each request. It is stored encrypted and never shown again; leave the field blank when editing to keep the stored key. A connection without a key shows a **no key** badge. |
 | **Priority** | 1 to 5, lower preferred (default 3). A model uses its lowest-numbered enabled connection for every call while one is available. See [Priority and weight](provider-selection.md). |
-| **Request timeout (ms)** | How long one request may go without sending anything before it fails, in milliseconds. The default, 120000 (two minutes), leaves room for a local server loading a model cold. |
+| **Request timeout (seconds)** | How long one request may go without sending anything before it fails, in seconds; fractions such as `1.5` are allowed. The default, 120 (two minutes), leaves room for a local server loading a model cold. |
 | **Max concurrent generations** | How many generations run on this connection at once (default 1). Others wait their turn. Keep 1 for a single local server; a hosted API can usually take more. |
-| **Extra headers (JSON object)** | HTTP headers added to every request, for example `{"HTTP-Referer": "https://example.com"}`. |
-| **Extra body (JSON object)** | Keys merged into every request body on this connection. They win over a model's **Extra request body**; a link's extra body wins over both. |
-| **Report prompt progress (llama.cpp and TabbyAPI only)** | Asks the backend to report how far it has read the prompt, so you can watch a long prompt load. Leave it off for hosted APIs such as OpenAI, which reject the request. |
+| **Extra headers (JSON object)** | Under **Advanced**. HTTP headers added to every request, for example `{"HTTP-Referer": "https://example.com"}`. |
+| **Extra body (JSON object)** | Under **Advanced**. Keys merged into every request body on this connection. They win over a model's **Extra request body**; a link's extra body wins over both. |
+| **Report prompt progress (llama.cpp and TabbyAPI only)** | Under **Advanced**. Asks the backend to report how far it has read the prompt, so you can watch a long prompt load. Leave it off for hosted APIs such as OpenAI, which reject the request. |
 | **Enabled** | Off, the connection is not used and its list row shows a **disabled** badge. |
 
 > [!NOTE]
-> A model's own time limits (see [Models](models.md#time-limits)) govern how long a reply may take. **Request timeout (ms)** is a lower-level cutoff for a request that sends nothing at all.
+> A model's own time limits (see [Models](models.md#time-limits)) govern how long a reply may take. **Request timeout (seconds)** is a lower-level cutoff for a request that sends nothing at all.
 
 Some hosted backends, such as BeaverNet, report on their own where a request stands before the reply starts. While it waits in the provider's queue, the reply's progress reads **Provider queue #N**; once the model is reading the prompt it reads **Reading prompt**. Either way, the provider's own description of what is serving the request, such as the model's name, is shown beside it as the provider wrote it. Nothing needs turning on for this. If such a backend refuses the request after it started streaming, for example because it is too busy, the reply fails with the provider's error instead of ending empty.
 

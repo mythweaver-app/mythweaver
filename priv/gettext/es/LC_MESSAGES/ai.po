@@ -1504,12 +1504,6 @@ msgstr "Informar del progreso del prompt"
 
 #: lib/mythweaver_web/live/ai_provider_live.ex
 #, elixir-autogen, elixir-format
-msgctxt "field label: AI connection request timeout in milliseconds"
-msgid "Request timeout (ms)"
-msgstr "Tiempo de espera de solicitud (ms)"
-
-#: lib/mythweaver_web/live/ai_provider_live.ex
-#, elixir-autogen, elixir-format
 msgctxt "field label: AI connection selection priority"
 msgid "Priority"
 msgstr "Prioridad"
@@ -3308,3 +3302,38 @@ msgstr "El repositorio de Hugging Face cuyo tokenizador cuenta los tokens de est
 #, elixir-autogen, elixir-format
 msgid "This tokenizer link is not on Hugging Face, so there is no repo to fill the form from. Save the form to use the tokenizer."
 msgstr "Este enlace de tokenizador no está en Hugging Face, así que no hay ningún repositorio con el que rellenar el formulario. Guarda el formulario para usar el tokenizador."
+
+#: lib/mythweaver_web/live/ai_provider_live.ex
+#, elixir-autogen, elixir-format
+msgid "1 to 5, lower is preferred. A model uses its lowest-numbered enabled connection while one is available."
+msgstr "De 1 a 5; se prefiere el número más bajo. Un modelo usa su conexión activada con el número más bajo mientras haya una disponible."
+
+#: lib/mythweaver_web/live/ai_provider_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: AI connection request timeout in seconds"
+msgid "Request timeout (seconds)"
+msgstr "Tiempo límite de la solicitud (segundos)"
+
+#: lib/mythweaver_web/live/ai_provider_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: API key of a new AI connection"
+msgid "API key"
+msgstr "Clave de API"
+
+#: lib/mythweaver_web/live/ai_provider_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: limit settings of an AI connection"
+msgid "Limits"
+msgstr "Límites"
+
+#: lib/mythweaver_web/live/ai_provider_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: rarely changed settings of an AI connection"
+msgid "Advanced"
+msgstr "Avanzado"
+
+#: lib/mythweaver_web/live/ai_provider_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: wire format settings of an AI connection"
+msgid "Request format"
+msgstr "Formato de la solicitud"

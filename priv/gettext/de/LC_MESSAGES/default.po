@@ -840,12 +840,6 @@ msgctxt "field label: checkbox that includes this field in a bulk edit"
 msgid "Change %{field_label}"
 msgstr "%{field_label} ändern"
 
-#: lib/mythweaver_web/components/pane.ex
-#, elixir-autogen, elixir-format
-msgctxt "field label: filter a pane's list"
-msgid "Search"
-msgstr "Suchen"
-
 #: lib/mythweaver_web/enum_labels.ex
 #, elixir-autogen, elixir-format
 msgctxt "field label: lore book"
@@ -2221,3 +2215,60 @@ msgstr "Unbenannter Chat"
 msgctxt "option: script trigger"
 msgid "Model tool"
 msgstr "Modell-Tool"
+
+#: lib/mythweaver_web/components/chat/assistant.ex
+#, elixir-autogen, elixir-format
+msgid "Add a connection to an AI server."
+msgstr "Füge eine Verbindung zu einem KI-Server hinzu."
+
+#: lib/mythweaver_web/components/chat/assistant.ex
+#, elixir-autogen, elixir-format
+msgid "Add a model and link it to the connection."
+msgstr "Füge ein Modell hinzu und verknüpfe es mit der Verbindung."
+
+#: lib/mythweaver_web/components/chat/assistant.ex
+#, elixir-autogen, elixir-format
+msgid "Create a character to talk to."
+msgstr "Erstelle einen Charakter, mit dem du sprechen kannst."
+
+#: lib/mythweaver_web/components/pane.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: filter a pane's list"
+msgid "Search"
+msgstr "Suche"
+
+#: lib/mythweaver_web/components/chat/assistant.ex
+#, elixir-autogen, elixir-format
+msgctxt "button: create a role-play chat"
+msgid "New chat"
+msgstr "Neuer Chat"
+
+#: lib/mythweaver_web/components/chat/assistant.ex
+#, elixir-autogen, elixir-format
+msgctxt "button: go create a character"
+msgid "Create a character"
+msgstr "Charakter erstellen"
+
+#: lib/mythweaver_web/components/chat/assistant.ex
+#, elixir-autogen, elixir-format
+msgctxt "button: go create an AI model"
+msgid "Add a model"
+msgstr "Modell hinzufügen"
+
+#: lib/mythweaver_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgctxt "button: top bar button that opens the command palette"
+msgid "Commands"
+msgstr "Befehle"
+
+#: lib/mythweaver_web/components/chat/assistant.ex
+#, elixir-autogen, elixir-format
+msgctxt "list item: first-run step that starts a chat"
+msgid "Start a chat."
+msgstr "Starte einen Chat."
+
+#: lib/mythweaver_web/components/pane.ex
+#, elixir-autogen, elixir-format
+msgctxt "placeholder: filter a pane's list"
+msgid "Search"
+msgstr "Suche"

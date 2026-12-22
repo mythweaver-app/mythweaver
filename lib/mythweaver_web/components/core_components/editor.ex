@@ -77,6 +77,8 @@ defmodule MythweaverWeb.CoreComponents.Editor do
 
   slot :hint, doc: "one-paragraph help, phrasing HTML allowed, shown by a `?` after the label (`hint/1`)"
 
+  slot :actions, doc: "small controls at the end of the label line"
+
   slot :meta,
     doc: "a short muted line between the label and the box, at its upper left (e.g. a token count)"
 
@@ -124,6 +126,19 @@ defmodule MythweaverWeb.CoreComponents.Editor do
         box-shadow: 0 0 0 1px var(--primary-accent);
       }
 
+      .rich-input-head {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: var(--size-2);
+        margin-block-end: var(--size-1);
+      }
+
+      .rich-input-actions {
+        display: flex;
+        gap: var(--size-2);
+      }
+
       .rich-input-meta {
         margin-block-end: var(--size-1);
         color: var(--muted-foreground);
@@ -131,10 +146,17 @@ defmodule MythweaverWeb.CoreComponents.Editor do
       }
     </style>
     <div class="rich-input-field">
-      <label :if={@label} id={"#{@id}-label"} for={"#{@id}-value"}>
+      <label :if={@label && @actions == []} id={"#{@id}-label"} for={"#{@id}-value"}>
         {@label}
         <.hint :if={@hint != []} id={"#{@id}-hint"}>{render_slot(@hint)}</.hint>
       </label>
+      <div :if={@actions != []} class="rich-input-head">
+        <label :if={@label} id={"#{@id}-label"} for={"#{@id}-value"}>
+          {@label}
+          <.hint :if={@hint != []} id={"#{@id}-hint"}>{render_slot(@hint)}</.hint>
+        </label>
+        <div class="rich-input-actions">{render_slot(@actions)}</div>
+      </div>
       <div :if={@meta != []} id={"#{@id}-meta"} class="rich-input-meta">{render_slot(@meta)}</div>
       <div
         id={@id}

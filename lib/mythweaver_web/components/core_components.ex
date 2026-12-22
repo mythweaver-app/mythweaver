@@ -378,6 +378,27 @@ defmodule MythweaverWeb.CoreComponents do
         padding: var(--size-2);
       }
 
+      /* Text inputs and single selects render at different natural heights. */
+      input.input,
+      select.input:not([multiple]) {
+        box-sizing: border-box;
+        block-size: calc(1lh + 2 * var(--size-2) + 2px);
+      }
+
+      /* The native menulist drawing ignores the input fill; two gradients draw the arrow. */
+      select.input:not([multiple]) {
+        appearance: none;
+        padding-inline-end: calc(2 * var(--size-2) + 0.7em);
+        background-image:
+          linear-gradient(45deg, transparent 50%, currentColor 50%),
+          linear-gradient(135deg, currentColor 50%, transparent 50%);
+        background-position:
+          right calc(var(--size-2) + 0.35em) center,
+          right var(--size-2) center;
+        background-size: 0.35em 0.35em;
+        background-repeat: no-repeat;
+      }
+
       input[type="checkbox"].input-check {
         display: inline-block;
         width: auto;

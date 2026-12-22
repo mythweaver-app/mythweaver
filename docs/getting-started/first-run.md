@@ -74,7 +74,7 @@ The **Account** menu at the far right holds **Account** (`/users/settings`), **M
 
 The command palette lets you jump to any screen or run a command by typing part of its name.
 
-1. Press **Ctrl+P** (**⌘P** on macOS), or select the **Command palette** button in the top bar.
+1. Press **Ctrl+P** (**⌘P** on macOS), or select the **Commands** button in the top bar (on a phone it shows only its icon).
 2. Type to filter the commands. Recently used commands come first.
 3. Use the arrow keys to pick one and press **Enter** to run it. Press **Esc** to close the palette.
 

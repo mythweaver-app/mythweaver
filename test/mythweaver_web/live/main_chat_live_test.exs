@@ -5127,6 +5127,8 @@ defmodule MythweaverWeb.MainChatLiveTest do
       {:ok, view, _html} = live(conn, ~p"/")
       assert has_element?(view, "#assistant-landing")
       refute has_element?(view, "#assistant-model-notice")
+      refute has_element?(view, "#assistant-setup")
+      assert has_element?(view, "#assistant-composer-content")
 
       view |> form("#message-composer", composer: %{content: "Hi"}) |> render_submit()
       [chat] = Chats.list_chats(owner, :assistant)
@@ -5141,8 +5143,9 @@ defmodule MythweaverWeb.MainChatLiveTest do
     test "the landing says when no model can run Mythweaver", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/")
       assert has_element?(view, "#assistant-model-notice")
-      assert has_element?(view, "#composer-send[disabled]")
-      refute has_element?(view, "#composer-attach")
+      assert has_element?(view, "#assistant-setup")
+      assert has_element?(view, "#assistant-setup-connection:not(.assistant-setup-done)")
+      refute has_element?(view, "#assistant-composer-content")
     end
 
     test "the landing gear picks the model the first message's thread runs on", %{conn: conn, owner: owner} do

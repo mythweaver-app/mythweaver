@@ -916,17 +916,30 @@ defmodule MythweaverWeb.PromptLive do
           </.pane_header>
 
           <.pane_actions>
-            <.button variant="primary" patch={~p"/prompts/new"} id="new-prompt">
+            <.button variant="primary" size="sm" patch={~p"/prompts/new"} id="new-prompt">
               <.lucide name="plus" /> {dpgettext("prompts", "button: create a prompt", "New prompt")}
             </.button>
-            <.button navigate={~p"/import"} id="import-prompt">
-              <.lucide name="upload" /> {dpgettext(
-                "prompts",
-                "button: open the import page",
-                "Import"
-              )}
-            </.button>
-            <.bulk_toggle bulk={@bulk} id="prompts-bulk-toggle" />
+            <:trailing>
+              <.button
+                icon
+                size="sm"
+                navigate={~p"/import"}
+                id="import-prompt"
+                title={
+                  dpgettext("prompts", "tooltip: icon button that opens the import page", "Import")
+                }
+                aria-label={
+                  dpgettext(
+                    "prompts",
+                    "aria label: icon button that opens the import page",
+                    "Import"
+                  )
+                }
+              >
+                <.lucide name="upload" />
+              </.button>
+              <.bulk_toggle bulk={@bulk} id="prompts-bulk-toggle" notext />
+            </:trailing>
           </.pane_actions>
           <.bulk_bar bulk={@bulk} id="prompts-bulk" />
 

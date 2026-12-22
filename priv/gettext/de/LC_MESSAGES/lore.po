@@ -160,11 +160,6 @@ msgstr "Eine optionale zweite Schlüsselwortliste, die mit %{logic} geprüft wir
 msgid "Bindings to personal characters are removed: %{link_count}."
 msgstr "Bindungen an persönliche Charaktere werden entfernt: %{link_count}."
 
-#: lib/mythweaver_web/live/lore_book_live.ex
-#, elixir-autogen, elixir-format
-msgid "Book name, or entry name, content or keyword"
-msgstr "Buchname oder Eintragsname, -inhalt oder -schlüsselwort"
-
 #: lib/mythweaver_web/components/lore/entry_form.ex
 #, elixir-autogen, elixir-format
 msgid "Cannot be activated by recursion"
@@ -1016,12 +1011,6 @@ msgstr "Als Erinnerungen markieren"
 msgctxt "button: move a personal lore book to the site"
 msgid "Make site book"
 msgstr "Zum Website-Buch machen"
-
-#: lib/mythweaver_web/live/lore_book_live.ex
-#, elixir-autogen, elixir-format
-msgctxt "button: open the import page"
-msgid "Import"
-msgstr "Importieren"
 
 #: lib/mythweaver_web/components/lore/book_sections.ex
 #, elixir-autogen, elixir-format
@@ -2211,3 +2200,27 @@ msgstr "Lore-Pool nicht gefunden"
 msgctxt "tooltip: lore entry token count counted exactly"
 msgid "Counted with %{model_name}'s tokenizer"
 msgstr "Gezählt mit dem Tokenizer von %{model_name}"
+
+#: lib/mythweaver_web/live/lore_book_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: icon button that opens the import page"
+msgid "Import"
+msgstr "Importieren"
+
+#: lib/mythweaver_web/components/lore/entry_form.ex
+#, elixir-autogen, elixir-format
+msgctxt "heading: rarely changed settings of a lore entry"
+msgid "Advanced"
+msgstr "Erweitert"
+
+#: lib/mythweaver_web/live/lore_book_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "placeholder: filter the lore tree"
+msgid "Books and entries"
+msgstr "Bücher und Einträge"
+
+#: lib/mythweaver_web/live/lore_book_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "tooltip: icon button that opens the import page"
+msgid "Import"
+msgstr "Importieren"

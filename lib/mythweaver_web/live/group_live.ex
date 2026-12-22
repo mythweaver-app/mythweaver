@@ -304,7 +304,7 @@ defmodule MythweaverWeb.GroupLive do
         >
           <.pane_header title={dpgettext("admin", "heading: list of permission groups", "Groups")} />
           <.pane_actions>
-            <.button variant="primary" patch={~p"/moderation/groups/new"} id="new-group">
+            <.button variant="primary" size="sm" patch={~p"/moderation/groups/new"} id="new-group">
               <.lucide name="plus" /> {dpgettext(
                 "admin",
                 "button: create a permission group",

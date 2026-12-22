@@ -98,13 +98,6 @@ defmodule MythweaverWeb.CoreComponents.FieldRow do
         margin-block: var(--size-2);
       }
 
-      /* Text inputs and single selects render at different natural heights. */
-      input.input,
-      select.input:not([multiple]) {
-        box-sizing: border-box;
-        block-size: calc(1lh + 2 * var(--size-2) + 2px);
-      }
-
       select.input[multiple] {
         block-size: 9rem;
       }

@@ -141,6 +141,7 @@ defmodule MythweaverWeb.Pane do
   end
 
   slot :inner_block, required: true, doc: "the controls, usually `<.button>`s"
+  slot :trailing, doc: "icon-only secondary controls, pinned to the row's end"
 
   @doc """
   The cluster of controls at the top of a list pane, under its header: a wrapping row with the
@@ -155,11 +156,18 @@ defmodule MythweaverWeb.Pane do
         align-items: center;
         gap: var(--size-2);
         padding: var(--size-2);
-        justify-content: center;
+        justify-content: flex-start;
+      }
+
+      .pane-actions-end {
+        display: flex;
+        gap: var(--size-1);
+        margin-inline-start: auto;
       }
     </style>
     <div class="pane-actions">
       {render_slot(@inner_block)}
+      <div :if={@trailing != []} class="pane-actions-end">{render_slot(@trailing)}</div>
     </div>
     """
   end
@@ -210,9 +218,9 @@ defmodule MythweaverWeb.Pane do
         <.input
           field={@form[:query]}
           type="text"
-          label={pgettext("field label: filter a pane's list", "Search")}
+          aria-label={pgettext("aria label: filter a pane's list", "Search")}
           id={"#{@id}-query"}
-          placeholder={@placeholder}
+          placeholder={@placeholder || pgettext("placeholder: filter a pane's list", "Search")}
         />
         {render_slot(@inner_block)}
       </.form>

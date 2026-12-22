@@ -526,10 +526,12 @@ defmodule MythweaverWeb.UserLive do
         <:list id="users-nav" label={dpgettext("admin", "aria label: list of user accounts", "Users")}>
           <.pane_header title={dpgettext("admin", "heading: list of user accounts", "Users")} />
           <.pane_actions>
-            <.button variant="primary" patch={~p"/moderation/users/new"} id="new-user">
+            <.button variant="primary" size="sm" patch={~p"/moderation/users/new"} id="new-user">
               <.lucide name="plus" /> {dpgettext("admin", "button: create a user account", "New user")}
             </.button>
-            <.bulk_toggle bulk={@bulk} id="users-bulk-toggle" />
+            <:trailing>
+              <.bulk_toggle bulk={@bulk} id="users-bulk-toggle" notext />
+            </:trailing>
           </.pane_actions>
           <.bulk_bar bulk={@bulk} id="users-bulk" />
           <.pane_search

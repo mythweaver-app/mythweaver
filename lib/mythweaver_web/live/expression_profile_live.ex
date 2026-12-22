@@ -271,6 +271,7 @@ defmodule MythweaverWeb.ExpressionProfileLive do
           <.pane_actions>
             <.button
               variant="primary"
+              size="sm"
               patch={~p"/characters/expression-profiles/new"}
               id="new-expression-profile"
             >

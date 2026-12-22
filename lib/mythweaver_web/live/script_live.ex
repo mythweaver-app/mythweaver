@@ -595,14 +595,16 @@ defmodule MythweaverWeb.ScriptLive do
         >
           <.pane_header title={dpgettext("scripts", "heading: list of Lua scripts", "Scripts")} />
           <.pane_actions>
-            <.button variant="primary" patch={~p"/scripts/new"} id="new-script">
+            <.button variant="primary" size="sm" patch={~p"/scripts/new"} id="new-script">
               <.lucide name="plus" /> {dpgettext(
                 "scripts",
                 "button: create a Lua script",
                 "New script"
               )}
             </.button>
-            <.bulk_toggle bulk={@bulk} id="scripts-bulk-toggle" />
+            <:trailing>
+              <.bulk_toggle bulk={@bulk} id="scripts-bulk-toggle" notext />
+            </:trailing>
           </.pane_actions>
           <.bulk_bar bulk={@bulk} id="scripts-bulk" />
           <.pane_search

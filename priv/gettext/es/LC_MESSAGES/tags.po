@@ -244,12 +244,6 @@ msgctxt "field label: site-wide tags of an item"
 msgid "Site tags"
 msgstr "Etiquetas del sitio"
 
-#: lib/mythweaver_web/tag_filter.ex
-#, elixir-autogen, elixir-format
-msgctxt "field label: tag filter of a list"
-msgid "Tags"
-msgstr "Etiquetas"
-
 #: lib/mythweaver_web/components/core_components/tag_input.ex
 #, elixir-autogen, elixir-format
 msgctxt "field label: tags implied by the field's parent rules"
@@ -402,3 +396,20 @@ msgstr "%{tag_name} guardada"
 msgctxt "status: flash when the tag in the address does not exist"
 msgid "Tag not found"
 msgstr "Etiqueta no encontrada"
+
+#: lib/mythweaver_web/tag_filter.ex
+#, elixir-autogen, elixir-format
+msgid "Examples: series:metroid, -color:red to exclude, character:* for any tag in a namespace."
+msgstr "Ejemplos: series:metroid, -color:red para excluir, character:* para cualquier etiqueta de un espacio de nombres."
+
+#: lib/mythweaver_web/tag_filter.ex
+#, elixir-autogen, elixir-format
+msgctxt "aria label: tag filter of a list"
+msgid "Tags"
+msgstr "Etiquetas"
+
+#: lib/mythweaver_web/tag_filter.ex
+#, elixir-autogen, elixir-format
+msgctxt "placeholder: tag filter of a list"
+msgid "Filter by tag"
+msgstr "Filtrar por etiqueta"

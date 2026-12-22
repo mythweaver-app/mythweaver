@@ -213,7 +213,12 @@ defmodule MythweaverWeb.ModerationRuleLive do
         >
           <.pane_header title={dpgettext("moderation", "heading: list of moderation rules", "Rules")} />
           <.pane_actions>
-            <.button variant="primary" patch={~p"/moderation/rules/new"} id="new-moderation-rule">
+            <.button
+              variant="primary"
+              size="sm"
+              patch={~p"/moderation/rules/new"}
+              id="new-moderation-rule"
+            >
               <.lucide name="plus" /> {dpgettext(
                 "moderation",
                 "button: create a moderation rule",

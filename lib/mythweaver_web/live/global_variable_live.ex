@@ -278,14 +278,16 @@ defmodule MythweaverWeb.GlobalVariableLive do
             dpgettext("variables", "heading: global variable manager", "Variables")
           } />
           <.pane_actions>
-            <.button variant="primary" patch={~p"/variables/new"} id="new-variable">
+            <.button variant="primary" size="sm" patch={~p"/variables/new"} id="new-variable">
               <.lucide name="plus" /> {dpgettext(
                 "variables",
                 "button: create a global variable",
                 "New variable"
               )}
             </.button>
-            <.bulk_toggle bulk={@bulk} id="variables-bulk-toggle" />
+            <:trailing>
+              <.bulk_toggle bulk={@bulk} id="variables-bulk-toggle" notext />
+            </:trailing>
           </.pane_actions>
           <.bulk_bar bulk={@bulk} id="variables-bulk" />
           <.pane_search
