@@ -252,6 +252,17 @@ defmodule MythweaverWeb.CommandPalette.Commands do
         fn %{"item" => ids}, _chat -> {:chat_event, "generate_reply", %{"character_ids" => ids}} end
       ),
       chat_command(
+        "chat.generate_player",
+        dpgettext("commands", "command palette entry (area: action)", "chat: generate reply as your character"),
+        [],
+        fn _values, chat ->
+          case chat.player_character_id do
+            nil -> no_player_character()
+            id -> {:chat_event, "generate_reply", %{"character_id" => id}}
+          end
+        end
+      ),
+      chat_command(
         "chat.regenerate",
         dpgettext("commands", "command palette entry (area: action)", "chat: regenerate last reply"),
         [],
@@ -926,6 +937,14 @@ defmodule MythweaverWeb.CommandPalette.Commands do
   defp not_participant do
     gettext_comment("Error flash when a palette command names a character who is not in the open chat.")
     {:error, dgettext("commands", "Not a participant of this chat.")}
+  end
+
+  defp no_player_character do
+    gettext_comment(
+      "Error flash when \"chat: generate reply as your character\" runs in a chat with no player character."
+    )
+
+    {:error, dgettext("commands", "This chat has no player character.")}
   end
 
   defp no_player_message do

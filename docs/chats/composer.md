@@ -40,6 +40,7 @@ A guide steers a single reply without becoming part of the chat. When the compos
 - **Queue a guided reply from** a character, in the **Participants** rail.
 - **Regenerate this reply** on the latest message.
 - **Continue this message** on the latest message.
+- **Ctrl-G** (**⌘-G** on macOS), which queues a reply written by your own character.
 
 The guide is recorded on the new swipe ("Guide: …"), where you can see it in **Swipe history**. The refine button on the latest reply uses the composer text as editing instructions instead; see [Messages and swipes](messages.md#to-refine-a-reply).
 

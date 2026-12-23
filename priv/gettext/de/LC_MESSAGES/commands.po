@@ -1084,3 +1084,15 @@ msgstr "Leertaste"
 msgctxt "tooltip: palette footer, the key that marks a suggestion without running"
 msgid "Select %{space_key}"
 msgstr "Auswählen %{space_key}"
+
+#. Error flash when "chat: generate reply as your character" runs in a chat with no player character.
+#: lib/mythweaver_web/components/command_palette/commands.ex
+#, elixir-autogen, elixir-format
+msgid "This chat has no player character."
+msgstr "Dieser Chat hat keinen Spielercharakter."
+
+#: lib/mythweaver_web/components/command_palette/commands.ex
+#, elixir-autogen, elixir-format
+msgctxt "command palette entry (area: action)"
+msgid "chat: generate reply as your character"
+msgstr "chat: antwort als dein charakter generieren"

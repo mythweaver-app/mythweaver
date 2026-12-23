@@ -785,6 +785,43 @@ defmodule MythweaverWeb.CommandPaletteTest do
       assert length(Messages.get_message!(scope, message.id).bodies) == 3
     end
 
+    test "generate as player writes a reply by the player character, and says when there is none",
+         %{scope: scope, conn: conn, chat: chat} = context do
+      Req.Test.set_req_test_to_shared(context)
+      {:ok, model} = AI.create_model(scope, %{name: "Gemma", api_model_id: "gemma-4"})
+
+      {:ok, provider} =
+        AI.create_provider(scope, %{name: "Local", adapter: :openai_compatible, base_url: "http://x/v1"})
+
+      {:ok, _} = AI.link_model(scope, provider, model)
+      {:ok, prompt} = Prompts.create_prompt(scope, %{name: "Default"})
+      {:ok, block} = Prompts.create_block(scope, %{name: "Sys", content: "Be brief."})
+      {:ok, _} = Prompts.add_block(scope, prompt, block)
+      {:ok, _} = Prompts.bind_prompt(scope, prompt, :global)
+
+      Req.Test.stub(Mythweaver.AI, fn conn ->
+        frame = Jason.encode!(%{"choices" => [%{"index" => 0, "delta" => %{"content" => "pong"}}]})
+        conn = Plug.Conn.send_chunked(conn, 200)
+
+        Enum.reduce(["data: #{frame}\n\n", "data: [DONE]\n\n"], conn, fn chunk, conn ->
+          {:ok, conn} = Plug.Conn.chunk(conn, chunk)
+          conn
+        end)
+      end)
+
+      :ok = Messages.subscribe(chat)
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+
+      shortcut(view, "chat.generate_player")
+      assert_receive {:generation_finished, _id}, 2_000
+      assert List.last(Messages.list_messages(chat)).author_character_id == chat.player_character_id
+
+      {:ok, _} = Chats.update_chat(scope, chat, %{player_character_id: nil})
+      {:ok, view, _html} = live(conn, ~p"/chats/#{chat.id}")
+      shortcut(view, "chat.generate_player")
+      assert has_element?(view, "#flash-error", "This chat has no player character.")
+    end
+
     test "refine rewrites the last reply from the composer text, and asks for some first",
          %{scope: scope, conn: conn, chat: chat, bot_id: bot_id} do
       say(scope, chat, bot_id, "One")
@@ -819,6 +856,7 @@ defmodule MythweaverWeb.CommandPaletteTest do
 
     assert has_element?(view, "#shortcut-help #shortcut-help-regenerate")
     assert has_element?(view, "#shortcut-help #shortcut-help-palette")
+    assert has_element?(view, "#shortcut-help #shortcut-help-generate_player")
   end
 
   describe "cleanup commands" do

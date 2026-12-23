@@ -2272,3 +2272,9 @@ msgstr "Starte einen Chat."
 msgctxt "placeholder: filter a pane's list"
 msgid "Search"
 msgstr "Suche"
+
+#: lib/mythweaver_web/components/shortcuts.ex
+#, elixir-autogen, elixir-format
+msgctxt "menu item: keyboard shortcut action"
+msgid "Write a reply as your character (guided by the composer text)"
+msgstr "Eine Antwort als dein Charakter schreiben (gelenkt vom Text im Eingabefeld)"

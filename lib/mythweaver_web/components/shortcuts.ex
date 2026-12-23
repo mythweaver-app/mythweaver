@@ -111,6 +111,14 @@ defmodule MythweaverWeb.Shortcuts do
       when: "#messages"
     },
     %{
+      id: "generate_player",
+      group: :chat,
+      keys: ["Mod", "G"],
+      action: {:command, "chat.generate_player"},
+      typing: :composer,
+      when: "#messages"
+    },
+    %{
       id: "stop",
       group: :chat,
       keys: ["Escape"],
@@ -159,6 +167,9 @@ defmodule MythweaverWeb.Shortcuts do
 
   defp shortcut_label("refine"),
     do: pgettext("menu item: keyboard shortcut action", "Rewrite the last reply with the composer text as instructions")
+
+  defp shortcut_label("generate_player"),
+    do: pgettext("menu item: keyboard shortcut action", "Write a reply as your character (guided by the composer text)")
 
   defp shortcut_label("stop"), do: pgettext("menu item: keyboard shortcut action", "Stop generating")
   defp shortcut_label("send"), do: pgettext("menu item: keyboard shortcut action", "Send the message")
@@ -269,8 +280,8 @@ defmodule MythweaverWeb.Shortcuts do
         padding: 0;
         border: 0;
         background: none;
-        inline-size: min(32rem, calc(100vw - 2 * var(--panel-gap)));
-        max-inline-size: min(32rem, calc(100vw - 2 * var(--panel-gap)));
+        inline-size: min(36rem, calc(100vw - 2 * var(--panel-gap)));
+        max-inline-size: min(36rem, calc(100vw - 2 * var(--panel-gap)));
         color: var(--foreground);
       }
 
@@ -307,7 +318,8 @@ defmodule MythweaverWeb.Shortcuts do
       }
 
       h3 {
-        font-size: 0.85rem;
+        font-size: 0.75rem;
+        letter-spacing: 0.05em;
         text-transform: uppercase;
         color: var(--muted-foreground);
         margin-block-end: var(--size-1);
@@ -317,19 +329,35 @@ defmodule MythweaverWeb.Shortcuts do
         margin: 0;
         display: flex;
         flex-direction: column;
-        gap: var(--size-1);
       }
 
       dl > div {
         display: flex;
         justify-content: space-between;
-        align-items: center;
-        gap: var(--size-2);
+        align-items: baseline;
+        gap: var(--size-3);
+        padding-block: var(--size-1);
+        border-block-start: 1px solid
+          color-mix(in oklch, var(--border) 50%, transparent);
+      }
+
+      dl > div:first-child {
+        border-block-start: 0;
       }
 
       dt,
       dd {
         margin: 0;
+      }
+
+      dt {
+        font-weight: normal;
+        font-size: 0.95rem;
+        line-height: 1.35;
+      }
+
+      dd {
+        flex-shrink: 0;
       }
     </style>
     <dialog
