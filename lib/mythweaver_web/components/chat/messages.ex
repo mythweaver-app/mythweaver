@@ -19,7 +19,8 @@ defmodule MythweaverWeb.Chat.Messages do
   composer is replaced by `composer_notice`; in round mode a lock holder gets Skip turn.
 
   Each post's `<li>` carries hooks for user stylesheets only; the app's own CSS never reads them:
-  `data-name` (the author's display name), the class `you` (the player's own posts:
+  `data-name` (the author's display name), `data-author-id` (the author character's id; absent for
+  a string author), the class `you` (the player's own posts:
   `author_is_player`), `data-type` (the newest swipe's `MessageBody.origin`: `original`, `edit`,
   `regenerate`, `continue`, `refine`, `split`, `merge`, `append`) and `data-swipe-count`. It also
   carries `data-character` (`author_is_character`), which the `.ClipSelection` hook reads to offer
@@ -2168,6 +2169,7 @@ defmodule MythweaverWeb.Chat.Messages do
                 message.author_is_player && "you"
               ]}
               data-name={author_name(message)}
+              data-author-id={message.author_character_id}
               data-type={row.last_origin}
               data-swipe-count={row.swipe_count}
               data-character={to_string(message.author_is_character)}
