@@ -27,6 +27,7 @@ defmodule Mythweaver.Chats do
   alias Mythweaver.Permissions.Quota
   alias Mythweaver.Prompts
   alias Mythweaver.Repo
+  alias Mythweaver.Stylesheets.Policy
 
   @doc """
   The chat-list topic of one user: `{:chat_created, chat_id}`, `{:chat_updated, chat_id}` (settings,
@@ -944,7 +945,8 @@ defmodule Mythweaver.Chats do
     max_turns: :integer,
     auto_mode_delay: :integer,
     group_cards: Ecto.ParameterizedType.init(Ecto.Enum, values: Chat.group_cards_modes()),
-    tool_calling: Ecto.ParameterizedType.init(Ecto.Enum, values: Chat.tool_calling_modes())
+    tool_calling: Ecto.ParameterizedType.init(Ecto.Enum, values: Chat.tool_calling_modes()),
+    stylesheet: :string
   }
 
   @doc """
@@ -964,7 +966,8 @@ defmodule Mythweaver.Chats do
       max_turns: chat.max_turns,
       auto_mode_delay: chat.auto_mode_delay,
       group_cards: chat.group_cards,
-      tool_calling: chat.tool_calling
+      tool_calling: chat.tool_calling,
+      stylesheet: chat.stylesheet
     }
 
     # The form posts a hidden "" so an emptied multi-select still sends its key.
@@ -1001,7 +1004,25 @@ defmodule Mythweaver.Chats do
           ),
         else: cs
 
-    Chat.validate_turn_settings(cs)
+    cs |> validate_stylesheet() |> Chat.validate_turn_settings()
+  end
+
+  # The same length limit as a user's own sheet (`Settings`' `:css` type).
+  defp validate_stylesheet(cs) do
+    cs = Ecto.Changeset.validate_length(cs, :stylesheet, max: 100_000)
+    css = Ecto.Changeset.get_field(cs, :stylesheet)
+
+    with true <- cs.errors[:stylesheet] == nil and is_binary(css),
+         {:error, construct} <- Policy.check_chat(css) do
+      Ecto.Changeset.add_error(
+        cs,
+        :stylesheet,
+        dgettext_noop("errors", "%{css_construct} isn't allowed in a chat stylesheet"),
+        css_construct: construct
+      )
+    else
+      _ -> cs
+    end
   end
 
   @doc "Applies `change_settings/2` in one transaction; returns the fully preloaded chat."
@@ -1034,7 +1055,8 @@ defmodule Mythweaver.Chats do
           max_turns: s.max_turns,
           auto_mode_delay: s.auto_mode_delay,
           group_cards: s.group_cards,
-          tool_calling: s.tool_calling
+          tool_calling: s.tool_calling,
+          stylesheet: s.stylesheet
         })
         |> validate_usable_model(scope, chat.user_id)
         |> Repo.update()

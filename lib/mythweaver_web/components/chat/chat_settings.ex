@@ -5,7 +5,8 @@ defmodule MythweaverWeb.Chat.ChatSettings do
   model, prompt, group cards, tags, and "Describe all attachments",
   `Mythweaver.Attachments.Captions.request_all/1`, which acts at once rather than on save), Replies
   (reply strategy, self responses, replies per turn, auto-mode delay), Participants (participants,
-  player character) and Lore books.
+  player character), Lore books and Stylesheet (`Chat.stylesheet`, seen by every viewer inside the
+  message area, `Mythweaver.Stylesheets.chat/1`).
 
   Every tab's panel is always rendered, an inactive one `hidden`, so Save and Apply submit every
   field. The tab is a server assign (`settings_tab`, set by `"chat_settings_tab"`), not a route,
@@ -34,6 +35,7 @@ defmodule MythweaverWeb.Chat.ChatSettings do
     {"replies", [:reply_strategy, :allow_self_responses, :max_turns, :auto_mode_delay, :tool_calling]},
     {"participants", [:participant_ids, :player_character_id]},
     {"lore", [:lore_book_ids]},
+    {"styles", [:stylesheet]},
     {"members", []}
   ]
 
@@ -41,6 +43,7 @@ defmodule MythweaverWeb.Chat.ChatSettings do
   defp tab_label("replies"), do: dpgettext("chat", "tab: chat settings, how replies are made", "Replies")
   defp tab_label("participants"), do: dpgettext("chat", "tab: chat settings, characters in the chat", "Participants")
   defp tab_label("lore"), do: dpgettext("chat", "tab: chat settings, lore books of the chat", "Lore books")
+  defp tab_label("styles"), do: dpgettext("chat", "tab: chat settings, the chat's stylesheet", "Stylesheet")
   defp tab_label("members"), do: dpgettext("chat", "tab: chat settings, people in the chat", "Members")
 
   # `Chat.guest_permissions/1`'s keys, in display order.
@@ -221,6 +224,7 @@ defmodule MythweaverWeb.Chat.ChatSettings do
         id="chat-settings-modal"
         title={dpgettext("chat", "heading: modal with a chat's settings", "Chat settings")}
         on_cancel="close_chat_settings"
+        class="modal--wide"
       >
         <.tabs
           id="chat-settings"
@@ -457,6 +461,23 @@ defmodule MythweaverWeb.Chat.ChatSettings do
               tag_graph={@tag_graph}
               tag_vocabulary={@tag_vocabulary}
             />
+          </.tab_panel>
+          <.tab_panel tabs="chat-settings" name="styles" active={@tab} class="chat-settings-panel">
+            <.editor
+              id="chat-settings-form-stylesheet"
+              field={@form[:stylesheet]}
+              language="css"
+              label={dpgettext("chat", "field label: a chat's stylesheet", "Stylesheet")}
+              rows={10}
+              max_rows={30}
+              line_numbers
+            />
+            <p id="chat-settings-form-stylesheet-help" class="chat-settings-form-help">
+              {dgettext(
+                "chat",
+                "Everyone in this chat sees this stylesheet, only inside the message area. Each person's own stylesheet still wins over it. url(), @import, @keyframes, @font-face and !important aren't allowed."
+              )}
+            </p>
           </.tab_panel>
           <.form_actions :if={@tab != "members"}>
             <:start :if={@role == :owner}>

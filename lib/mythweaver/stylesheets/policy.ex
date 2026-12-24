@@ -45,6 +45,52 @@ defmodule Mythweaver.Stylesheets.Policy do
     css |> Tokenizer.tokenize() |> scan(Keyword.get(opts, :webfonts, false))
   end
 
+  # A chat sheet may not define page-global names (`@keyframes`, `@font-face`, …).
+  @chat_allowed_at_rules ~w(media supports layer container scope starting-style)
+
+  @doc """
+  `:ok` when `css` is fit for a chat stylesheet, which every member of the chat sees inside the
+  message area (`Mythweaver.Stylesheets.chat/1`); else the first offending construct in document
+  order. On top of `check/2`'s rules (webfonts never allowed): no at-rule defining a page-global
+  name, no `!important`, balanced braces (no `}` closing the wrapper), and no `</style`, since the
+  sheet is inlined into a `<style>` element.
+  """
+  @spec check_chat(String.t()) :: :ok | {:error, String.t()}
+  def check_chat(css) when is_binary(css) do
+    if Regex.match?(~r/<\/style/i, css),
+      do: {:error, "</style"},
+      else: css |> Tokenizer.tokenize() |> scan_chat(0)
+  end
+
+  defp scan_chat([], 0), do: :ok
+  defp scan_chat([], _depth), do: {:error, "}"}
+  defp scan_chat([:open_brace | rest], depth), do: scan_chat(rest, depth + 1)
+  defp scan_chat([:close_brace | _rest], 0), do: {:error, "}"}
+  defp scan_chat([:close_brace | rest], depth), do: scan_chat(rest, depth - 1)
+
+  defp scan_chat([{:delim, ?!} | rest], depth) do
+    case drop_whitespace(rest) do
+      [{:ident, name} | _] when byte_size(name) == 9 ->
+        if String.downcase(name, :ascii) == "important", do: {:error, "!important"}, else: scan_chat(rest, depth)
+
+      _ ->
+        scan_chat(rest, depth)
+    end
+  end
+
+  defp scan_chat([{:at_keyword, name} | rest], depth) do
+    if unprefixed(name) in @chat_allowed_at_rules,
+      do: scan_chat(rest, depth),
+      else: {:error, "@#{String.downcase(name, :ascii)}"}
+  end
+
+  defp scan_chat([token | rest], depth) do
+    case violation(token) do
+      nil -> scan_chat(rest, depth)
+      error -> error
+    end
+  end
+
   defp scan([], _webfonts?), do: :ok
 
   defp scan([{:at_keyword, name} | rest] = tokens, true) do

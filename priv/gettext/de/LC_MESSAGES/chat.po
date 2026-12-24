@@ -4432,3 +4432,20 @@ msgstr "Verarbeitet bis #%{message_number}"
 msgctxt "button: create a role-play chat from the empty list"
 msgid "New chat"
 msgstr "Neuer Chat"
+
+#: lib/mythweaver_web/components/chat/chat_settings.ex
+#, elixir-autogen, elixir-format
+msgid "Everyone in this chat sees this stylesheet, only inside the message area. Each person's own stylesheet still wins over it. url(), @import, @keyframes, @font-face and !important aren't allowed."
+msgstr "Alle in diesem Chat sehen dieses Stylesheet, nur im Nachrichtenbereich. Das eigene Stylesheet jeder Person hat weiterhin Vorrang. url(), @import, @keyframes, @font-face und !important sind nicht erlaubt."
+
+#: lib/mythweaver_web/components/chat/chat_settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "field label: a chat's stylesheet"
+msgid "Stylesheet"
+msgstr "Stylesheet"
+
+#: lib/mythweaver_web/components/chat/chat_settings.ex
+#, elixir-autogen, elixir-format
+msgctxt "tab: chat settings, the chat's stylesheet"
+msgid "Stylesheet"
+msgstr "Stylesheet"

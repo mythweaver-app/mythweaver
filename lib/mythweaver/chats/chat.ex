@@ -90,6 +90,8 @@ defmodule Mythweaver.Chats.Chat do
     field :guests_bring_characters, :boolean, default: false
     field :free_switching, :boolean, default: false
     field :turn_mode, Ecto.Enum, values: [:any, :round], default: :any
+    # Shown to every viewer inside the message area (`Mythweaver.Stylesheets.chat/1`).
+    field :stylesheet, :string
     field :greeting, :string, virtual: true
     field :greeting_text, :string, virtual: true
 
@@ -142,7 +144,8 @@ defmodule Mythweaver.Chats.Chat do
       :guests_bring_characters,
       :free_switching,
       :turn_mode,
-      :tool_calling
+      :tool_calling,
+      :stylesheet
     ])
     |> validate_turn_settings()
     |> validate_guest_permissions()

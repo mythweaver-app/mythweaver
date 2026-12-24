@@ -143,6 +143,8 @@ defmodule MythweaverWeb.MainChatLive do
        assistant_model_options: [],
        assistant_default_label: dpgettext("chat", "option: the default model of the assistant", "Default"),
        selected_chat: nil,
+       # The open chat's stylesheet as inlined (`assign_chat_styles/1`).
+       chat_styles: nil,
        # The open report dialog (`MythweaverWeb.ReportModal`), for a message or a chat member.
        reporting: nil,
        # The viewer's `Chats.role/2` in the open chat: `:owner`, `:editor` or `:guest` (nil without one).
@@ -384,6 +386,7 @@ defmodule MythweaverWeb.MainChatLive do
     {:noreply,
      socket
      |> assign(selected_chat: chat, role: role, viewer_member: viewer_member)
+     |> assign_chat_styles()
      |> Members.assign_locks()
      |> ChatRefresh.assign_participant_tags()
      |> assign(page_title: page_title(chat))
@@ -1029,6 +1032,7 @@ defmodule MythweaverWeb.MainChatLive do
         socket =
           socket
           |> assign(selected_chat: chat)
+          |> assign_chat_styles()
           |> ChatRefresh.assign_participant_tags()
           |> Members.follow_poster(old_poster)
           # The submit carries the chips too, so a Save before any change event still writes them.
@@ -1965,7 +1969,7 @@ defmodule MythweaverWeb.MainChatLive do
   def handle_info({:chat_updated, chat_id}, %{assigns: %{selected_chat: %{id: chat_id} = old}} = socket) do
     old_poster = Members.poster_id(socket.assigns)
     old_access = {socket.assigns.role, Chat.guest_permissions(old)}
-    socket = socket |> ChatRefresh.refresh_selected(old) |> ChatRefresh.refresh_chats()
+    socket = socket |> ChatRefresh.refresh_selected(old) |> assign_chat_styles() |> ChatRefresh.refresh_chats()
 
     case socket.assigns.selected_chat do
       nil ->
@@ -2350,6 +2354,15 @@ defmodule MythweaverWeb.MainChatLive do
 
   defp current_chat?(socket, chat_id), do: match?(%{id: ^chat_id}, socket.assigns.selected_chat)
 
+  # Safe mode drops the chat sheet too, so a broken one can still be fixed.
+  defp assign_chat_styles(socket) do
+    chat = socket.assigns.selected_chat
+
+    assign(socket,
+      chat_styles: !socket.assigns[:safe_mode?] && chat && Mythweaver.Stylesheets.chat(chat)
+    )
+  end
+
   # Re-lists the open chat's scratchpads; an open edit or discard prompt on one now gone closes.
   defp assign_scratchpads(%{assigns: %{selected_chat: %{} = chat}} = socket) do
     scratchpads = Messages.list_scratchpads(socket.assigns.current_scope, chat)
@@ -2574,6 +2587,9 @@ defmodule MythweaverWeb.MainChatLive do
       }
     </style>
     <Layouts.app flash={@flash} current_scope={@current_scope} chat={@selected_chat}>
+      <style :if={@chat_styles} id="chat-styles">
+        <%= Phoenix.HTML.raw(@chat_styles) %>
+      </style>
       <.unread_badge :if={@selected_chat} chat_id={@selected_chat.id} />
       <script :type={Phoenix.LiveView.ColocatedHook} name=".RailCollapse">
         // Hides the chat picker or participants rail from its header button and keeps that per

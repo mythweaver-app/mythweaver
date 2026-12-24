@@ -1234,3 +1234,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "must be a Hugging Face repo id like owner/name or a link to a .json file"
 msgstr ""
+
+#: lib/mythweaver/chats.ex
+#, elixir-autogen, elixir-format
+msgid "%{css_construct} isn't allowed in a chat stylesheet"
+msgstr ""

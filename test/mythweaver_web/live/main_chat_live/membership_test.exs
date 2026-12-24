@@ -45,6 +45,37 @@ defmodule MythweaverWeb.MainChatLive.MembershipTest do
 
   defp participant_id(chat, character), do: Enum.find(chat.participants, &(&1.character_id == character.id)).id
 
+  describe "chat stylesheet" do
+    test "the owner saves one; guests see it, safe mode drops it", ctx do
+      %{conn: conn, owner: owner, owner_scope: owner_scope, chat: chat, guest: guest} = ctx
+      join!(owner_scope, chat, guest, :guest)
+
+      {:ok, view, _html} = live(log_in_user(conn, owner), ~p"/chats/#{chat.id}/settings")
+      refute has_element?(view, "#chat-styles")
+      view |> form("#chat-settings-form", settings: %{stylesheet: ".chat-message{color:red}"}) |> render_submit()
+      assert has_element?(view, "#chat-styles")
+
+      guest_conn = log_in_user(build_conn(), guest)
+      {:ok, guest_view, _html} = live(guest_conn, ~p"/chats/#{chat.id}")
+      assert has_element?(guest_view, "#chat-styles")
+
+      {:ok, safe_view, _html} = live(guest_conn, ~p"/chats/#{chat.id}?safe_mode")
+      refute has_element?(safe_view, "#chat-styles")
+
+      assert {:error, :unauthorized} =
+               Chats.update_settings(Scope.for_user(guest), Chats.get_chat(chat.id), %{"stylesheet" => "p{}"})
+    end
+
+    test "a refused sheet shows an error and is not saved", %{conn: conn, owner: owner, chat: chat} do
+      {:ok, view, _html} = live(log_in_user(conn, owner), ~p"/chats/#{chat.id}/settings")
+      html = view |> form("#chat-settings-form", settings: %{stylesheet: "}"}) |> render_submit()
+
+      assert html =~ "isn&#39;t allowed in a chat stylesheet"
+      assert Chats.get_chat(chat.id).stylesheet == nil
+      refute has_element?(view, "#chat-styles")
+    end
+  end
+
   describe "as a guest" do
     setup %{owner_scope: owner_scope, chat: chat, guest: guest, conn: conn} do
       join!(owner_scope, chat, guest, :guest)

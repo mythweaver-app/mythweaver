@@ -1225,3 +1225,8 @@ msgstr "muss kleiner als die Antwort-Tokens sein"
 #, elixir-autogen, elixir-format
 msgid "must be a Hugging Face repo id like owner/name or a link to a .json file"
 msgstr "muss eine Hugging-Face-Repo-ID wie owner/name oder ein Link zu einer .json-Datei sein"
+
+#: lib/mythweaver/chats.ex
+#, elixir-autogen, elixir-format
+msgid "%{css_construct} isn't allowed in a chat stylesheet"
+msgstr "%{css_construct} ist in einem Chat-Stylesheet nicht erlaubt"

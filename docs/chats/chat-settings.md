@@ -56,6 +56,21 @@ These are explained in [Group chats and turn-taking](group-chats.md#reply-strate
 
 **Lore books** lists the lore books bound to this chat. Their entries can activate in every reply. See [Lore](../lore/index.md).
 
+## Chat stylesheet
+
+The **Stylesheet** tab holds CSS that restyles this chat for everyone in it: you, editors and guests. The chat's owner and editors can change it; guests can't.
+
+1. Open the chat's settings and pick the **Stylesheet** tab.
+2. Type your CSS into **Stylesheet**, for example `.chat-message { font-family: serif; }`.
+3. Select **Save**.
+
+The rules apply only inside the message area, and anything they draw is clipped to it. Pop-up panels such as the prompt preview are not affected. Each person's own stylesheet loads after the chat's, so it wins when both set the same thing.
+
+A chat stylesheet can't use `url()` or other ways to load files, `@import`, `@keyframes`, `@font-face`, `@property`, `@counter-style`, `!important`, or a `}` without a matching `{`. Saving one that does shows which part isn't allowed.
+
+> [!NOTE]
+> Opening a page with `?safe_mode` at the end of its address leaves the chat stylesheet out too, so you can fix one that makes the chat unreadable.
+
 ## Members
 
 The **Members** tab invites other people into the chat and sets what they may do. See [Sharing and the catalog](sharing.md#share-a-chat).

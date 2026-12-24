@@ -778,14 +778,16 @@ defmodule MythweaverWeb.Layouts do
   end
 
   @doc """
-  The `<style id="custom-styles">` text the root layout loads the custom stylesheets with: `@import`s
-  into `userstyles.site` then `userstyles.user` (`Mythweaver.Stylesheets`), leaving out an empty sheet
-  and, in safe mode, the user's.
+  The `<style id="custom-styles">` text the root layout loads the custom stylesheets with: first the
+  layer order `userstyles.site, userstyles.chat, userstyles.user` (the chat sheet is inlined later by
+  the chat page), then `@import`s into `userstyles.site` and `userstyles.user`
+  (`Mythweaver.Stylesheets`), leaving out an empty sheet and, in safe mode, the user's.
   """
   def custom_style_imports(scope, safe_mode?) do
     versions = Mythweaver.Stylesheets.versions(scope || %Scope{})
 
     [
+      "@layer userstyles.site, userstyles.chat, userstyles.user;",
       versions.site && "@import url(#{~p"/styles/site.css?#{[v: versions.site]}"}) layer(userstyles.site);",
       !safe_mode? && versions.user &&
         "@import url(#{~p"/styles/user.css?#{[v: versions.user]}"}) layer(userstyles.user);"

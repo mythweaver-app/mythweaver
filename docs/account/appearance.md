@@ -45,12 +45,13 @@ Notifications, push messages and background job errors are written when you may 
 
 ## Custom stylesheets
 
-Mythweaver loads two stylesheets of your own CSS on every page, after its own styles:
+Mythweaver loads up to three stylesheets of your own CSS on every page, after its own styles:
 
 | Stylesheet | Address | Who writes it | Applies to |
 | --- | --- | --- | --- |
 | **Site stylesheet** | `/site.css` | Admins, on the **Site** tab | Everyone, signed-out pages included. |
-| **Your stylesheet** | `/user.css` | Each user, for themselves | Only you, after the site stylesheet. |
+| **Chat stylesheet** | The chat's settings, **Stylesheet** tab | A chat's owner and editors | Everyone in that chat, inside its message area, after the site stylesheet and before yours. See [Chat settings](../chats/chat-settings.md#chat-stylesheet). |
+| **Your stylesheet** | `/user.css` | Each user, for themselves | Only you, after the site and chat stylesheets. |
 
 Because your stylesheet loads last, its rules win over the site's when both set the same thing.
 

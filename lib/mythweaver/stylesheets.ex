@@ -10,10 +10,15 @@ defmodule Mythweaver.Stylesheets do
   Both are delivered as files (`MythweaverWeb.StylesheetController`), `@import`ed by the root layout
   into the `userstyles.site` and `userstyles.user` cascade layers, at URLs carrying `versions/1`.
 
+  A third, the chat's (`Chat.stylesheet`, `chat/1`), is seen by every viewer of that chat. It is
+  inlined by the chat page into `userstyles.chat`, between the other two, scoped to the message
+  area's children and held to `Policy.check_chat/1` whatever the restriction settings say.
+
   Every function takes a scope; pass `%Scope{}` when signed out (no user sheet).
   """
 
   alias Mythweaver.Accounts.Scope
+  alias Mythweaver.Chats.Chat
   alias Mythweaver.Settings
   alias Mythweaver.Stylesheets.Policy
 
@@ -31,6 +36,27 @@ defmodule Mythweaver.Stylesheets do
 
     if css && not blocked?(css, restriction_of(values)), do: css, else: ""
   end
+
+  @doc """
+  `chat`'s stylesheet as inlined on the chat page, or `nil` when none is set or it fails
+  `Policy.check_chat/1`. The unlayered `contain: paint` clips everything (fixed boxes too) to the
+  message area; the scope roots are its children, and popovers are left out of reach.
+  """
+  @spec chat(Chat.t()) :: String.t() | nil
+  def chat(%Chat{stylesheet: css}) when is_binary(css) do
+    if String.trim(css) != "" and Policy.check_chat(css) == :ok do
+      """
+      section#chat-messages { contain: paint; }
+      @layer userstyles.chat {
+      @scope (#chat-messages > *) to ([popover]) {
+      #{css}
+      }
+      }
+      """
+    end
+  end
+
+  def chat(%Chat{}), do: nil
 
   @doc """
   The rules `scope`'s own sheet is held to: `nil` while `appearance.restrict_user_css` is off, else

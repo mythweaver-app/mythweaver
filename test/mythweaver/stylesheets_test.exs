@@ -1,6 +1,7 @@
 defmodule Mythweaver.StylesheetsTest do
   use Mythweaver.DataCase, async: true
 
+  alias Mythweaver.Chats.Chat
   alias Mythweaver.Settings
   alias Mythweaver.Stylesheets
   alias Mythweaver.Stylesheets.Policy
@@ -133,6 +134,31 @@ defmodule Mythweaver.StylesheetsTest do
 
     test "an unset sheet has no version" do
       assert Stylesheets.versions(scope!(%{role: :user})) == %{site: nil, user: nil}
+    end
+  end
+
+  describe "Policy.check_chat/1" do
+    test "refuses what reaches outside a chat sheet" do
+      for {css, expected} <- [
+            {"p{color:red}", :ok},
+            {"} body{display:none}", {:error, "}"}},
+            {"p{color:red", {:error, "}"}},
+            {"p{color:red !important}", {:error, "!important"}},
+            {"@keyframes x{}", {:error, "@keyframes"}},
+            {"p{background:url(x)}", {:error, "url()"}},
+            {"p::after{content:'</STYLE>'}", {:error, "</style"}},
+            {"@media (width>1px){p{color:red}}", :ok}
+          ] do
+        assert Policy.check_chat(css) == expected, css
+      end
+    end
+
+    test "Stylesheets.chat/1 wraps a valid sheet and drops a refused one" do
+      assert Stylesheets.chat(%Chat{stylesheet: "p{color:red}"}) ==
+               "section#chat-messages { contain: paint; }\n@layer userstyles.chat {\n@scope (#chat-messages > *) to ([popover]) {\np{color:red}\n}\n}\n"
+
+      assert Stylesheets.chat(%Chat{stylesheet: "}"}) == nil
+      assert Stylesheets.chat(%Chat{stylesheet: "  "}) == nil
     end
   end
 end
